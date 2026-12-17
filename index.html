@@ -2926,7 +2926,7 @@ function announce(text) {
  $('msg').textContent = text; game.msg = 2.5; beep(660, 0.3, 'triangle', 0.08); }
 function setupFlags() {
   flags.forEach(f => { sendHome(f); f.g.visible = mode === 'ctf'; f.g.position.copy(f.pos); });
-  Object.assign(game, { hillOwner: -1, caps: [0, 0], kills: [0, 0], pts: [0, 0], wins: [0, 0], waiting: [], shieldedFor: 0, hillAt: 0, hillT: HILL.move });
+  Object.assign(game, { holder: [null, null], hillOwner: -1, caps: [0, 0], kills: [0, 0], pts: [0, 0], wins: [0, 0], waiting: [], shieldedFor: 0, hillAt: 0, hillT: HILL.move });
   hill.g.visible = mode === 'koth'; core.g.visible = mode === 'ball'; bomb.g.visible = mode === 'breach';
   sendHome(core); core.g.position.copy(core.pos); placeHill(); siteRing.visible = false; game.busy = null;
   fields.clear();
@@ -3093,9 +3093,14 @@ function updateKOTH(dt) {
   if (owner !== game.hillOwner) { if (owner === 0) say('We have the hill!'); else if (owner === 1) say('Enemy in the hill!'); else if (game.hillOwner >= 0 && inside[0].length) say('Hill contested!'); game.hillOwner = owner; }
   if (owner >= 0) { game.pts[owner] += dt; for (const a of inside[owner]) statOf(a).o += dt; if (owner === 0 && Math.floor(game.pts[0]) > Math.floor(game.pts[0] - dt)) game.score += 5 * game.level; }
   if (game.pts[0] >= HILL.win || game.pts[1] >= HILL.win) return end(game.pts[0] >= HILL.win, 'The red team held the hill longest.');
-  for (const e of allies.concat(enemies)) { /* everyone heads for the hill, each to their own spot in it */
-    if (!e.hillOff) { const a = Math.random() * 6.3, r = Math.random() * HILL.radius * 0.6; e.hillOff = [Math.cos(a) * r, Math.sin(a) * r]; }
-    e.objective = new THREE.Vector3(hill.pos.x + e.hillOff[0], hill.pos.y, hill.pos.z + e.hillOff[1]);
+  /* each side keeps one holder: you if you are in it, else whoever got there first */
+  game.holder = game.holder || [null, null];
+  for (const side of [0, 1]) { const h = game.holder[side]; if (!inside[side].includes(h) || (side === 0 && inside[0].includes(player))) game.holder[side] = side === 0 && inside[0].includes(player) ? player : inside[side][0] || null; }
+  for (const e of allies.concat(enemies)) { /* one team mate holds the hill; the rest guard its edge instead of piling in */
+    if (!e.hillOff) { const a = Math.random() * 6.3, r = Math.random() * HILL.radius * 0.6; e.hillOff = [Math.cos(a) * r, Math.sin(a) * r]; e.guardAt = [a, HILL.radius + 1.5 + Math.random() * 2]; }
+    const held = game.holder[e.side] && game.holder[e.side] !== e;
+    e.objective = held ? new THREE.Vector3(hill.pos.x + Math.cos(e.guardAt[0]) * e.guardAt[1], hill.pos.y, hill.pos.z + Math.sin(e.guardAt[0]) * e.guardAt[1])
+      : new THREE.Vector3(hill.pos.x + e.hillOff[0], hill.pos.y, hill.pos.z + e.hillOff[1]);
   }
 }
 /* the core: a glowing orb that scores for whoever holds it */
