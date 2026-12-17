@@ -117,7 +117,7 @@ body.title .hud,body.over .hud,body.title #bRestart,body.over #bRestart{visibili
 #panel h2{margin:10px 0 4px;font-size:18px;color:var(--y);text-transform:uppercase;letter-spacing:2px}
 #panel button:focus{background:var(--c);color:#0b1020;outline:3px solid #fff}
 [hidden]{display:none!important}
-#visor{position:fixed;inset:0;pointer-events:none;z-index:3;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),radial-gradient(ellipse 75% 70% at 50% 50%,transparent 70%,rgba(4,10,24,.55) 100%)}
+#visor{display:none!important;position:fixed;inset:0;pointer-events:none;z-index:3;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 3px),radial-gradient(ellipse 75% 70% at 50% 50%,transparent 70%,rgba(4,10,24,.55) 100%)}
 #visor:before,#visor:after{content:'';position:absolute;left:8%;right:8%;height:2px;background:linear-gradient(90deg,transparent,rgba(94,242,255,.35),transparent)}
 #visor:before{top:46px}#visor:after{bottom:12px}
 #visor i{position:absolute;left:0;right:0;height:18%;top:-20%;background:linear-gradient(transparent,rgba(94,242,255,.05),transparent);animation:sweep 6s linear infinite}
@@ -1859,7 +1859,7 @@ function playMenu() {
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<p><b>Team Slayer:</b> 3 v 3. First team to 25 kills wins, and everyone respawns.<br><b>Capture the Flag:</b> 3 v 3. Carry the red flag from their roof to yours, first to 3. Your flag must be home to score. Stand by your dropped flag for 5 s to return it. A flag carrier cannot sprint and can only use the pistol.<br><b>King of the Hill:</b> 3 v 3. A glowing ring marks the hill. Your team scores a point a second while only your side stands in it. It moves every 60 s. First to 200.<br><b>Carrier:</b> 3 v 3. Pick up the orb in the middle and hold on: your team scores a point a second while one of you carries it. Its carrier cannot use any weapon or sprint, but can still thrust, and a melee swing with the orb (shoot or melee) kills instantly. First to 100 wins the round, best 2 of 3 rounds.<br><b>Breach:</b> 3 v 3 rounds with one life each. The attackers carry a bomb into the defenders\' base and stand on the marked spot for 3 s to plant it. It goes off 30 s later unless a defender stands on it for 5 s. Wiping out the other side also wins the round, and the sides swap every round. First to 4 rounds.<br><b>Firefight:</b> you alone against squads of Grunts, Troopers and Heavies that grow each level.</p><p>Everyone spawns with a sidearm. Stand by a rack and hold R to take a better weapon: rifles on the side platforms, sniper rifles on the two towers, a rocket launcher in the middle, arc crossbows in the two bunkers either side of the middle (hold to draw fully, let go to fire; any body hit kills), energy pistols on the open floor (tap to fire quickly, or hold to charge a slow orb that strips a full shield; keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them). You can carry two weapons besides the sidearm, and dropped ones stay for 30 seconds. Launch pads throw you up to the sniper towers. Aim down sights right behind a corner to peek past it. C uses your equipment: thrust by default, or a shock trap, energy shield or grapple hook picked up like a weapon. The grapple hook (6 uses) reels in a weapon or piece of equipment you aim at, or pulls you to the wall or ledge you aim at; jump to let go. Hold a fully recharged thrust in mid-air to hover while it charges. Walk over a green crate for ammo. You spawn with 1 frag; walk over the frags someone drops when they die to take them (they vanish after 5 s). Shields recharge. Health only comes back from packs on the sides of pillars.</p>' + speedTip + controls, [['Back', menu]]);
+  show('How to play', '<p><b>Team Slayer:</b> 3 v 3. First team to 25 kills wins, and everyone respawns.<br><b>Capture the Flag:</b> 3 v 3. Carry the red flag from their roof to yours, first to 3. Your flag must be home to score. Stand by your dropped flag for 5 s to return it. A flag carrier cannot sprint and can only use the pistol.<br><b>King of the Hill:</b> 3 v 3. A glowing ring marks the hill. Your team scores a point a second while only your side stands in it. It moves every 60 s. First to 200.<br><b>Carrier:</b> 3 v 3. Pick up the orb in the middle and hold on: your team scores a point a second while one of you carries it. Its carrier cannot use any weapon or sprint, but can still thrust, and a melee swing with the orb (shoot or melee) kills instantly. First to 100 wins the round, best 2 of 3 rounds.<br><b>Breach:</b> 3 v 3 rounds with one life each. A hit that would kill you downs you instead (headshots and explosions still kill): you have 30 s for a team mate to stand over you and hold R for 5 s to revive you, or hold crouch for 1 s to bleed out. The attackers carry a bomb into the defenders\' base and stand on the marked spot for 3 s to plant it. It goes off 30 s later unless a defender stands on it for 5 s. Wiping out the other side also wins the round, and the sides swap every round. First to 4 rounds.<br><b>Firefight:</b> you alone against squads of Grunts, Troopers and Heavies that grow each level.</p><p>Everyone spawns with a sidearm. Stand by a rack and hold R to take a better weapon: rifles on the side platforms, sniper rifles on the two towers, a rocket launcher in the middle, arc crossbows in the two bunkers either side of the middle (hold to draw fully, let go to fire; any body hit kills), energy pistols on the open floor (tap to fire quickly, or hold to charge a slow orb that strips a full shield; keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them). You can carry two weapons besides the sidearm, and dropped ones stay for 30 seconds. Launch pads throw you up to the sniper towers. Aim down sights right behind a corner to peek past it. C uses your equipment: thrust by default, or a shock trap, energy shield or grapple hook picked up like a weapon. The grapple hook (6 uses) reels in a weapon or piece of equipment you aim at, or pulls you to the wall or ledge you aim at; jump to let go. Hold a fully recharged thrust in mid-air to hover while it charges. Walk over a green crate for ammo. You spawn with 1 frag; walk over the frags someone drops when they die to take them (they vanish after 5 s). Shields recharge. Health only comes back from packs on the sides of pillars.</p>' + speedTip + controls, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -2045,9 +2045,8 @@ function killNotice(e, head, noScope) {
   game.killT = 1.3;
   tone(880, 880, 0.09, 0.14, 0, 'triangle'); tone(1320, 1320, 0.18, 0.14, 0.08, 'triangle');
 }
-/* downed: at 10 health or less in the team modes you drop and crawl, gunless, until a team mate revives you (hold the action key
-   beside you for 3 s, back to half health) or someone finishes you. Left alone you bleed out */
-const DOWN = { at: 10, bleed: 20, crawl: 1.2, reach: 1.8, revive: 3, hp: 50, recharge: 1.5, giveUp: 1 };
+/* downed (Breach only): a hit that would kill drops you instead, and you crawl, gunless, for up to 30 s until a team mate revives you (hold the action key by you for 5 s, back to half health) or someone finishes you */
+const DOWN = { at: 0, bleed: 30, crawl: 1.2, reach: 1.8, revive: 5, hp: 50, recharge: 1.5, giveUp: 1 };
 const prone = m => m === player ? game.downed > 0 : m.downed > 0;
 /* over a downed body: a pulsing ring on the floor and a floating cross, in their team's colour.
    Your own team's show through walls so you can find them; the ring fills as someone revives them */
@@ -2095,9 +2094,10 @@ function revive(m) {
 /* a downed bot: bleeds out, crawls toward its team, and is revived once someone has knelt by it long enough */
 function downedBot(e, dt) {
   e.calm = Math.max(e.calm, 0.5); e.seen = 0; e.cool = 0.5;
+  const helped = !!e.reviveTouched; /* the bleed-out clock stops while a team mate is reviving */
   if (e.reviveTouched) e.reviveTouched = false; else e.revive = 0;
   updateDownMarker(e, performance.now() / 1000, e.downed, (e.revive || 0) / DOWN.revive);
-  if ((e.downed -= dt) <= 0) {
+  if (!helped && (e.downed -= dt) <= 0) {
     if (killBot(e, e.downedByMe) && e.downedByMe && e.side) { game.score += e.tier.score * game.level; killNotice(e); } /* the one who downed it gets the kill */
     return;
   }
@@ -2131,11 +2131,8 @@ function damageBot(e, amount, mine = false, outright = false) {
   if (mine) e.marked = true; /* stays until its shield starts to recharge */
   const by = mine ? player : dealer;
   if (by && by !== e) { e.lastBy = by; (e.hitBy = e.hitBy || new Set()).add(by); }
-  if (teamMode() && e.hp <= DOWN.at) {
-    if (e.downed > 0) e.hp = 0; /* the final shot */
-    else if (e.hp > 0 && !outright) { downBot(e, mine); return false; } /* only a hit that leaves 1-10 health downs; one that takes them past 0 kills outright */
-    else e.hp = 0; /* a headshot or explosion that would down them kills instead */
-  }
+  /* Breach only: a hit that would kill downs instead (not a headshot or explosion); a downed body dies to the next hit */
+  if (mode === 'breach' && e.hp <= 0 && !(e.downed > 0) && !outright) { downBot(e, mine); return false; }
   if (e.hp > 0) return false;
   return killBot(e, mine);
 }
@@ -2224,11 +2221,7 @@ function hurt(amount, from, outright = false) {
   hurtSound(game.shield, soak > 0 && game.shield <= 0, amount > soak);
   if (soak > 0) shimmer(); if (soak > 0 && game.shield <= 0) glitch(0.35); if (amount > soak) glitch(0.25);
   game.hits = [{ from: from && from.clone(), until: game.time - HIT_SHOW }, ...(game.hits || [])].slice(0, 4);
-  if (teamMode() && game.hp <= DOWN.at) {
-    if (game.downed > 0) game.hp = 0; /* the final shot */
-    else if (game.hp > 0 && !outright) { downPlayer(); return; }
-    else if (game.hp > 0) game.hp = 0; /* a hit that takes you past 0 kills outright */
-  }
+  if (mode === 'breach' && game.hp <= 0 && !(game.downed > 0) && !outright) { downPlayer(); return; } /* Breach only: down at 0, unless it was a headshot or explosion */
   if (game.hp <= 0) { game.hp = 0; game.downed = 0; updateHud(); if (!teamMode()) end(false, 'You were taken down.'); else { scoreKill(1); if (game.state === 'play') die(); } }
 }
 
@@ -3526,10 +3519,11 @@ function update(dt) {
   autoNade();
   if (game.downed > 0 && !(game.dead > 0)) { /* bleeding out until someone kneels by you */
     game.calm = Math.max(game.calm, 0.5);
+    const helped = !!game.reviveTouched; /* the bleed-out clock stops while a team mate is reviving */
     if (game.reviveTouched) game.reviveTouched = false; else game.revive = 0;
     /* hold crouch to give up and bleed out now */
     if (game.crouchHeld) { if ((game.giveUp /* the button really held for a second, even with tap crouch */ = (game.giveUp || 0) + dt) >= DOWN.giveUp) game.downed = 0; } else game.giveUp = 0;
-    if ((game.downed -= dt) <= 0) { game.giveUp = 0; game.downed = 0; game.hp = 0; scoreKill(1); if (game.state === 'play') die(); }
+    if (!helped && (game.downed -= dt) <= 0 || game.downed <= 0) { game.giveUp = 0; game.downed = 0; game.hp = 0; scoreKill(1); if (game.state === 'play') die(); }
   }
   if (game.calm <= 0) game.hitBy = null;
   if (game.calm <= 0 && !(game.dead > 0) && game.shield < 100) game.shield = Math.min(100, game.shield + 35 * dt);
