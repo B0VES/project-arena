@@ -1859,7 +1859,7 @@ function playMenu() {
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<p><b>Team Slayer:</b> 3 v 3. First team to 25 kills wins, and everyone respawns.<br><b>Capture the Flag:</b> 3 v 3. Carry the red flag from their roof to yours, first to 3. Your flag must be home to score. Stand by your dropped flag for 5 s to return it. A flag carrier cannot sprint and can only use the pistol.<br><b>King of the Hill:</b> 3 v 3. A glowing ring marks the hill. Your team scores a point a second while only your side stands in it. It moves every 60 s. First to 200.<br><b>Carrier:</b> 3 v 3. Pick up the orb in the middle and hold on: your team scores a point a second while one of you carries it. Its carrier cannot use any weapon or sprint, but can still thrust, and a melee swing with the orb (shoot or melee) kills instantly. First to 100 wins the round, best 2 of 3 rounds.<br><b>Breach:</b> 3 v 3 rounds with one life each. A hit that would kill you downs you instead (headshots and explosions still kill): you have 30 s for a team mate to stand over you and hold R for 5 s to revive you, or hold crouch for 1 s to bleed out. The attackers carry a bomb into the defenders\' base and stand on the marked spot for 3 s to plant it. It goes off 30 s later unless a defender stands on it for 5 s. Wiping out the other side also wins the round, and the sides swap every round. First to 4 rounds.<br><b>Firefight:</b> you alone against squads of Grunts, Troopers and Heavies that grow each level.</p><p>Everyone spawns with a sidearm. Stand by a rack and hold R to take a better weapon: rifles on the side platforms, sniper rifles on the two towers, a rocket launcher in the middle, arc crossbows in the two bunkers either side of the middle (hold to draw fully, let go to fire; any body hit kills), energy pistols on the open floor (tap to fire quickly, or hold to charge a slow orb that strips a full shield; keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them). You can carry two weapons besides the sidearm, and dropped ones stay for 30 seconds. Launch pads throw you up to the sniper towers. Aim down sights right behind a corner to peek past it. C uses your equipment: thrust by default, or a shock trap, energy shield or grapple hook picked up like a weapon. The grapple hook (6 uses) reels in a weapon or piece of equipment you aim at, or pulls you to the wall or ledge you aim at; jump to let go. Hold a fully recharged thrust in mid-air to hover while it charges. Walk over a green crate for ammo. You spawn with 1 frag; walk over the frags someone drops when they die to take them (they vanish after 5 s). Shields recharge. Health only comes back from packs on the sides of pillars.</p>' + speedTip + controls, [['Back', menu]]);
+  show('How to play', '<p><b>Team Slayer:</b> 3 v 3. First team to 25 kills wins, and everyone respawns.<br><b>Capture the Flag:</b> 3 v 3. Carry the red flag from their roof to yours, first to 3. Your flag must be home to score. Stand by your dropped flag for 5 s to return it. A flag carrier cannot sprint and can only use the pistol.<br><b>King of the Hill:</b> 3 v 3. A glowing ring marks the hill. Your team scores a point a second while only your side stands in it. It moves every 60 s. First to 200.<br><b>Carrier:</b> 3 v 3. Pick up the orb in the middle and hold on: your team scores a point a second while one of you carries it. Its carrier cannot use any weapon or sprint, but can still thrust, and a melee swing with the orb (shoot or melee) kills instantly. First to 100 wins the round, best 2 of 3 rounds.<br><b>Breach:</b> 3 v 3 rounds with one life each. A hit that would kill you downs you instead (headshots and explosions still kill): you have 30 s for a team mate to stand over you and hold R for 5 s to revive you, or hold crouch for 1 s to bleed out. The attackers carry a bomb into the defenders\' base and stand on the marked spot for 4 s to plant it. It goes off 30 s later unless a defender holds R by it for 8 s; the bomb clock stops while they defuse. Wiping out the other side also wins the round, and the sides swap every round. First to 4 rounds.<br><b>Firefight:</b> you alone against squads of Grunts, Troopers and Heavies that grow each level.</p><p>Everyone spawns with a sidearm. Stand by a rack and hold R to take a better weapon: rifles on the side platforms, sniper rifles on the two towers, a rocket launcher in the middle, arc crossbows in the two bunkers either side of the middle (hold to draw fully, let go to fire; any body hit kills), energy pistols on the open floor (tap to fire quickly, or hold to charge a slow orb that strips a full shield; keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them). You can carry two weapons besides the sidearm, and dropped ones stay for 30 seconds. Launch pads throw you up to the sniper towers. Aim down sights right behind a corner to peek past it. C uses your equipment: thrust by default, or a shock trap, energy shield or grapple hook picked up like a weapon. The grapple hook (6 uses) reels in a weapon or piece of equipment you aim at, or pulls you to the wall or ledge you aim at; jump to let go. Hold a fully recharged thrust in mid-air to hover while it charges. Walk over a green crate for ammo. You spawn with 1 frag; walk over the frags someone drops when they die to take them (they vanish after 5 s). Shields recharge. Health only comes back from packs on the sides of pillars.</p>' + speedTip + controls, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -3071,7 +3071,7 @@ function capture(team, who) {
   if (game.caps[team] >= WIN_CAPTURES) end(team === 0, 'The enemy captured your flag ' + WIN_CAPTURES + ' times.');
 }
 /* ---------- king of the hill, core and breach ---------- */
-const HILL = { radius: 4.2, move: 60, win: 200 }, CORE_WIN = 100, CORE_ROUNDS = 2, /* Carrier: first to 100 orb seconds takes the round, best 2 of 3 */ ROUND = { time: 120, plant: 3, defuse: 5, fuse: 30, wins: 4 };
+const HILL = { radius: 4.2, move: 60, win: 200 }, CORE_WIN = 100, CORE_ROUNDS = 2, /* Carrier: first to 100 orb seconds takes the round, best 2 of 3 */ ROUND = { time: 120, plant: 4, defuse: 8, fuse: 30, wins: 4 };
 const HILLS = [[0, 3, 0], [-28, 3, -24], [28, 3, 24], [-32, 3, 0], [32, 3, 0], [0, 0, -16.5], [0, 0, 16.5]].map(([x, y, z]) => new THREE.Vector3(M(x), y, M(z)));
 const hill = (() => {
   const g = new THREE.Group(), gold = 0xffc93d;
@@ -3200,6 +3200,7 @@ function updateBall(dt) {
 }
 /* Breach: one life a round. The attackers plant the bomb in the defenders' base; the sides swap each round */
 function startRound() {
+  game.defusing = false;
   game.roundN++; game.attack = (game.roundN - 1) % 2; game.roundOver = 0; game.time = ROUND.time;
   allies.concat(enemies).forEach(e => { scene.remove(e.g); clearDownMarker(e); }); allies = []; enemies = []; game.waiting = [];
   clearCorpses(); clearFragDrops(); resetPickups(); [...drops].forEach(removeDrop); resetGear();
@@ -3247,7 +3248,7 @@ function updateBreach(dt) {
     const holdingAct = !!keys.KeyR || !!keys.KeyE || !!pad.held[padMap.reload];
     game.nearBomb = def === 0 && aliveIn(0).includes(player) && within(player, bomb.pos, 2.2, 1.5);
     const fixers = aliveIn(def).filter(a => within(a, bomb.pos, 2.2, 1.5) && (a !== player || holdingAct));
-    fixers.forEach(a => busy(a, 'defuse'));
+    fixers.forEach(a => busy(a, 'defuse')); game.defusing = fixers.length > 0; /* the bomb clock stops while someone works on it */
     if (fixers.length) { bomb.defuseT += dt; if (bomb.defuseT >= ROUND.defuse) { statOf(fixers[0]).o++; bomb.planted = false; bomb.g.visible = false; return roundEnd(def, 'BOMB DEFUSED'); } }
     else bomb.defuseT = 0; /* let go and it starts again from nothing */
   }
@@ -3510,7 +3511,7 @@ function countdown(dt) {
 function update(dt) {
   if (game.countdown > -0.6) countdown(dt);
   if (game.countdown > 0) { firing = false; game.pull = 0; game.jumpPressed = false; game.crouchPressed = false; return; } /* everyone frozen, you can only look around */
-  game.time -= dt;
+  if (!(mode === 'breach' && bomb.planted && game.defusing)) game.time -= dt;
   if (game.time <= 0 && mode === 'breach') { game.time = 0; breachClock(); }
   else if (game.time <= 0) { game.time = 0; const tally = mode === 'ball' ? [0, 1].map(i => game.wins[i] * 1000 + game.pts[i]) : tallyNow() || [0, 0]; end(teamMode() && tally[0] > tally[1], teamMode() ? 'Time is up and your team is not ahead.' : 'The clock ran out.'); return; }
   if (game.swapT > 0) game.swapT -= dt;
