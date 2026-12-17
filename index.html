@@ -3099,6 +3099,14 @@ function updateKOTH(dt) {
   for (const e of allies.concat(enemies)) { /* one team mate holds the hill; the rest guard its edge instead of piling in */
     if (!e.hillOff) { const a = Math.random() * 6.3, r = Math.random() * HILL.radius * 0.6; e.hillOff = [Math.cos(a) * r, Math.sin(a) * r]; e.guardAt = [a, HILL.radius + 1.5 + Math.random() * 2]; }
     const held = game.holder[e.side] && game.holder[e.side] !== e;
+    if (held) { /* guards keep moving around the hill, mostly toward where the enemy is coming from */
+      const near = Math.hypot(e.pos.x - hill.pos.x - Math.cos(e.guardAt[0]) * e.guardAt[1], e.pos.z - hill.pos.z - Math.sin(e.guardAt[0]) * e.guardAt[1]) < 1.5;
+      if ((e.guardT = (e.guardT || 0) - dt) <= 0 || near) {
+        const foes = aliveIn(1 - e.side); let a = Math.random() * 6.3;
+        if (foes.length && Math.random() < 0.65) { const f = foes[Math.floor(Math.random() * foes.length)]; a = Math.atan2(f.pos.z - hill.pos.z, f.pos.x - hill.pos.x) + (Math.random() - 0.5) * 1.6; }
+        e.guardAt = [a, HILL.radius + 2 + Math.random() * 7]; e.guardT = 3 + Math.random() * 3;
+      }
+    }
     e.objective = held ? new THREE.Vector3(hill.pos.x + Math.cos(e.guardAt[0]) * e.guardAt[1], hill.pos.y, hill.pos.z + Math.sin(e.guardAt[0]) * e.guardAt[1])
       : new THREE.Vector3(hill.pos.x + e.hillOff[0], hill.pos.y, hill.pos.z + e.hillOff[1]);
   }
