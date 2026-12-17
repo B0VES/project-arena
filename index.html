@@ -3271,7 +3271,19 @@ function updateBreach(dt) {
   const attackers = att ? enemies : allies, defenders = att ? allies : enemies;
   const loose = !bomb.carrier && !bomb.planted, fetcher = loose && attackers.length ? attackers.reduce((a, b) => a.pos.distanceTo(bomb.pos) < b.pos.distanceTo(bomb.pos) ? a : b) : null;
   for (const e of attackers) e.objective = (bomb.planted ? bomb.pos : e === fetcher && !(bomb.carrier === player) ? bomb.pos : site).clone();
-  defenders.forEach((e, i) => { e.objective = bomb.planted ? bomb.pos.clone() : i < 2 ? site.clone().add(new THREE.Vector3((i ? 3 : -3), 0, 0)) : null; });
+  /* defenders go out hunting, and only fall back for a planted bomb, a plant in progress, or a bomb lying loose */
+  const planting = bomb.carrier && bomb.plantT > 0, dropped = loose && bomb.taken;
+  for (const e of defenders) {
+    if (bomb.planted || dropped) { e.objective = bomb.pos.clone(); continue; }
+    if (planting) { e.objective = site.clone(); continue; }
+    if ((e.huntT = (e.huntT || 0) - dt) <= 0 || !e.hunt || Math.hypot(e.pos.x - e.hunt.x, e.pos.z - e.hunt.z) < 2) {
+      const foes = aliveIn(att);
+      if (foes.length && Math.random() < 0.5) { const f = foes[Math.floor(Math.random() * foes.length)]; e.hunt = new THREE.Vector3(f.pos.x + (Math.random() - 0.5) * 12, 0, f.pos.z + (Math.random() - 0.5) * 12); } /* where the attackers were last heard */
+      else { const k = 0.35 + Math.random() * 0.5; e.hunt = new THREE.Vector3((Math.random() - 0.5) * M(50), 0, site.z * (1 - k)); } /* out of the base, toward the middle */
+      e.huntT = 5 + Math.random() * 4;
+    }
+    e.objective = e.hunt.clone();
+  }
 }
 /* in the team modes you go down, drop what you had, and come back five seconds later */
 const RESPAWN_DELAY = 5;
