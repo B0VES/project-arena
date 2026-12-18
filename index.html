@@ -328,7 +328,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.83';
+const VERSION = 'Beta v0.4.84';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2907,9 +2907,10 @@ function hurtSound(shieldLeft, broke, health) {
 const HIT_SHOW = 1.2;
 function drawHits() {
   [...$('dmg').children].forEach((el, i) => {
-    const h = game.hits && game.hits[i], left = h ? h.until - game.time : 0; /* game.time counts down */
-    const on = game.state === 'play' && !(game.dead > 0) && h && h.from && game.time > h.until;
-    el.style.opacity = on ? Math.min(1, (game.time - h.until) / 0.5) : 0;
+    /* timed on the wall clock: the round clock pauses and jumps (barrier, defusing, a new round, the bomb's fuse), which could leave an arc up for good */
+    const h = game.hits && game.hits[i], now = performance.now() / 1000;
+    const on = game.state === 'play' && !(game.dead > 0) && h && h.from && now < h.until;
+    el.style.opacity = on ? Math.min(1, (h.until - now) / 0.5) : 0;
     if (!on) return;
     const dx = h.from.x - player.pos.x, dz = h.from.z - player.pos.z;
     el.style.transform = 'rotate(' + Math.atan2(dx * Math.cos(yaw) - dz * Math.sin(yaw), -(dx * Math.sin(yaw) + dz * Math.cos(yaw))) + 'rad)';
@@ -2930,7 +2931,7 @@ function hurt(amount, from, outright = false) {
   game.shield -= soak; game.hp -= amount - soak; game.calm = 4; game.hurt = amount > soak ? 0.95 : 0.7;
   hurtSound(game.shield, soak > 0 && game.shield <= 0, amount > soak);
   if (soak > 0) shimmer(); if (soak > 0 && game.shield <= 0) glitch(0.35); if (amount > soak) glitch(0.25);
-  game.hits = [{ from: from && from.clone(), until: game.time - HIT_SHOW }, ...(game.hits || [])].slice(0, 4);
+  game.hits = [{ from: from && from.clone(), until: performance.now() / 1000 + HIT_SHOW }, ...(game.hits || [])].slice(0, 4);
   if (mode === 'breach' && game.hp <= 0 && !(game.downed > 0) && !outright) { downPlayer(); return; } /* Breach only: down at 0, unless it was a headshot or explosion */
   if (game.hp <= 0) { game.hp = 0; game.downed = 0; updateHud(); if (!teamMode()) end(false, 'You were taken down.'); else { scoreKill(1); if (game.state === 'play') die(); } }
 }
