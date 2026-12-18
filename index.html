@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.48';
+const VERSION = 'Beta v0.4.49';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -4809,6 +4809,10 @@ function focusButton(i) {
 /* gentle help for stick aiming: the reticle slows over an opponent and leans toward them.
    It acts only while you are using a stick, and never on the mouse */
 const MAGNET = { cone: 0.11, range: 45, slow: 0.95, pull: 0.0675, adsSlow: 0.92, adsPull: 0.1, sniperSlow: 0.975, sniperAdsSlow: 0.96 };
+/* the arc crossbow's bolt drops, so aim help barely moves the reticle up or down: you judge the height yourself */
+const XBOW_MAGNET = { x: 0.8, y: 0.25 };
+const magAxis = () => game.weapon === XBOW ? XBOW_MAGNET : { x: 1, y: 1 };
+const axisSlow = (slow, k) => 1 - (1 - slow) * k;
 function magnet(cone = MAGNET.cone) {
   if (game.dead > 0) return null;
   const eye = camera.position;
@@ -4845,11 +4849,12 @@ function pollPad(dt) {
   const rate = Math.pow(turn, 0.8) / (aiming() ? weapon().zoom : 1) * dt;
   const on = magnet(), ads = aiming(), sniper = game.weapon === SNIPER; /* the sniper gets a lighter slowdown and no pull: the shot is yours to place */
   const slow = on ? (sniper ? (ads ? MAGNET.sniperAdsSlow : MAGNET.sniperSlow) : ads ? MAGNET.adsSlow : MAGNET.slow) : 1;
-  yaw -= rx * rate * 3.2 * slow * sensX;
-  pitch = THREE.MathUtils.clamp(pitch - ry * rate * 2.2 * slow * sensY * (invertY ? -1 : 1), -1.5, 1.5);
+  const ax = magAxis();
+  yaw -= rx * rate * 3.2 * axisSlow(slow, ax.x) * sensX;
+  pitch = THREE.MathUtils.clamp(pitch - ry * rate * 2.2 * axisSlow(slow, ax.y) * sensY * (invertY ? -1 : 1), -1.5, 1.5);
   if (on && !sniper && (turn || lx || ly)) { /* never past the target */
-    const most = (ads ? MAGNET.adsPull : MAGNET.pull) * dt, lean = v => Math.sign(v) * Math.min(Math.abs(v), most);
-    yaw += lean(on.turn); pitch += lean(on.tilt);
+    const most = (ads ? MAGNET.adsPull : MAGNET.pull) * dt, lean = (v, k) => Math.sign(v) * Math.min(Math.abs(v), most * k);
+    yaw += lean(on.turn, ax.x); pitch += lean(on.tilt, ax.y);
   }
 }
 addEventListener('gamepaddisconnected', () => { pause(); });
@@ -4868,7 +4873,8 @@ const isFire = a => a === 'fire' || a === 'fire2';
 function snapAim() { /* raising the sights near someone swings most of the way onto them */
   if (game.weapon === SNIPER) return;
   const hit = magnet(TOUCH_MAGNET.snapCone);
-  if (hit) { yaw += hit.turn * TOUCH_MAGNET.snap; pitch += hit.tilt * TOUCH_MAGNET.snap; }
+  const ax = magAxis();
+  if (hit) { yaw += hit.turn * TOUCH_MAGNET.snap * ax.x; pitch += hit.tilt * TOUCH_MAGNET.snap * ax.y; }
 }
 function touchDown(act, b) {
   b.classList.add('on');
@@ -4894,9 +4900,9 @@ function touchUp(act, b) {
   if (act === 'reload') releaseAct();
 }
 function touchLook(dx, dy) {
-  const k = TOUCH_MAGNET.look / (aiming() ? weapon().zoom : 1) * touch.slow;
-  yaw -= dx * k * sensX;
-  pitch = THREE.MathUtils.clamp(pitch - dy * k * 0.85 * sensY * (invertY ? -1 : 1), -1.5, 1.5);
+  const ax = magAxis(), k = TOUCH_MAGNET.look / (aiming() ? weapon().zoom : 1);
+  yaw -= dx * k * axisSlow(touch.slow, ax.x) * sensX;
+  pitch = THREE.MathUtils.clamp(pitch - dy * k * axisSlow(touch.slow, ax.y) * 0.85 * sensY * (invertY ? -1 : 1), -1.5, 1.5);
 }
 function stickTo(x, y) {
   const R = 52; let dx = x - touch.base[0], dy = y - touch.base[1], m = Math.hypot(dx, dy);
@@ -4949,8 +4955,8 @@ function pollTouch(dt) {
   const sniper = game.weapon === SNIPER, ads = aiming(), hit = magnet(TOUCH_MAGNET.cone);
   touch.slow = hit ? (sniper ? TOUCH_MAGNET.sniperSlow : ads ? TOUCH_MAGNET.adsSlow : TOUCH_MAGNET.slow) : 1;
   if (hit && !sniper && (touch.pts.size || firing)) { /* never past the target */
-    const most = (ads ? TOUCH_MAGNET.adsPull : TOUCH_MAGNET.pull) * dt, lean = v => Math.sign(v) * Math.min(Math.abs(v), most);
-    yaw += lean(hit.turn); pitch += lean(hit.tilt);
+    const most = (ads ? TOUCH_MAGNET.adsPull : TOUCH_MAGNET.pull) * dt, lean = (v, k) => Math.sign(v) * Math.min(Math.abs(v), most * k), ax = magAxis();
+    yaw += lean(hit.turn, ax.x); pitch += lean(hit.tilt, ax.y);
   }
   const label = (id, text) => { const el = $('t-' + id); if (el.textContent !== text) el.textContent = text; };
   label('thrust', { thrust: 'THRUST', trap: 'TRAP', grapple: 'GRAPPLE', shield: 'SHIELD' }[game.gear.type] || 'GEAR');
