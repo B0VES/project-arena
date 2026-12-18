@@ -214,6 +214,7 @@ body.touch #ammo{bottom:auto;top:calc(6px + env(safe-area-inset-top,0px));right:
 body.touch #feed{top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));font-size:10px}
 #cross.kill .mark{opacity:1;stroke:#fff;stroke-width:5;animation:killx .35s ease-out}@keyframes killx{0%{transform:scale(1.8)}100%{transform:scale(1)}}
 .credit { margin-top: 18px; font-size: 11px; opacity: 0.55; letter-spacing: 0.04em; }
+.mapname{letter-spacing:3px;color:#5ef2ff;margin:0 0 6px}.mapname b{color:#fff}
 </style>
 </head>
 <body>
@@ -324,7 +325,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.75';
+const VERSION = 'Beta v0.4.76';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -933,15 +934,15 @@ function updatePowerups(dt) {
   $('power').textContent = tags.join(' \u00b7 ');
 }
 
-/* EMP grenades lying out on the floor: walk over one to take it, up to two */
-const EMP_SPOTS = [[-10, 24], [10, -24], [-30, 10], [30, -10]].map(([x, z]) => [M(x), M(z)]);
+/* EMP grenades on the four empty pillar tops: walk over one to take it, up to two */
+const EMP_SPOTS = [[-18, 8, -10], [18, 8, 10], [0, 8, -22], [0, 8, 22]].map(([x, y, z]) => [M(x), y, M(z)]); /* on the four pillar tops without a weapon */
 let empPickups = [];
 function resetEmps() {
-  if (!empPickups.length) empPickups = EMP_SPOTS.map(([x, z]) => {
-    const g = new THREE.Group(); g.position.set(x, 0.45, z); scene.add(g);
+  if (!empPickups.length) empPickups = EMP_SPOTS.map(([x, y, z]) => {
+    const g = new THREE.Group(); g.position.set(x, y + 0.45, z); scene.add(g);
     mesh(new THREE.SphereGeometry(0.2, 12, 8), empMat, 0, 0, 0, g); mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 20), flat(0xffffff), 0, 0, 0, g);
-    mesh(boxGeo(1, 0.08, 1), mat(0x222838), x, 0.04, z);
-    return { x, z, g, wait: 0 };
+    mesh(boxGeo(1, 0.08, 1), mat(0x222838), x, y + 0.04, z);
+    return { x, y, z, g, wait: 0 };
   });
   empPickups.forEach(k => { k.wait = 0; k.g.visible = true; });
   game.emps = 0; game.nade = 'frag';
@@ -950,7 +951,7 @@ function updateEmps(dt) {
   for (const k of empPickups) {
     if (k.wait > 0) { if ((k.wait -= dt) <= 0) k.g.visible = true; continue; }
     k.g.rotation.y += dt * 2;
-    if (!(game.dead > 0) && (game.emps || 0) < EMP.max && Math.hypot(player.pos.x - k.x, player.pos.z - k.z) < 1.3 && player.pos.y < 1.5) {
+    if (!(game.dead > 0) && (game.emps || 0) < EMP.max && Math.hypot(player.pos.x - k.x, player.pos.z - k.z) < 1.3 && Math.abs(player.pos.y - k.y) < 1.5) {
       game.emps = (game.emps || 0) + 1; k.wait = EMP.respawn; k.g.visible = false; beep(900, 0.15, 'square', 0.06);
       $('msg').textContent = 'EMP GRENADE' + (game.nade === 'emp' ? '' : ' \u00b7 T TO SELECT'); game.msg = 1.5;
     }
@@ -961,9 +962,9 @@ function updateEmps(dt) {
 /* [weapon, x, y, z, seconds to come back]: rifles on the four side platforms, snipers on the towers, the launcher in the middle */
 const RACKS = [[2, -31, 3, -24, 30], [2, 31, 3, 24, 30], [0, -21, 2.4, 5, 30], [0, 21, 2.4, -5, 30], /* pulse rifles on the small platforms by the side decks */
   [4, 33.3, 7.5, -19, 60], [4, -33.3, 7.5, 19, 60], [5, 0, 3, -3.8, 90],
-  [ENERGY, 0, 3.4, 39.5, 45, 'wall'], [ENERGY, 0, 3.4, -39.5, 45, 'wall'], /* energy pistols hang on the base wall behind each flag */
+  [ENERGY, 0, 3.4, 39.5, 45, 'z'], [ENERGY, 0, 3.4, -39.5, 45, 'z'], /* energy pistols hang on the base wall behind each flag */
   [XBOW, 0, 0, -12.9, 75], [XBOW, 0, 0, 12.9, 75],
-  [CINDER, -12, 0, 22, 60], [CINDER, 12, 0, -22, 60], [CRYO, 36.5, 4.4, -36.5, 45], [CRYO, -36.5, 4.4, 36.5, 45], /* cryo repeaters on two corner perches */
+  [CINDER, -39.5, 0, 8, 60, 'x'], [CINDER, 39.5, 0, -8, 60, 'x'], /* cinder projectors on the long side walls, one in each half */ [CRYO, 36.5, 4.4, -36.5, 45], [CRYO, -36.5, 4.4, 36.5, 45], /* cryo repeaters on two corner perches */
   [VOLT, -18, 8, 14, 60], [VOLT, 18, 8, -14, 60]].map(([t, x, y, z, r, wall]) => [t, M(x), y, M(z), r, wall]); /* volt casters on top of two pillars, up the ladders */
 let pickups = [];
 /* the models are built further down, so the racks are filled the first time a match starts */
@@ -972,11 +973,12 @@ function resetPickups() {
   if (!pickups.length) pickups = RACKS.map(([type, x, y, z, respawn, wall]) => {
     const rack = new THREE.Group(); rack.position.set(x, y, z); scene.add(rack);
     if (wall) { /* a rack fixed to the wall behind it: a back board, two pegs, and the gun lying across them */
-      const out = -Math.sign(z), trim = flat(0x7dff4d), dark = mat(0x222838);
-      mesh(boxGeo(1.7, 1.1, 0.1), dark, 0, 1.3, -out * 0.57, rack);
-      mesh(boxGeo(1.76, 0.05, 0.12), trim, 0, 1.87, -out * 0.56, rack); mesh(boxGeo(1.76, 0.05, 0.12), trim, 0, 0.73, -out * 0.56, rack);
-      for (const px of [-0.45, 0.45]) mesh(boxGeo(0.07, 0.07, 0.34), mat(0x8a93a8), px, 1.12, -out * 0.36, rack);
-      const show = untint(models[type].clone()); show.visible = true; show.scale.setScalar(1.9); show.position.set(0, 1.32, -out * 0.3); show.rotation.y = Math.PI / 2; rack.add(show);
+      const back = new THREE.Group(); rack.add(back); if (wall === 'x') back.rotation.y = Math.PI / 2; /* built for a wall across z, turned for one along it */
+      const out = -Math.sign(wall === 'x' ? x : z), trim = flat(type === CINDER ? 0xff6a1a : 0x7dff4d), dark = mat(0x222838);
+      mesh(boxGeo(1.7, 1.1, 0.1), dark, 0, 1.3, -out * 0.57, back);
+      mesh(boxGeo(1.76, 0.05, 0.12), trim, 0, 1.87, -out * 0.56, back); mesh(boxGeo(1.76, 0.05, 0.12), trim, 0, 0.73, -out * 0.56, back);
+      for (const px of [-0.45, 0.45]) mesh(boxGeo(0.07, 0.07, 0.34), mat(0x8a93a8), px, 1.12, -out * 0.36, back);
+      const show = untint(models[type].clone()); show.visible = true; show.scale.setScalar(type === CINDER ? 1.5 : 1.9); show.position.set(0, 1.32, -out * 0.3); show.rotation.y = Math.PI / 2; back.add(show);
       return { type, x, y, z, respawn, wait: 0, show, wall: true };
     }
     mesh(boxGeo(0.9, 0.12, 0.9), mat(0x222838), 0, 0.06, 0, rack);
@@ -2267,15 +2269,16 @@ function menu() {
   $('panel').insertAdjacentHTML('beforeend', speedTip);
   $('panel').insertAdjacentHTML('beforeend', '<div class="credit">Work in progress by Masi Boves \u00b7 ' + VERSION + '</div>');
 }
+const MAP_NAME = 'Training Facility'; /* the only map for now; more to come */
 function playMenu() {
   settingsBack = menu;
   const begin = m => () => { settingsBack = null; mode = m; game.score = 0; startLevel(1); play(); };
-  show('Choose a mode', '<p><b>Team Slayer:</b> first team to 25 kills.<br><b>Capture the Flag:</b> first to 3 captures.<br><b>King of the Hill:</b> stand in the hill (it moves every 60 s), first to 200.<br><b>Carrier:</b> grab the orb and keep it, first to 100 wins a round, best 2 of 3.<br><b>Breach:</b> rounds of attack and defence with 2 lives each and a buy phase, first to 4.<br><b>Firefight:</b> you alone against enemy squads.</p>',
+  show('Choose a mode', '<p class="mapname">MAP \u00b7 <b>' + MAP_NAME.toUpperCase() + '</b></p><p><b>Team Slayer:</b> first team to 25 kills.<br><b>Capture the Flag:</b> first to 3 captures.<br><b>King of the Hill:</b> stand in the hill (it moves every 60 s), first to 200.<br><b>Carrier:</b> grab the orb and keep it, first to 100 wins a round, best 2 of 3.<br><b>Breach:</b> rounds of attack and defence with 2 lives each and a buy phase, first to 4.<br><b>Firefight:</b> you alone against enemy squads.</p>',
     [['Team Slayer', begin('slayer')], ['Capture the Flag', begin('ctf')], ['King of the Hill', begin('koth')], ['Carrier', begin('ball')], ['Breach', begin('breach')], ['Firefight', begin('firefight')], ['Back', menu]]);
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how" open><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills.</li><li><b>Energy pistols:</b> on a rack on the wall behind each flag. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li><li><b>Volt casters:</b> on top of two pillars. Climb the ladder on the back.</li><li><b>Cryo repeaters:</b> on two of the corner perches.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Shock trap</b> (2 per pickup): place it on the floor in front of you. An enemy who steps on it loses their shields.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades and movement</h4><ul><li>Walk over the frags someone drops when they die to take them. They vanish after 5 s.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how"><summary>Team Slayer</summary><p>First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>Breach</summary><p>Rounds with 2 lives each and a 2 minute clock: after your first death you respawn 10 s later. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Buying:</b> no weapons, equipment or power-ups lie on the map. Each round starts with 10 s behind a barrier: buy with B (or View on a controller). After it drops you can still buy for 20 s while you stay in your own end. Credits: $800 to start, +$200 a kill, +$300 a plant or defuse, +$1,500 for a round win, +$900 (more on a losing streak) for a loss.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and plant it at site A or B by standing on the ring for 4 s.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side, with no lives left to come back on, also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details>' + speedTip + controls, [['Back', menu]]);
+  show('How to play', '<details class="how" open><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills.</li><li><b>Energy pistols:</b> on a rack on the wall behind each flag. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li><li><b>Volt casters:</b> on top of two pillars. Climb the ladder on the back.</li><li><b>Cryo repeaters:</b> on two of the corner perches.</li><li><b>Cinder projectors:</b> on a rack on each long side wall.</li><li><b>EMP grenades:</b> on top of the four pillars without a weapon.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Shock trap</b> (2 per pickup): place it on the floor in front of you. An enemy who steps on it loses their shields.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades and movement</h4><ul><li>Walk over the frags someone drops when they die to take them. They vanish after 5 s.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how"><summary>Team Slayer</summary><p>First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>Breach</summary><p>Rounds with 2 lives each and a 2 minute clock: after your first death you respawn 10 s later. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Buying:</b> no weapons, equipment or power-ups lie on the map. Each round starts with 10 s behind a barrier: buy with B (or View on a controller). After it drops you can still buy for 20 s while you stay in your own end. Credits: $800 to start, +$200 a kill, +$300 a plant or defuse, +$1,500 for a round win, +$900 (more on a losing streak) for a loss.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and plant it at site A or B by standing on the ring for 4 s.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side, with no lives left to come back on, also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details>' + speedTip + controls, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -4748,7 +4751,7 @@ function countdown(dt) {
   if (n !== game.countBeep) { game.countBeep = n; if (n > 0) startBeep(false); else if (n <= 0) say('Begin!'); /* a chime on 3, 2 and 1; BEGIN has none */ /* a sound only as a light comes on */ el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   /* start lights: red on 3, yellow on 2, green on 1 */
   const lit = n <= 0 ? 3 : Math.max(0, 4 - n), lamps = '<div class="lamps">' + ['r', 'y', 'g'].map((c, i) => '<i class="' + (i < lit ? c + ' on' : '') + '"></i>').join('') + '</div>';
-  el.hidden = game.countdown <= -0.6; el.innerHTML = lamps + (n > 0 ? '<small>MATCH STARTS IN</small>' + n : 'BEGIN!');
+  el.hidden = game.countdown <= -0.6; el.innerHTML = lamps + (n > 0 ? '<small>' + MAP_NAME.toUpperCase() + ' \u00b7 MATCH STARTS IN</small>' + n : 'BEGIN!');
 }
 /* the match countdown: a soft sci-fi chime each second, and a bright rising chord to begin */
 function startBeep(go) {
