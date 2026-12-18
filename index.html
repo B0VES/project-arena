@@ -136,7 +136,9 @@ body.title .hud,body.over .hud,body.title #bRestart,body.over #bRestart{visibili
 .rankbar{height:10px;border:2px solid #fff6;margin-top:4px;transform:skewX(-20deg);background:#0006}.rankbar i{display:block;height:100%;background:var(--y);transition:width 1.2s ease-out}
 .xplist{display:inline-block;text-align:left;font-size:14px;margin:4px 0}.xplist span{display:inline-block;min-width:150px}.rankup{color:var(--y);font-size:22px;letter-spacing:4px;animation:slam .45s both}
 .career td{padding:2px 14px 2px 0}
-#panel.wide{max-width:820px}.armrow{display:flex;gap:18px;align-items:flex-start}.armrow .armory{flex:1;min-width:0}.armrow .armoryview{position:sticky;top:0;flex:none;margin:12px 0 0}
+#panel.wide{max-width:820px}
+#panel.wide>button:last-of-type{position:sticky;bottom:0;z-index:3;display:block;width:100%;margin:14px 0 0;background:#0b1020;box-shadow:0 30px 0 8px #0b1020,0 -14px 14px #0b1020}#panel.wide>button:last-of-type:focus,#panel.wide>button:last-of-type:hover{background:var(--c,#5ef2ff);color:#0b1020} /* the armory and buy menu are long: Back (or Done) stays in reach at the bottom while you scroll */
+#panel{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.armrow{display:flex;gap:18px;align-items:flex-start}.armrow .armory{flex:1;min-width:0}.armrow .armoryview{position:sticky;top:0;flex:none;margin:12px 0 0}
 @media (max-width:760px){.armrow{flex-direction:column-reverse;align-items:center}}
 .armoryview{display:block;margin:6px auto 0;width:220px;height:260px;border:2px solid #fff3;background:radial-gradient(ellipse at 50% 40%,#2a3a5e,#0b1020 75%)}
 #cash{font-size:16px;color:#7dff9b;margin-top:4px;font-family:'Orbitron',monospace;font-weight:700}
@@ -332,7 +334,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.93';
+const VERSION = 'Beta v0.4.94';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
