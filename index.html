@@ -298,7 +298,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.56';
+const VERSION = 'Beta v0.4.57';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2232,7 +2232,7 @@ let botsFrozen = false; /* practice switch: enemies neither move nor shoot */
 const KEY_ACTIONS = [['forward', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
   ['jump', 'Jump', 'Space'], ['crouch', 'Crouch / slide', 'KeyX'], ['sprint', 'Sprint', 'ShiftLeft'], ['fire', 'Shoot (with left click)', 'KeyF'], ['aim', 'Aim (with right click)', 'KeyZ'],
   ['reload', 'Reload / pick up', 'KeyR'], ['equip', 'Equipment / thrust', 'KeyC'], ['grenade', 'Throw grenade', 'KeyV'], ['nadeType', 'Switch grenade type', 'KeyT'], ['melee', 'Melee', 'KeyG'],
-  ['cycle', 'Next weapon', 'KeyQ'], ['board', 'Scoreboard', 'Tab'],
+  ['cycle', 'Next weapon', 'KeyQ'], ['board', 'Scoreboard', 'Tab'], ['view', 'First / third person', 'KeyH'],
   ...['Pulse rifle', 'Sidearm', 'Burst rifle', 'Pump shotgun', 'Sniper rifle', 'Rocket launcher', 'Energy pistol', 'Arc crossbow', 'Cinder projector', 'Cryo repeater', 'Volt caster'].map((n, i) => ['w' + i, n, i < 9 ? 'Digit' + (i + 1) : i === 9 ? 'Digit0' : 'Minus'])];
 const KEY_DEFAULT = Object.fromEntries(KEY_ACTIONS.map(([id, , k]) => [id, k])), DEFAULT_CODES = new Set(Object.values(KEY_DEFAULT));
 let keyBinds = { ...KEY_DEFAULT }, keyRev = {}, keyListening = null, kbBack = null;
@@ -2289,6 +2289,7 @@ function settingsMenu(back = settingsBack, focus = -1) {
     ['Invert Y-axis: ' + (invertY ? 'On' : 'Off'), () => { invertY = !invertY; save('invertY', invertY ? 'on' : 'off'); redraw(2); }],
     ['Bots: ' + (botsFrozen ? 'Paused' : 'Active'), () => { botsFrozen = !botsFrozen; redraw(3); }],
     ['Bot level: ' + botLevel + ' \u00b7 ' + diff().name, () => { botLevel = botLevel % 5 + 1; save('botLevel', botLevel); redraw(4); }],
+    ['View: ' + (thirdPerson ? 'Third person' : 'First person'), () => { thirdPerson = !thirdPerson; save('view', thirdPerson ? 'third' : 'first'); redraw(5); }],
     ['Keyboard', () => { keyboardMenu(back, 0); }],
     ['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }],
     ['Back', () => { settingsBack = null; back(); }]]);
@@ -2474,6 +2475,27 @@ function applyLook() {
   for (const c of ORIGINAL.keys()) c.color.setHex(gunPat ? 0xffffff : LOOKS.gun[look.gun][1]);
 }
 const untint = obj => { obj.traverse(o => { if (o.isMesh && ORIGINAL.has(o.material)) o.material = ORIGINAL.get(o.material); }); return obj; };
+/* a soldier in your colours: armour, darker limbs, visor, and glowing trim. Legs hang from hips so they can swing */
+function soldierBody(armor, dark, visor, trim) {
+  const g = new THREE.Group();
+  mesh(soft(0.8, 0.75, 0.45, 0.48), armor, 0, 1.15, 0, g);
+  mesh(soft(0.5, 0.45, 0.5, 0.48), armor, 0, 1.78, 0, g);
+  mesh(soft(0.4, 0.13, 0.08, 0.45), visor, 0, 1.8, 0.26, g);
+  for (const s of [-1, 1]) mesh(soft(0.22, 0.65, 0.25, 0.5), dark, s * 0.53, 1.15, 0, g);
+  const legs = [-1, 1].map(s => { const hip = new THREE.Group(); hip.position.set(s * 0.22, 0.75, 0); g.add(hip);
+    mesh(soft(0.28, 0.75, 0.32, 0.5), dark, 0, -0.37, 0, hip); mesh(soft(0.04, 0.55, 0.06), trim, s * -0.07, -0.37, 0.17, hip); return hip; });
+  mesh(soft(0.83, 0.05, 0.47), trim, 0, 1.36, 0, g); mesh(soft(0.83, 0.05, 0.47), trim, 0, 0.83, 0, g);
+  mesh(soft(0.07, 0.07, 0.52), trim, 0, 2.02, 0, g);
+  for (const s of [-1, 1]) mesh(soft(0.24, 0.04, 0.27), trim, s * 0.53, 1.47, 0, g);
+  return { g, legs };
+}
+/* one of your guns, in your skin, sized to about a metre for holding in third person */
+function heldGun(type) {
+  const m = models[type].clone(true); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.traverse(o => { o.visible = true; });
+  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const hold = new THREE.Group(); m.position.sub(mid); hold.add(m); hold.scale.setScalar(1.0 / Math.max(size.x, size.y, size.z, 0.01));
+  return hold;
+}
 /* the armory shows your own soldier, turning slowly, in the armour, glow and weapon skin you pick */
 const preview = { canvas: null, renderer: null, scene: null, camera: null, fig: null, spin: 0.6, raf: 0 };
 function previewFigure() {
@@ -2490,19 +2512,8 @@ function previewFigure() {
   if (P.fig) P.scene.remove(P.fig);
   const suit = LOOKS.armor[look.armor][1], glowC = LOOKS.visor[look.visor][1];
   const pat = LOOKS.armor[look.armor][3], darkC = new THREE.Color(pat ? 0x2a2e38 : suit).multiplyScalar(pat ? 1 : 0.45).getHex(), armor = pat ? patternable(mat(0xffffff), 'armor', 2.2) : mat(suit), dark = mat(darkC), trim = new THREE.MeshBasicMaterial({ color: glowC });
-  const g = new THREE.Group();
-  mesh(soft(0.8, 0.75, 0.45, 0.48), armor, 0, 1.15, 0, g);
-  mesh(soft(0.5, 0.45, 0.5, 0.48), armor, 0, 1.78, 0, g);
-  mesh(soft(0.4, 0.13, 0.08, 0.45), trim, 0, 1.8, 0.26, g);
-  for (const s of [-1, 1]) { mesh(soft(0.22, 0.65, 0.25, 0.5), dark, s * 0.53, 1.15, 0, g); mesh(soft(0.28, 0.75, 0.32, 0.5), dark, s * 0.22, 0.38, 0, g); }
-  mesh(soft(0.83, 0.05, 0.47), trim, 0, 1.36, 0, g); mesh(soft(0.83, 0.05, 0.47), trim, 0, 0.83, 0, g);
-  mesh(soft(0.07, 0.07, 0.52), trim, 0, 2.02, 0, g);
-  for (const s of [-1, 1]) { mesh(soft(0.24, 0.04, 0.27), trim, s * 0.53, 1.47, 0, g); mesh(soft(0.04, 0.55, 0.06), trim, s * 0.15, 0.38, 0.17, g); }
-  /* the pulse rifle in the chosen skin, held across the body */
-  const rifle = models[PULSE].clone(true); rifle.visible = true; rifle.traverse(o => { o.visible = true; });
-  const box = new THREE.Box3().setFromObject(rifle), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  const hold = new THREE.Group(); rifle.position.sub(mid); hold.add(rifle); hold.scale.setScalar(1.0 / Math.max(size.x, size.y, size.z, 0.01));
-  hold.rotation.y = Math.PI * 0.82; hold.position.set(0.22, 1.12, 0.42); g.add(hold);
+  const { g } = soldierBody(armor, dark, trim, trim);
+  const hold = heldGun(PULSE); hold.rotation.y = Math.PI * 0.82; hold.position.set(0.22, 1.12, 0.42); g.add(hold); /* the pulse rifle in the chosen skin, held across the body */
   const floor = mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.04, 40), new THREE.MeshBasicMaterial({ color: glowC, transparent: true, opacity: 0.25 }), 0, -0.02, 0, g);
   g.rotation.y = P.fig ? P.fig.rotation.y : -0.5; P.fig = g; P.scene.add(g);
   cancelAnimationFrame(P.raf);
@@ -4587,6 +4598,55 @@ function spectated() {
   const alive = allies.filter(e => !e.dead);
   return alive.length ? alive[(game.specAt || 0) % alive.length] : null;
 }
+/* third person: your own soldier, seen from behind the shoulder. Aim still comes from your eyes; the camera looks at
+   whatever your eyes are pointed at, so the reticle stays true. Aiming down sights goes back to first person */
+let thirdPerson = false;
+try { thirdPerson = localStorage.getItem('view') === 'third'; } catch (e) {}
+const TPV = { back: 3.6, side: 1.05, up: 0.45 };
+const me3 = { g: null, legs: null, hold: null, key: '', gunType: -1, swing: 0 };
+function myBody() {
+  const pat = LOOKS.armor[look.armor][3], suit = LOOKS.armor[look.armor][1], team = teamMode(), key = [look.armor, look.visor, look.gun, team].join();
+  if (me3.key !== key) {
+    if (me3.g) scene.remove(me3.g);
+    const armor = pat ? patternable(mat(0xffffff), 'armor', 2.2) : mat(suit), dark = mat(pat ? 0x2a2e38 : new THREE.Color(suit).multiplyScalar(0.45).getHex());
+    const visor = new THREE.MeshBasicMaterial({ color: LOOKS.visor[look.visor][1] });
+    const trim = new THREE.MeshBasicMaterial({ color: team ? 0x4da6ff : LOOKS.visor[look.visor][1] }); /* in team games the trim is always your team's blue */
+    const { g, legs } = soldierBody(armor, dark, visor, trim);
+    g.scale.setScalar(0.92); blobShadow(g); scene.add(g);
+    Object.assign(me3, { g, legs, key, gunType: -1, hold: null });
+  }
+  if (me3.gunType !== game.weapon) {
+    if (me3.hold) me3.g.remove(me3.hold);
+    me3.hold = heldGun(game.weapon); me3.hold.rotation.y = Math.PI; me3.hold.position.set(0.32, 1.15, 0.45); me3.g.add(me3.hold); me3.gunType = game.weapon;
+  }
+  return me3;
+}
+function thirdView() { return thirdPerson && game.state !== 'menu' && !(game.dead > 0) && !aiming() && !spectated(); }
+function poseBody(dt) {
+  const show = thirdView();
+  if (!show) { if (me3.g) me3.g.visible = false; return; }
+  const b = myBody(), g = b.g; g.visible = true;
+  g.position.set(player.pos.x, player.pos.y, player.pos.z); g.rotation.y = yaw + Math.PI;
+  const crouch = Math.min(1, Math.max(0.6, (game.eye || 1.65) / 1.65)); g.scale.set(0.92, 0.92 * crouch, 0.92);
+  const speed = player.grounded ? Math.hypot(game.vx || 0, game.vz || 0) : 0;
+  b.swing += dt * Math.min(speed, 9) * 1.6; const a = Math.sin(b.swing) * Math.min(0.6, speed / 8);
+  b.legs[0].rotation.x = a; b.legs[1].rotation.x = -a;
+  b.hold.rotation.x = -pitch * 0.6; /* the gun tips up and down with your aim */
+}
+function withThirdPerson(draw) {
+  if (!thirdView()) { draw(); return; }
+  const eye = camera.position.clone(), q = camera.quaternion.clone(), dir = camera.getWorldDirection(new THREE.Vector3());
+  const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const want = eye.clone().addScaledVector(dir, -TPV.back).addScaledVector(right, TPV.side); want.y += TPV.up;
+  const to = want.clone().sub(eye), len = to.length(); to.normalize();
+  const room = rayWorld(eye, to, len), cam = eye.clone().addScaledVector(to, Math.max(0.2, Math.min(len, room - 0.3))); /* don't sink into walls */
+  const target = eye.clone().addScaledVector(dir, Math.max(2, rayWorld(eye, dir, 200)));
+  const hidden = camera.children.filter(o => o.visible); hidden.forEach(o => { o.visible = false; }); /* no floating arms */
+  if (me3.g) me3.g.visible = cam.distanceTo(eye) > 1; /* too close behind a wall: hide yourself rather than fill the screen */
+  camera.position.copy(cam); camera.lookAt(target); camera.updateMatrixWorld();
+  draw();
+  camera.position.copy(eye); camera.quaternion.copy(q); camera.updateMatrixWorld(); hidden.forEach(o => { o.visible = true; });
+}
 function placeCamera() {
   const watch = spectated();
   if (watch) {
@@ -4809,6 +4869,7 @@ addEventListener('keydown', e => {
   if (c === 'KeyV' && !e.repeat) startThrow();
   if (c === 'KeyT' && !e.repeat) pickNade(game.nade === 'emp' ? 'frag' : 'emp');
   if (c === 'KeyG' && !e.repeat) melee();
+  if (c === 'KeyH' && !e.repeat) { thirdPerson = !thirdPerson; try { localStorage.setItem('view', thirdPerson ? 'third' : 'first'); } catch (err) {} }
   if (c === 'Space' && !e.repeat) game.jumpPressed = true;
   if (c === 'KeyC' && !e.repeat) useGear();
   if (c === 'Digit1') swap(0);
@@ -5156,14 +5217,14 @@ function frame(now) {
     carried.position.y = game.sprintT > 0 ? Math.sin(t * 0.8) * 0.02 - 0.04 : 0;
   }
   if (game.clamb) climbArms.position.y = -0.1 - 0.35 * game.clamb.t;
-  placeCamera(); updateHud();
+  placeCamera(); poseBody(dt); updateHud();
   document.body.classList.toggle('title', game.state === 'menu');
   document.body.classList.toggle('over', game.state === 'won' || game.state === 'lost');
   if (game.state === 'menu') { /* behind the title screen, a slow flight around the arena */
     const t = now / 16000;
     camera.position.set(Math.sin(t) * 34, 17, Math.cos(t) * 34); camera.lookAt(0, 1, 0);
   }
-  renderer.render(scene, camera);
+  withThirdPerson(() => renderer.render(scene, camera));
   requestAnimationFrame(frame);
 }
 /* the raised shield: a pane of light just in front of you */
