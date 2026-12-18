@@ -324,7 +324,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.72';
+const VERSION = 'Beta v0.4.73';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -1044,7 +1044,9 @@ function useGear() {
   else if (g.type === 'grapple') grapple();
 }
 /* the grapple hook: aimed at a weapon or equipment, it reels it in to your feet; aimed at a surface, it pulls you there */
-const GRAPPLE = { range: 35, speed: 24, cone: 0.996, wait: 0.6, time: 6, reel: 14, minLen: 2.5, pull: 24, grav: 0.7, steer: 18, look: 9, drag: 0.03, max: 40, stuck: 0.9, carry: 1.2, airDrag: 0.25 }; /* carry: how much of the swing's speed you keep when you let go */
+/* a zip line, not a swing: you are reeled fast and nearly straight at the hook point, can nudge sideways a little,
+   and keep your speed when you let go or jump off. Arriving at a ledge pulls you up over it */
+const GRAPPLE = { range: 35, speed: 24, cone: 0.996, wait: 0.6, time: 3, zip: 24, accel: 70, grav: 0.12, steer: 5, arrive: 2.2, stuck: 0.6, carry: 1, airDrag: 0.45, pop: 4 };
 const grapLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x3dffd0 }));
 grapLine.frustumCulled = false; grapLine.visible = false; scene.add(grapLine);
 function cable(to, time) { game.cable = { to: to.clone(), t: time }; }
@@ -1093,25 +1095,22 @@ function updateGrapple(dt, pressed, mx = 0, mz = 0) {
   const spent = () => { if (game.gear.type === 'grapple' && game.gear.charges <= 0) useUp(); };
   const overTop = () => { const ledge = findLedge(toward, 1.5) || findLedge(null, 1.5); if (!ledge) return false; game.grap = null; spent(); game.clamb = { t: 0, from: p.clone(), to: ledge }; player.vy = 0; beep(180, 0.15, 'triangle'); return true; };
   /* letting go keeps the swing's momentum: it carries you on through the air */
-  const fling = up => { game.grap = null; spent(); game.fling = { x: g.v.x * GRAPPLE.carry, z: g.v.z * GRAPPLE.carry }; player.vy = Math.max(g.v.y * GRAPPLE.carry, 0) + up; };
+  const fling = up => { game.grap = null; spent(); game.fling = { x: g.v.x * GRAPPLE.carry, z: g.v.z * GRAPPLE.carry }; player.vy = Math.max(g.v.y * GRAPPLE.carry, 0) + up + GRAPPLE.pop; };
   if (dist < 3 && g.to.y - p.y < CFG.clamberReach + 0.6 && overTop()) return;
   const done = () => { if (!overTop()) fling(0); };
   if (pressed && overTop()) return;
   if (pressed) { fling(CFG.jump * 0.6); game.jumped = true; burstNoise(0.12, 'bandpass', 1400, 0.08); return; }
   if (dist < 1.2 || g.t > GRAPPLE.time) return done();
-  /* a rope that slowly reels in: gravity swings you under the hook, and you pump the swing with the move keys and where you look */
+  /* reel straight in: speed builds quickly toward the hook, gravity barely touches you, and the move keys nudge you off the line */
   const v = g.v, u = to.clone().divideScalar(dist || 1);
-  g.len = Math.max(GRAPPLE.minLen, g.len - GRAPPLE.reel * dt);
-  const ml = Math.hypot(mx, mz), look = camera.getWorldDirection(new THREE.Vector3());
-  v.y -= CFG.gravity * GRAPPLE.grav * dt; /* the rope carries some of your weight */
-  v.addScaledVector(u, GRAPPLE.pull * dt); /* a strong, steady pull toward the hook */
-  if (ml > 0.01) { v.x += mx / ml * GRAPPLE.steer * dt; v.z += mz / ml * GRAPPLE.steer * dt; }
-  v.addScaledVector(look, GRAPPLE.look * dt);
-  const out = v.dot(u); /* the rope is taut: no moving away from the hook, only round it */
-  if (dist >= g.len && out < 0) v.addScaledVector(u, -out);
-  if (dist > g.len) v.addScaledVector(u, (dist - g.len) * 25 * dt); /* pulled back onto the rope's length */
-  v.multiplyScalar(1 - GRAPPLE.drag * dt);
-  if (v.length() > GRAPPLE.max) v.setLength(GRAPPLE.max);
+  const ml = Math.hypot(mx, mz);
+  const along = v.dot(u), side = v.clone().addScaledVector(u, -along);
+  const next = Math.min(GRAPPLE.zip, Math.max(along, 0) + GRAPPLE.accel * dt);
+  side.multiplyScalar(Math.exp(-6 * dt)); /* sideways drift dies away, so the path stays a line */
+  v.copy(u).multiplyScalar(next).add(side);
+  v.y -= CFG.gravity * GRAPPLE.grav * dt;
+  if (ml > 0.01) { const sx = mx / ml, sz = mz / ml, off = sx * u.x + sz * u.z; v.x += (sx - off * u.x) * GRAPPLE.steer * dt * 4; v.z += (sz - off * u.z) * GRAPPLE.steer * dt * 4; }
+  if (dist < GRAPPLE.arrive) { player.vy = 0; return done(); }
   player.vy = v.y + CFG.gravity * dt; physics(player, v.x * dt, v.z * dt, dt);
   /* walls and floors soak up the part of the swing they block */
   if (dt > 0) { /* a corner or wall in the way: lose only the blocked part, and turn some of it toward the hook so you carry on round */
