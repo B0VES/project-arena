@@ -43,7 +43,7 @@ button:hover{background:var(--c);color:var(--ink)}
 .bar{height:12px;border:2px solid #fff8;margin:2px 0 8px;transform:skewX(-20deg);background:#0006}
 .bar i{display:block;height:100%}
 #sh{background:var(--c)}#hp{background:var(--r)}#th{background:var(--y)}#sp{background:#5dff9b}
-#ammo{right:14px;bottom:14px;text-align:right}#rounds{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:2px;max-width:150px;margin:3px 0 3px auto}#rounds i{display:block;height:9px;background:#fff;border-radius:1px}#rounds i.b{background:#ffa23d;box-shadow:0 0 4px #ffa23d}#rounds i.e{background:rgba(255,255,255,.18)}
+#ammo{right:14px;bottom:14px;text-align:right}#heatbar{display:none;width:150px;height:6px;margin:3px 0 3px auto;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}#heatbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd23d,#ff4d1a)}#heatbar.hot i{background:#ff2a1a;animation:hb .25s steps(2) infinite}@keyframes hb{50%{opacity:.35}}#rounds{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:2px;max-width:150px;margin:3px 0 3px auto}#rounds i{display:block;height:9px;background:#fff;border-radius:1px}#rounds i.b{background:#ffa23d;box-shadow:0 0 4px #ffa23d}#rounds i.e{background:rgba(255,255,255,.18)}
 /* what is in your equipment slot: a badge in the item's own colour, beside the bars */
 #gear{left:calc(14px + min(400px,45vw) * .72);bottom:10px;width:132px;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2;text-align:center;white-space:nowrap}
 #gear .slot{width:52px;height:52px;display:flex;align-items:center;justify-content:center;background:#0b1020cc;border:3px solid currentColor;border-radius:10px;box-shadow:0 0 12px currentColor}
@@ -236,7 +236,7 @@ body.touch #feed{top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px +
   <svg id="icon8" viewBox="0 0 120 44" aria-label="Cinder projector" style="display:none"><path fill="#fff" d="M4 16h22v-4h60v4h20l10-4v18l-10-4H84l-4 6H62l-6 12H44l4-12H26v4H4z"/><rect x="30" y="26" width="26" height="9" rx="4" fill="#ff6a1a"/><rect x="108" y="17" width="6" height="8" fill="#ffd23d"/></svg>
   <svg id="icon9" viewBox="0 0 120 44" aria-label="Cryo repeater" style="display:none"><path fill="#fff" d="M6 16h28v-6h50v6h30v8H84l-4 6H64l-6 12H46l4-12H34l-6 8H8z"/><g fill="#9fe8ff"><rect x="44" y="12" width="4" height="12"/><rect x="54" y="12" width="4" height="12"/><rect x="64" y="12" width="4" height="12"/></g></svg>
   <svg id="icon10" viewBox="0 0 120 44" aria-label="Volt caster" style="display:none"><path fill="#fff" d="M8 16h26v-6h46v6h14v8H80l-4 6H62l-6 12H44l4-12H34l-6 8H8z"/><path d="M96 10l10 4-6 3 12 5-14 2 6-5-10-2z" fill="#c39bff"/><rect x="40" y="13" width="34" height="5" fill="#c39bff"/></svg>
-  <span id="wname">PULSE RIFLE</span><br><b id="mag">32</b> / <span id="res">128</span><div id="rounds"></div>
+  <span id="wname">PULSE RIFLE</span><br><b id="mag">32</b> / <span id="res">128</span><div id="rounds"></div><div id="heatbar"><i></i></div>
   <br><span id="gfrag">FRAG</span> <b id="frags" style="font-size:18px">2</b> <span id="gemp">EMP</span> <b id="emps" style="font-size:18px">0</b> <small id="nadehint">(V throw, T or D-pad switch)</small><br><small id="swaphint">1-0, - / Q / wheel: swap</small>
 </div>
 <div id="screen"><div id="panel"></div></div>
@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.42';
+const VERSION = 'Beta v0.4.43';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2080,16 +2080,19 @@ function lightning(a, b, color) {
 }
 let flames = [];
 const flameGeo = new THREE.IcosahedronGeometry(0.16, 0);
-const flameMats = [0xffd23d, 0xff8a1a, 0xff4d1a].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, depthWrite: false }));
+const flameMats = [0xffd23d, 0xff8a1a, 0xff4d1a].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); /* added light: fire can only brighten what is behind it */
+const FLAME_HOT = new THREE.Color(0xffa020), FLAME_COOL = new THREE.Color(0xd01800);
 function flameJet(from, to) {
-  const m = new THREE.Mesh(flameGeo, flameMats[(Math.random() * 3) | 0]); m.position.copy(from); scene.add(m);
+  const m = new THREE.Mesh(flameGeo, flameMats[(Math.random() * 3) | 0].clone()); m.position.copy(from); scene.add(m);
+  const core = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); core.scale.setScalar(0.5); m.add(core);
   flames.push({ m, from: from.clone(), to: to.clone(), t: 0, life: 0.08 + from.distanceTo(to) / 32 });
 }
 function updateFlames(dt) {
   flames = flames.filter(f => {
     f.t += dt; const k = Math.min(1, f.t / f.life);
     f.m.position.lerpVectors(f.from, f.to, k); f.m.position.y += k * 0.3; f.m.scale.setScalar(0.4 + 3.2 * k); f.m.rotation.set(f.t * 9, f.t * 7, 0);
-    if (k >= 1) { scene.remove(f.m); return false; }
+    f.m.material.color.lerpColors(FLAME_HOT, FLAME_COOL, k); f.m.material.opacity = 0.75 * (1 - k * k); f.m.children[0].material.opacity = 0.6 * (1 - k); /* white-hot at the nozzle, red and fading at the tip */
+    if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); f.m.children[0].material.dispose(); return false; }
     return true;
   });
 }
@@ -2837,6 +2840,7 @@ function energyTrigger(dt) {
   if (w.mustCharge) { if (over) shoot(); else tone(300, 200, 0.12, 0.05, 0, 'triangle'); return; } /* let go early: the string eases back, nothing fired */
   game.overShot = over; shoot(); game.overShot = false;
 }
+const CINDER_HEAT = { fire: 4, lock: 2.5, cool: 0.4 }; /* seconds of fire to overheat, seconds locked out, heat lost a second once you let go */
 function shoot() {
   if (heldObj() === core || game.busy || game.frozenT > 0) return;
   if (game.downed > 0 || game.cool > 0 || game.reloading || lowered()) return;
@@ -2845,7 +2849,9 @@ function shoot() {
     if (a.reserve <= 0 && !(game.dryAt > performance.now())) { game.dryAt = performance.now() + 350; clip(w.plasma || w.charge || w.frost || w.chain || w.xbow ? 'dryEnergy' : 'slide', w.plasma || w.charge || w.frost || w.chain || w.xbow ? 0.4 : 0.32, 1.35); } /* click: nothing left */
     reload(); return;
   }
-  game.cool = w.fireDelay; game.pull = 0; game.pumping = !!(w.pellets || w.bolt);
+  game.cool = w.fireDelay; game.pull = 0; game.pumping = !!((w.pellets && !w.flame) || w.bolt);
+  if (w.flame) { game.heat = (game.heat || 0) + w.fireDelay / CINDER_HEAT.fire; game.heatIdle = 0;
+    if (game.heat >= 1) { game.cool = CINDER_HEAT.lock; game.overheated = true; burstNoise(0.7, 'highpass', 1500, 0.22); tone(500, 110, 0.6, 0.09, 0, 'sawtooth'); $('msg').textContent = 'OVERHEATED'; game.msg = 1.4; } }
   if (w.burst) { game.burst = w.burst - 1; game.burstT = 0.07; }
   fireRound();
 }
@@ -4340,6 +4346,8 @@ function update(dt) {
   if (game.time <= 0 && mode === 'breach') { game.time = 0; breachClock(); }
   else if (game.time <= 0) { game.time = 0; const tally = mode === 'ball' ? [0, 1].map(i => game.wins[i] * 1000 + game.pts[i]) : tallyNow() || [0, 0]; end(teamMode() && tally[0] > tally[1], teamMode() ? 'Time is up and your team is not ahead.' : 'The clock ran out.'); return; }
   if (game.swapT > 0) game.swapT -= dt;
+  game.heatIdle = (game.heatIdle || 0) + dt;
+  if (game.heat > 0 && game.heatIdle > 0.2) { /* cools once you stop firing */ game.heat = Math.max(0, game.heat - CINDER_HEAT.cool * dt * (game.overheated ? 0.8 : 1)); if (game.heat < 0.6) game.overheated = false; }
   game.cool -= dt; game.calm -= dt; game.msg -= dt; game.hurt -= dt; game.hit -= dt; game.headHit -= dt; game.killMark = (game.killMark || 0) - dt; game.killT -= dt;
   game.frameDt = dt;
   autoNade();
@@ -4492,6 +4500,8 @@ function drawReticle() {
 /* every round in the magazine: white loaded, orange boosted by an active reload (these fire first), dim spent */
 let shownRounds = '';
 function drawRounds() {
+  const hb = $('heatbar'), flame = !!weapon().flame; hb.style.display = flame ? 'block' : 'none';
+  if (flame) { hb.firstChild.style.width = Math.min(100, 100 * (game.heat || 0)) + '%'; hb.classList.toggle('hot', !!game.overheated || (game.heat || 0) > 0.8); }
   const w = weapon(), a = ammo(), size = w.mag, mag = a.mag, b = Math.min(a.boost || 0, mag), key = size + ',' + mag + ',' + b;
   if (key === shownRounds) return; shownRounds = key;
   const wd = Math.max(2, Math.min(8, Math.floor((size > 25 ? 300 : 150) / size) - 2)), rows = size > 25 ? 2 : 1;
