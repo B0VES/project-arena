@@ -109,6 +109,13 @@ button:hover{background:var(--c);color:var(--ink)}
 #panel code{color:var(--c);white-space:nowrap}
 body.title .hud,body.over .hud,body.title #bRestart,body.over #bRestart{visibility:hidden}
 #screen.victory{background:radial-gradient(#1d6fb066,#061a33e6)}#screen.defeat{background:radial-gradient(#8a1a2266,#2b0509e6)}
+.rankbox{margin:12px auto 4px;max-width:420px;text-align:left}.rankbox b{color:var(--y);letter-spacing:2px}.rankbox small{float:right;color:#9fb0d0}
+.rankbar{height:10px;border:2px solid #fff6;margin-top:4px;transform:skewX(-20deg);background:#0006}.rankbar i{display:block;height:100%;background:var(--y);transition:width 1.2s ease-out}
+.xplist{display:inline-block;text-align:left;font-size:14px;margin:4px 0}.xplist span{display:inline-block;min-width:150px}.rankup{color:var(--y);font-size:22px;letter-spacing:4px;animation:slam .45s both}
+.career td{padding:2px 14px 2px 0}
+.armory h3{margin:12px 0 4px;color:var(--y);letter-spacing:2px;font-size:15px}.swatches{display:flex;flex-wrap:wrap;gap:6px}
+#panel .swatch{margin:0;padding:6px 8px;min-width:84px;font-size:11px;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:4px}
+.swatch i{display:block;width:44px;height:14px;border:1px solid #fff8;transform:skewX(-20deg)}#panel .swatch.on{background:var(--c);color:var(--ink)}#panel .swatch.locked{opacity:.45;cursor:default;border-color:#667}
 #panel.result{max-width:900px;background:none;border:0;text-align:center;text-shadow:0 2px 6px #000}
 #panel.result h1{margin:0;font-size:clamp(46px,11vw,104px);letter-spacing:.12em;animation:slam .45s cubic-bezier(.2,1.4,.4,1) both}
 #screen.victory h1{color:#ffe45c;text-shadow:0 0 34px #ffb300aa,0 4px 0 #7a5200}#screen.defeat h1{color:#ff5d63;text-shadow:0 0 34px #ff1f2faa,0 4px 0 #5c060c}
@@ -920,7 +927,7 @@ function resetPickups() {
     const rack = new THREE.Group(); rack.position.set(x, y, z); scene.add(rack);
     mesh(boxGeo(0.9, 0.12, 0.9), mat(0x222838), 0, 0.06, 0, rack);
     mesh(boxGeo(0.96, 0.04, 0.96), flat(type === SNIPER || type === ROCKET || type === XBOW ? 0xffa23d : type === ENERGY ? 0x7dff4d : type === CINDER ? 0xff6a1a : type === CRYO ? 0x9fe8ff : type === VOLT ? 0xc39bff : 0x5ef2ff), 0, 0.14, 0, rack);
-    const show = models[type].clone(); show.visible = true; show.scale.setScalar(1.3); show.position.set(0, 0.85, 0); rack.add(show);
+    const show = untint(models[type].clone()); show.visible = true; show.scale.setScalar(1.3); show.position.set(0, 0.85, 0); rack.add(show);
     return { type, x, y, z, respawn, wait: 0, show };
   });
   pickups.forEach(k => { k.wait = 0; k.left = undefined; k.show.visible = true; });
@@ -1141,7 +1148,7 @@ function dropGun(type, mag, reserve, at) {
   if (mag + reserve <= 0) return; /* an empty gun is just gone */
   const x = at.x + (Math.random() - 0.5) * 0.8, z = at.z + (Math.random() - 0.5) * 0.8;
   const inside = blocked(x, at.y, z, 0.2), px = inside ? at.x : x, pz = inside ? at.z : z, y = groundAt(px, at.y, pz, 0.4);
-  const show = models[type].clone(); show.visible = true; show.scale.setScalar(1.3); show.position.set(px, y + 0.45, pz); scene.add(show);
+  const show = untint(models[type].clone()); show.visible = true; show.scale.setScalar(1.3); show.position.set(px, y + 0.45, pz); scene.add(show);
   drops.push({ type, mag, reserve, x: px, y, z: pz, life: DROP_LIFE, show });
 }
 function removeDrop(d) { scene.remove(d.show); drops.splice(drops.indexOf(d), 1); }
@@ -2066,7 +2073,7 @@ function goFull() { /* phones: fill the screen and stay sideways, where the brow
 const speedTip = '<p class="tip"><b>Running slow?</b> Turn on graphics acceleration in your browser, then restart it.<br>Brave: <code>brave://settings/system</code> &middot; Chrome: <code>chrome://settings/system</code> &middot; Edge: <code>edge://settings/system</code></p>';
 function menu() {
   game.state = 'menu'; settingsBack = null; if (document.pointerLockElement) document.exitPointerLock();
-  show('Project Arena', '<p>Sci-fi arena combat, 3 v 3.</p>', [['Play', playMenu], ['How to play', howToMenu], ['Settings', () => settingsMenu(menu)]]);
+  show('Project Arena', '<p>Sci-fi arena combat, 3 v 3.</p>' + rankBox(career.xp), [['Play', playMenu], ['Career', careerMenu], ['Armory', armoryMenu], ['How to play', howToMenu], ['Settings', () => settingsMenu(menu)]]);
   $('panel').className = 'title';
   $('panel').insertAdjacentHTML('beforeend', speedTip);
   $('panel').insertAdjacentHTML('beforeend', '<div class="credit">Work in progress by Masi Boves \u00b7 ' + VERSION + '</div>');
@@ -2160,6 +2167,81 @@ function pause() {
 }
 function restart() { game.score = 0; startLevel(1); play(); }
 /* the end of a match: a full-screen VICTORY or DEFEATED, the final score, then the choices */
+/* ---------- progression: XP from every finished match, ranks with three grades each, kept on this device ---------- */
+const RANKS = ['Recruit', 'Private', 'Lance Corporal', 'Corporal', 'Sergeant', 'Staff Sergeant', 'Gunnery Sergeant', 'Warrant Officer', 'Lieutenant', 'Captain', 'Major', 'Commander', 'Colonel', 'Brigadier', 'General'];
+const TOP_RANK = 'Arena Marshal', ROMAN = ['I', 'II', 'III'];
+const xpFor = L => 150 + 50 * (L - 1); /* XP from level L to L + 1 */
+const XP = { kill: 10, assist: 5, medal: 5, finish: 25, win: 50, capture: 50, plant: 25, holdPer: 2 /* seconds held per XP */ };
+let career = { xp: 0, matches: 0, wins: 0, k: 0, a: 0, d: 0, medals: 0, best: 0 };
+try { Object.assign(career, JSON.parse(localStorage.getItem('career') || '{}')); } catch (e) {}
+const saveCareer = () => { try { localStorage.setItem('career', JSON.stringify(career)); } catch (e) {} };
+function levelOf(xp) { let L = 1; while (xp >= xpFor(L)) { xp -= xpFor(L); L++; } return { L, into: xp, need: xpFor(L) }; }
+function rankName(L) { const i = Math.floor((L - 1) / 3); return i < RANKS.length ? RANKS[i] + ' ' + ROMAN[(L - 1) % 3] : TOP_RANK + (L - RANKS.length * 3 > 1 ? ' ' + (L - RANKS.length * 3) : ''); }
+function rankBox(xp, from) { /* rank, level and the bar toward the next one; from: where the bar starts before it fills */
+  const r = levelOf(xp), start = from !== undefined && levelOf(from).L === r.L ? levelOf(from).into : 0;
+  return '<div class="rankbox"><b>' + rankName(r.L).toUpperCase() + '</b><small>LEVEL ' + r.L + ' \u00b7 ' + r.into + ' / ' + r.need + ' XP</small><div class="rankbar"><i style="width:' + (100 * start / r.need) + '%" data-to="' + (100 * r.into / r.need) + '"></i></div></div>';
+}
+function fillBars() { setTimeout(() => document.querySelectorAll('.rankbar i[data-to]').forEach(i => { i.style.width = i.dataset.to + '%'; }), 120); }
+/* what a finished match was worth */
+function matchXP(win) {
+  const me = statOf(player) || { k: 0, a: 0, d: 0, o: 0 }, medals = Object.values(game.medals || {}).reduce((n, m) => n + m.count, 0);
+  const obj = mode === 'ctf' ? me.o * XP.capture : mode === 'breach' ? me.o * XP.plant : mode === 'koth' || mode === 'ball' ? Math.floor(me.o / XP.holdPer) : 0;
+  const list = [['Kills', me.k * XP.kill], ['Assists', (me.a || 0) * XP.assist], ['Objective', obj], ['Medals', medals * XP.medal], ['Match complete', XP.finish], ['Victory', win ? XP.win : 0]];
+  if (mode === 'firefight') list.push(['Level reached', game.level * 20]);
+  return { list: list.filter(([, n]) => n > 0), total: list.reduce((n, [, x]) => n + x, 0), me, medals };
+}
+function awardXP(win) {
+  const m = matchXP(win), before = career.xp, was = levelOf(before).L;
+  career.xp += m.total; career.matches++; if (win) career.wins++;
+  career.k += m.me.k; career.a += m.me.a || 0; career.d += m.me.d || 0; career.medals += m.medals; career.best = Math.max(career.best, m.me.k);
+  saveCareer();
+  const now = levelOf(career.xp).L;
+  if (now > was) setTimeout(() => { tone(523, 1046, 0.6, 0.12, 0, 'triangle'); tone(784, 1568, 0.5, 0.08, 0.15, 'sine'); }, 900);
+  return '<div class="xplist">' + m.list.map(([k, n]) => '<span>' + k + '</span>+' + n + ' XP').join('<br>') + '<br><b><span>TOTAL</span>+' + m.total + ' XP</b></div>' +
+    (now > was ? '<p class="rankup">RANK UP: ' + rankName(now).toUpperCase() + '</p>' : '') +
+    (() => { const got = []; for (let L = was + 1; L <= now; L++) got.push(...unlocksAt(L)); return got.length ? '<p><b style="color:var(--c)">UNLOCKED: ' + got.join(', ').toUpperCase() + '</b> <small>(Armory)</small></p>' : ''; })() + rankBox(career.xp, before);
+}
+/* cosmetic unlocks: [name, colour, level needed] */
+const LOOKS = {
+  armor: [['Steel', 0x55617f, 1], ['Olive', 0x5d6b3f, 3], ['Sand', 0xa89068, 5], ['Slate', 0x3c4250, 7], ['Crimson', 0x8a2532, 9], ['Cobalt', 0x2f55a8, 12], ['Ivory', 0xd8d2c0, 15], ['Obsidian', 0x1c1d24, 18], ['Rose', 0xb8607a, 21], ['Teal', 0x1f7a78, 24], ['Copper', 0xa8603a, 28], ['Gold', 0xc9a227, 33], ['Chrome', 0xc8d2e0, 39], ['Marshal White', 0xf4f4f8, 46]],
+  visor: [['Cyan', 0x5ef2ff, 1], ['Amber', 0xffb347, 4], ['Lime', 0x9dff4d, 8], ['Violet', 0xc36bff, 11], ['Red', 0xff4d5e, 14], ['Ice', 0xbff4ff, 19], ['Magenta', 0xff4dd2, 23], ['Gold', 0xffd23d, 30], ['White', 0xffffff, 37], ['Void', 0x6b5bff, 44]],
+  gun: [['Factory', 0xffffff, 1], ['Carbon', 0x6a6f7c, 6], ['Arctic', 0xe8f4ff, 10], ['Desert', 0xd8b47a, 13], ['Jungle', 0x8fae6a, 17], ['Crimson', 0xd06070, 22], ['Cobalt', 0x7f9fe0, 26], ['Plasma', 0xb08cff, 31], ['Gold', 0xffd27a, 36], ['Prism', 0x9ff0e0, 42]]
+};
+let look = { armor: 0, visor: 0, gun: 0 };
+try { Object.assign(look, JSON.parse(localStorage.getItem('look') || '{}')); } catch (e) {}
+const unlocked = (kind, i) => levelOf(career.xp).L >= LOOKS[kind][i][2];
+/* your arms take the armour and visor colours; your guns, in your hands only, take the skin */
+const ORIGINAL = new Map(); let viewTinted = false;
+function applyLook() {
+  for (const k of ['armor', 'visor', 'gun']) if (!LOOKS[k][look[k]] || !unlocked(k, look[k])) look[k] = 0;
+  plate.color.setHex(LOOKS.armor[look.armor][1]); glow.color.setHex(LOOKS.visor[look.visor][1]);
+  if (!viewTinted) { viewTinted = true; /* the guns in your hands get their own copies of the paint, so racks and drops keep theirs */
+    const copies = new Map();
+    models.forEach(m => m.traverse(o => { if (!o.isMesh || o.material.isMeshBasicMaterial) return; if (!copies.has(o.material)) { const c = o.material.clone(); copies.set(o.material, c); ORIGINAL.set(c, o.material); } o.material = copies.get(o.material); }));
+  }
+  for (const c of ORIGINAL.keys()) c.color.setHex(LOOKS.gun[look.gun][1]);
+}
+const untint = obj => { obj.traverse(o => { if (o.isMesh && ORIGINAL.has(o.material)) o.material = ORIGINAL.get(o.material); }); return obj; };
+function armoryMenu() {
+  const L = levelOf(career.xp).L, row = (kind, title) => '<h3>' + title + '</h3><div class="swatches">' + LOOKS[kind].map(([name, hex, need], i) =>
+    '<button class="swatch' + (look[kind] === i ? ' on' : '') + (L < need ? ' locked' : '') + '" data-kind="' + kind + '" data-i="' + i + '"><i style="background:#' + hex.toString(16).padStart(6, '0') + '"></i>' + (L < need ? '\u{1F512} LV ' + need : name) + '</button>').join('') + '</div>';
+  show('Armory', rankBox(career.xp) + '<div class="armory">' + row('armor', 'ARMOR') + row('visor', 'VISOR AND GLOW') + row('gun', 'WEAPON SKIN') + '</div><p><small>Rank up to unlock more. Your armour and glow show on your arms, the skin on the guns you carry.</small></p>', [['Back', menu]]);
+  document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
+    const kind = b.dataset.kind, i = +b.dataset.i; if (L < LOOKS[kind][i][2]) return;
+    look[kind] = i; try { localStorage.setItem('look', JSON.stringify(look)); } catch (e) {} applyLook(); beep(700, 0.08, 'triangle', 0.05); armoryMenu();
+  });
+}
+/* what reaching a level unlocks */
+const unlocksAt = L => Object.entries(LOOKS).flatMap(([kind, list]) => list.filter(x => x[2] === L).map(x => x[0] + ' ' + { armor: 'armor', visor: 'visor', gun: 'weapon skin' }[kind]));
+function careerMenu() {
+  const r = levelOf(career.xp), kd = career.d ? (career.k / career.d).toFixed(2) : career.k.toFixed(2);
+  const next = Math.min(r.L + 1, RANKS.length * 3 + 1);
+  show('Career', rankBox(career.xp) + '<table class="career">' +
+    [['Total XP', career.xp], ['Matches', career.matches], ['Wins', career.wins + (career.matches ? ' (' + Math.round(100 * career.wins / career.matches) + '%)' : '')], ['Kills', career.k], ['Assists', career.a], ['Deaths', career.d], ['K/D', kd], ['Medals', career.medals], ['Most kills in a match', career.best], ['Next rank', rankName(next)]]
+      .map(([k, v]) => '<tr><td>' + k + '</td><td><b>' + v + '</b></td></tr>').join('') + '</table>' +
+    '<p><small>XP: kill ' + XP.kill + ', assist ' + XP.assist + ', medal ' + XP.medal + ', captures, plants and time on objectives, +' + XP.finish + ' for finishing a match and +' + XP.win + ' for a win.</small></p>', [['Back', menu]]);
+  fillBars();
+}
 function end(win, why) {
   say(win ? 'Victory!' : 'Defeat!', true);
   game.state = win ? 'won' : 'lost'; firing = false; if (document.pointerLockElement) document.exitPointerLock();
@@ -2171,11 +2253,11 @@ function end(win, why) {
   drawBoard(); const board = '<div class="endstats">' + $('board').innerHTML.replace(/<h3>.*?<\/h3>/, '') + '</div>';
   show(win ? 'Victory' : 'Defeated', '<p class="why">' + reason + '</p>' + line + board +
     '<p>' + (win ? 'Time bonus ' + bonus + ' &middot; ' : '') + 'Score ' + game.score + ' &middot; Level ' + game.level + '</p>' +
-    (win ? '<p><small>Level ' + (game.level + 1) + ' enemies react faster and aim better.</small></p>' : ''),
+    (win ? '<p><small>Level ' + (game.level + 1) + ' enemies react faster and aim better.</small></p>' : '') + awardXP(win),
   win ? [['Next level', () => { startLevel(game.level + 1); play(); }], ['Restart', restart], ['Main menu', menu]]
     : [['Retry level', () => { game.score = game.levelScore; startLevel(game.level); play(); }], ['Restart', restart], ['Main menu', menu]]);
   $('panel').className = 'result'; $('screen').className = win ? 'victory' : 'defeat';
-  fanfare(win);
+  fanfare(win); fillBars();
 }
 /* a rising chord for a win, a falling one for a loss */
 function fanfare(win) {
@@ -4682,6 +4764,7 @@ const barrier = mesh(new THREE.PlaneGeometry(1.5, 0.95), new THREE.MeshBasicMate
 barrier.add(new THREE.LineSegments(new THREE.EdgesGeometry(barrier.geometry), new THREE.LineBasicMaterial({ color: 0x9fd4ff, depthTest: false })));
 barrier.visible = false;
 gun.position.set(0.26, -0.22, -0.55);
+applyLook();
 startLevel(1); game.state = 'menu'; menu();
 requestAnimationFrame(frame);
 </script>
