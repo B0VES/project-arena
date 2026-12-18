@@ -298,7 +298,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.53';
+const VERSION = 'Beta v0.4.55';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2381,23 +2381,96 @@ function awardXP(win) {
 }
 /* cosmetic unlocks: [name, colour, level needed] */
 const LOOKS = {
-  armor: [['Steel', 0x55617f, 1], ['Olive', 0x5d6b3f, 3], ['Sand', 0xa89068, 5], ['Slate', 0x3c4250, 7], ['Crimson', 0x8a2532, 9], ['Cobalt', 0x2f55a8, 12], ['Ivory', 0xd8d2c0, 15], ['Obsidian', 0x1c1d24, 18], ['Rose', 0xb8607a, 21], ['Teal', 0x1f7a78, 24], ['Copper', 0xa8603a, 28], ['Gold', 0xc9a227, 33], ['Chrome', 0xc8d2e0, 39], ['Champion Black', 0x101014, 45], ['Marshal White', 0xf4f4f8, 50]],
+  armor: [['Steel', 0x55617f, 1], ['Olive', 0x5d6b3f, 3], ['Sand', 0xa89068, 5], ['Slate', 0x3c4250, 7], ['Crimson', 0x8a2532, 9], ['Cobalt', 0x2f55a8, 12], ['Ivory', 0xd8d2c0, 15], ['Obsidian', 0x1c1d24, 18], ['Rose', 0xb8607a, 21], ['Teal', 0x1f7a78, 24], ['Copper', 0xa8603a, 28], ['Gold', 0xc9a227, 33], ['Chrome', 0xc8d2e0, 39], ['Champion Black', 0x101014, 45], ['Marshal White', 0xf4f4f8, 50],
+    ['Woodland Camo', 0x4b5a2e, 6, 'woodland'], ['Digital Camo', 0x5b6670, 11, 'digital'], ['Arctic Camo', 0xdfe8ee, 17, 'arctic'], ['Sunset Camo', 0xff8a3d, 25, 'sunset'], ['Tiger', 0xe07a1f, 31, 'tiger'], ['Circuit', 0x0f1a33, 38, 'circuit'], ['Spectrum', 0xff4dd2, 43, 'spectrum'], ['Flames', 0xff5a1f, 48, 'flames']],
   visor: [['Cyan', 0x5ef2ff, 1], ['Amber', 0xffb347, 4], ['Lime', 0x9dff4d, 8], ['Violet', 0xc36bff, 11], ['Red', 0xff4d5e, 14], ['Ice', 0xbff4ff, 19], ['Magenta', 0xff4dd2, 23], ['Gold', 0xffd23d, 30], ['White', 0xffffff, 37], ['Void', 0x6b5bff, 44], ['Marshal Gold', 0xffe28a, 50]],
-  gun: [['Factory', 0xffffff, 1], ['Carbon', 0x6a6f7c, 6], ['Arctic', 0xe8f4ff, 10], ['Desert', 0xd8b47a, 13], ['Jungle', 0x8fae6a, 17], ['Crimson', 0xd06070, 22], ['Cobalt', 0x7f9fe0, 26], ['Plasma', 0xb08cff, 31], ['Gold', 0xffd27a, 36], ['Prism', 0x9ff0e0, 42], ['Champion', 0xff9f6a, 49]]
+  gun: [['Factory', 0xffffff, 1], ['Carbon', 0x6a6f7c, 6], ['Arctic', 0xe8f4ff, 10], ['Desert', 0xd8b47a, 13], ['Jungle', 0x8fae6a, 17], ['Crimson', 0xd06070, 22], ['Cobalt', 0x7f9fe0, 26], ['Plasma', 0xb08cff, 31], ['Gold', 0xffd27a, 36], ['Prism', 0x9ff0e0, 42], ['Champion', 0xff9f6a, 49],
+    ['Woodland Camo', 0x4b5a2e, 3, 'woodland'], ['Digital Camo', 0x5b6670, 8, 'digital'], ['Sunset Camo', 0xff8a3d, 15, 'sunset'], ['Arctic Camo', 0xdfe8ee, 20, 'arctic'], ['Tiger', 0xe07a1f, 27, 'tiger'], ['Circuit', 0x0f1a33, 34, 'circuit'], ['Spectrum', 0xff4dd2, 40, 'spectrum'], ['Flames', 0xff5a1f, 46, 'flames']]
 };
 let look = { armor: 0, visor: 0, gun: 0 };
+/* patterned skins: painted once on a canvas that tiles, then wrapped onto each part from three sides so nothing stretches */
+const PATTERNS = {}, patternCanvases = {};
+function patternCanvas(key) {
+  if (patternCanvases[key]) return patternCanvases[key];
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  let seed = [...key].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 2147483647, 7) || 1;
+  const rnd = (a = 1, b = 0) => b + (seed = (seed * 16807) % 2147483647) / 2147483647 * (a - b), pick = list => list[Math.floor(rnd(list.length))];
+  const wrap = draw => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); draw(); g.restore(); } }; /* drawn nine times so it tiles seamlessly */
+  const blobs = (base, colors, count, size) => {
+    g.fillStyle = base; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < count; i++) {
+      const x = rnd(N), y = rnd(N), col = pick(colors), r = rnd(size, size * 0.45), pts = 9, rad = Array.from({ length: pts }, () => r * rnd(1.25, 0.6));
+      wrap(() => { g.fillStyle = col; g.beginPath(); for (let k = 0; k <= pts; k++) { const a = k / pts * Math.PI * 2, q = rad[k % pts]; const px = x + Math.cos(a) * q * 1.4, py = y + Math.sin(a) * q * 0.8; k ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); g.fill(); });
+    }
+  };
+  if (key === 'woodland') blobs('#56653a', ['#2e3b1e', '#6f7d3c', '#1b2012', '#4a3a24'], 46, 34);
+  else if (key === 'sunset') blobs('#ff9a3d', ['#ff4d6d', '#8a3dff', '#ffd23d', '#c2306a'], 46, 34);
+  else if (key === 'arctic') blobs('#e8eef2', ['#b8c6d2', '#8c9cab', '#ffffff', '#6f8091'], 40, 34);
+  else if (key === 'digital') {
+    const cols = ['#5b6670', '#3a434c', '#8a96a0', '#252b33'], S = 16;
+    g.fillStyle = cols[0]; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < 70; i++) { const col = pick(cols.slice(1)), x0 = Math.floor(rnd(N / S)), y0 = Math.floor(rnd(N / S));
+      for (let k = 0; k < 7; k++) { const x = ((x0 + Math.floor(rnd(4, -1))) * S + N) % N, y = ((y0 + Math.floor(rnd(3, -1))) * S + N) % N; g.fillStyle = col; g.fillRect(x, y, S, S); } }
+  } else if (key === 'tiger') {
+    g.fillStyle = '#e07a1f'; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < 14; i++) { const y = i * N / 14 + rnd(8, -8), len = rnd(N * 0.7, N * 0.3), x = rnd(N), t = rnd(9, 4), end = rnd(10, -10);
+      wrap(() => { g.fillStyle = '#16100a'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + len / 2, y - t * 2.5, x + len, y + end); g.quadraticCurveTo(x + len / 2, y + t, x, y + t); g.closePath(); g.fill(); }); }
+  } else if (key === 'circuit') {
+    g.fillStyle = '#0f1a33'; g.fillRect(0, 0, N, N); g.strokeStyle = '#3df2ff'; g.fillStyle = '#3df2ff'; g.lineWidth = 2.5;
+    for (let i = 0; i < 26; i++) { let x = Math.round(rnd(16)) * 16, y = Math.round(rnd(16)) * 16; const pts = [[x, y]];
+      for (let k = 0; k < 3; k++) { if (rnd() < 0.5) x += pick([-1, 1]) * Math.round(rnd(4, 1)) * 16; else y += pick([-1, 1]) * Math.round(rnd(4, 1)) * 16; pts.push([x, y]); }
+      const ex = x, ey = y;
+      wrap(() => { g.beginPath(); pts.forEach(([a, b], k) => k ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); g.beginPath(); g.arc(ex, ey, 4, 0, 7); g.fill(); }); }
+  } else if (key === 'spectrum') {
+    for (let i = -N; i < N * 2; i += 16) { g.fillStyle = 'hsl(' + ((i / 16) * 30 % 360 + 360) % 360 + ',90%,58%)'; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 16, 0); g.lineTo(i + 16 - N, N); g.lineTo(i - N, N); g.closePath(); g.fill(); }
+  } else if (key === 'flames') {
+    g.fillStyle = '#140806'; g.fillRect(0, 0, N, N);
+    for (const [col, h] of [['#b01800', 1], ['#ff5a1f', 0.75], ['#ffc93d', 0.45]]) {
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, N);
+      for (let x = 0; x < N; x += 32) { const top = N - N * h * rnd(0.95, 0.55); g.quadraticCurveTo(x + 8, N - (N - top) * 0.4, x + 16, top); g.quadraticCurveTo(x + 22, N - (N - top) * 0.5, x + 32, N - N * h * 0.25); }
+      g.lineTo(N, N); g.closePath(); g.fill();
+    }
+  }
+  return patternCanvases[key] = c;
+}
+function patternTex(key) {
+  if (PATTERNS[key]) return PATTERNS[key];
+  const t = new THREE.CanvasTexture(patternCanvas(key)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return PATTERNS[key] = t;
+}
+/* a lit material that can wear a pattern: off shows its own paint; on shows the pattern, keeping the paint's light and shade */
+const PAT = { gun: { patMap: { value: null }, patOn: { value: 0 } }, armor: { patMap: { value: null }, patOn: { value: 0 } } };
+function patternable(m, slot, scale) {
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, PAT[slot], { patScale: { value: scale } });
+    sh.vertexShader = 'varying vec3 vPatPos; varying vec3 vPatN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPatPos = position; vPatN = normal;');
+    sh.fragmentShader = 'uniform sampler2D patMap; uniform float patOn; uniform float patScale; varying vec3 vPatPos; varying vec3 vPatN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      if (patOn > 0.5) {
+        vec3 w = abs(normalize(vPatN)); w = pow(w, vec3(4.0)); w /= (w.x + w.y + w.z);
+        vec3 q = vPatPos * patScale;
+        vec3 pc = texture2D(patMap, q.yz).rgb * w.x + texture2D(patMap, q.xz).rgb * w.y + texture2D(patMap, q.xy).rgb * w.z;
+        pc = pow(pc, vec3(2.2));
+        float shade = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = pc * clamp(0.55 + shade * 1.6, 0.55, 1.25);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'pat-' + slot + scale; m.needsUpdate = true; return m;
+}
+function setPattern(slot, key) { PAT[slot].patOn.value = key ? 1 : 0; PAT[slot].patMap.value = key ? patternTex(key) : null; }
 try { Object.assign(look, JSON.parse(localStorage.getItem('look') || '{}')); } catch (e) {}
 const unlocked = (kind, i) => levelOf(career.xp).L >= LOOKS[kind][i][2];
 /* your arms take the armour and visor colours; your guns, in your hands only, take the skin */
 const ORIGINAL = new Map(); let viewTinted = false;
 function applyLook() {
   for (const k of ['armor', 'visor', 'gun']) if (!LOOKS[k][look[k]] || !unlocked(k, look[k])) look[k] = 0;
-  plate.color.setHex(LOOKS.armor[look.armor][1]); glow.color.setHex(LOOKS.visor[look.visor][1]);
-  if (!viewTinted) { viewTinted = true; /* the guns in your hands get their own copies of the paint, so racks and drops keep theirs */
+  const armorPat = LOOKS.armor[look.armor][3], gunPat = LOOKS.gun[look.gun][3];
+  plate.color.setHex(armorPat ? 0xffffff : LOOKS.armor[look.armor][1]); glow.color.setHex(LOOKS.visor[look.visor][1]);
+  setPattern('armor', armorPat); setPattern('gun', gunPat);
+  if (!viewTinted) { viewTinted = true; patternable(plate, 'armor', 9); /* the guns in your hands get their own copies of the paint, so racks and drops keep theirs */
     const copies = new Map();
-    models.forEach(m => m.traverse(o => { if (!o.isMesh || o.material.isMeshBasicMaterial) return; if (!copies.has(o.material)) { const c = o.material.clone(); copies.set(o.material, c); ORIGINAL.set(c, o.material); } o.material = copies.get(o.material); }));
+    models.forEach(m => m.traverse(o => { if (!o.isMesh || o.material.isMeshBasicMaterial) return; if (!copies.has(o.material)) { const c = patternable(o.material.clone(), 'gun', 5); copies.set(o.material, c); ORIGINAL.set(c, o.material); } o.material = copies.get(o.material); }));
   }
-  for (const c of ORIGINAL.keys()) c.color.setHex(LOOKS.gun[look.gun][1]);
+  for (const c of ORIGINAL.keys()) c.color.setHex(gunPat ? 0xffffff : LOOKS.gun[look.gun][1]);
 }
 const untint = obj => { obj.traverse(o => { if (o.isMesh && ORIGINAL.has(o.material)) o.material = ORIGINAL.get(o.material); }); return obj; };
 /* the armory shows your own soldier, turning slowly, in the armour, glow and weapon skin you pick */
@@ -2415,7 +2488,7 @@ function previewFigure() {
   }
   if (P.fig) P.scene.remove(P.fig);
   const suit = LOOKS.armor[look.armor][1], glowC = LOOKS.visor[look.visor][1];
-  const darkC = new THREE.Color(suit).multiplyScalar(0.45).getHex(), armor = mat(suit), dark = mat(darkC), trim = new THREE.MeshBasicMaterial({ color: glowC });
+  const pat = LOOKS.armor[look.armor][3], darkC = new THREE.Color(pat ? 0x2a2e38 : suit).multiplyScalar(pat ? 1 : 0.45).getHex(), armor = pat ? patternable(mat(0xffffff), 'armor', 2.2) : mat(suit), dark = mat(darkC), trim = new THREE.MeshBasicMaterial({ color: glowC });
   const g = new THREE.Group();
   mesh(soft(0.8, 0.75, 0.45, 0.48), armor, 0, 1.15, 0, g);
   mesh(soft(0.5, 0.45, 0.5, 0.48), armor, 0, 1.78, 0, g);
@@ -2443,12 +2516,13 @@ function previewFigure() {
 }
 function armoryMenu() {
   const L = levelOf(career.xp).L, row = (kind, title) => '<h3>' + title + '</h3><div class="swatches">' + LOOKS[kind].map(([name, hex, need], i) =>
-    '<button class="swatch' + (look[kind] === i ? ' on' : '') + (L < need ? ' locked' : '') + '" data-kind="' + kind + '" data-i="' + i + '"><i style="background:#' + hex.toString(16).padStart(6, '0') + '"></i>' + (L < need ? '\u{1F512} LV ' + need : name) + '</button>').join('') + '</div>';
+    '<button class="swatch' + (look[kind] === i ? ' on' : '') + (L < need ? ' locked' : '') + '" data-kind="' + kind + '" data-i="' + i + '"><i style="background:' + (LOOKS[kind][i][3] ? 'url(' + patternCanvas(LOOKS[kind][i][3]).toDataURL() + ') center/64px' : '#' + hex.toString(16).padStart(6, '0')) + '"></i>' + (L < need ? '\u{1F512} LV ' + need : name) + '</button>').join('') + '</div>';
   show('Armory', rankBox(career.xp) + '<div class="armory">' + row('armor', 'ARMOR') + row('visor', 'VISOR AND GLOW') + row('gun', 'WEAPON SKIN') + '</div><p><small>Rank up to unlock more. Your armour and glow show on your arms, the skin on the guns you carry.</small></p>', [['Back', menu]]);
   const box = $('panel').querySelector('.armory'); box.parentNode.insertBefore(previewFigure(), box);
   document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
     const kind = b.dataset.kind, i = +b.dataset.i; if (L < LOOKS[kind][i][2]) return;
     look[kind] = i; try { localStorage.setItem('look', JSON.stringify(look)); } catch (e) {} applyLook(); beep(700, 0.08, 'triangle', 0.05); armoryMenu();
+    const again = document.querySelector('.swatch[data-kind="' + kind + '"][data-i="' + i + '"]'); if (again) again.focus(); /* keep your place */
   });
 }
 /* what reaching a level unlocks */
@@ -4848,6 +4922,17 @@ function menuPad(b) {
   if (slider && b === BTN.A) return;
   if (b === BTN.A && i >= 0) { buttons[i].click(); if (game.state !== 'play' && !$('panel').contains(document.activeElement)) focusButton(0); return; }
   const step = b === BTN.UP || b === BTN.LEFT ? -1 : b === BTN.DOWN || b === BTN.RIGHT ? 1 : 0;
+  if (i >= 0 && step) { /* move on screen: up and down to the nearest button in the row above or below, left and right along the row */
+    const box = el => el.getBoundingClientRect(), at = box(buttons[i]), cx = at.left + at.width / 2, cy = at.top + at.height / 2;
+    const vertical = b === BTN.UP || b === BTN.DOWN, sameRow = r => Math.abs(r.top + r.height / 2 - cy) < at.height / 2;
+    let best = -1, score = Infinity;
+    buttons.forEach((el, j) => {
+      if (j === i) return; const r = box(el), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (vertical) { const dy = (y - cy) * step; if (dy <= at.height / 3) return; const sc = dy * 4 + Math.abs(x - cx); if (sc < score) { score = sc; best = j; } }
+      else { if (!sameRow(r)) return; const dx = (x - cx) * step; if (dx <= 0) return; if (dx < score) { score = dx; best = j; } }
+    });
+    if (best >= 0) { buttons[best].focus(); return; }
+  }
   if (b === BTN.A || step) focusButton(i < 0 ? buttons.findIndex(x => x.tagName === 'BUTTON') : i + step);
 }
 function focusButton(i) {
@@ -4887,8 +4972,8 @@ function pollPad(dt) {
   if (!p) return;
   const [lx, ly] = stick(p.axes[0], p.axes[1]), [rx, ry, turn] = stick(p.axes[2], p.axes[3]);
   if (game.state !== 'play') { /* the left stick steps through menu buttons */
-    const way = ly < -0.6 || lx < -0.6 ? -1 : ly > 0.6 || lx > 0.6 ? 1 : 0;
-    if (way && way !== pad.stick && !listening) menuPad(way < 0 ? BTN.UP : BTN.DOWN);
+    const way = ly < -0.6 ? BTN.UP : ly > 0.6 ? BTN.DOWN : lx < -0.6 ? BTN.LEFT : lx > 0.6 ? BTN.RIGHT : 0;
+    if (way && way !== pad.stick && !listening) menuPad(way);
     pad.stick = way; return;
   }
   pad.f = -ly; pad.r = lx;
