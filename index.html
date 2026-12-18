@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.40';
+const VERSION = 'Beta v0.4.41';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -4312,13 +4312,13 @@ function updateEnemies(dt) {
   }
   cleared();
 }
-const COUNTDOWN = 3; /* seconds of standing still before a match starts: shown as 4, 3, 2, then BEGIN on the count of 1 */
+const COUNTDOWN = 3; /* seconds of standing still before a match starts: 3, 2, 1, then BEGIN */
 function countdown(dt) {
   game.countdown -= dt; const n = Math.ceil(game.countdown), el = $('countdown');
-  if (n !== game.countBeep) { game.countBeep = n; if (n > 0) startBeep(false); else if (n <= 0) { startBeep(true); say('Begin!'); } /* a sound only as a light comes on */ el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-  /* start lights: all three appear dark on 4, red on 3, yellow on 2, green on 1 as the match begins */
-  const lit = n <= 0 ? 3 : Math.max(0, 3 - n), lamps = '<div class="lamps">' + ['r', 'y', 'g'].map((c, i) => '<i class="' + (i < lit ? c + ' on' : '') + '"></i>').join('') + '</div>';
-  el.hidden = game.countdown <= -0.6; el.innerHTML = lamps + (n > 0 ? '<small>MATCH STARTS IN</small>' + (n + 1) : 'BEGIN!');
+  if (n !== game.countBeep) { game.countBeep = n; if (n > 0) startBeep(false); else if (n <= 0) say('Begin!'); /* a chime on 3, 2 and 1; BEGIN has none */ /* a sound only as a light comes on */ el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  /* start lights: red on 3, yellow on 2, green on 1 */
+  const lit = n <= 0 ? 3 : Math.max(0, 4 - n), lamps = '<div class="lamps">' + ['r', 'y', 'g'].map((c, i) => '<i class="' + (i < lit ? c + ' on' : '') + '"></i>').join('') + '</div>';
+  el.hidden = game.countdown <= -0.6; el.innerHTML = lamps + (n > 0 ? '<small>MATCH STARTS IN</small>' + n : 'BEGIN!');
 }
 /* the match countdown: a soft sci-fi chime each second, and a bright rising chord to begin */
 function startBeep(go) {
