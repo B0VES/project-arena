@@ -113,6 +113,8 @@ body.title .hud,body.over .hud,body.title #bRestart,body.over #bRestart{visibili
 .rankbar{height:10px;border:2px solid #fff6;margin-top:4px;transform:skewX(-20deg);background:#0006}.rankbar i{display:block;height:100%;background:var(--y);transition:width 1.2s ease-out}
 .xplist{display:inline-block;text-align:left;font-size:14px;margin:4px 0}.xplist span{display:inline-block;min-width:150px}.rankup{color:var(--y);font-size:22px;letter-spacing:4px;animation:slam .45s both}
 .career td{padding:2px 14px 2px 0}
+#panel.wide{max-width:820px}.armrow{display:flex;gap:18px;align-items:flex-start}.armrow .armory{flex:1;min-width:0}.armrow .armoryview{position:sticky;top:0;flex:none;margin:12px 0 0}
+@media (max-width:760px){.armrow{flex-direction:column-reverse;align-items:center}}
 .armoryview{display:block;margin:6px auto 0;width:220px;height:260px;border:2px solid #fff3;background:radial-gradient(ellipse at 50% 40%,#2a3a5e,#0b1020 75%)}
 .armory h3{margin:12px 0 4px;color:var(--y);letter-spacing:2px;font-size:15px}.swatches{display:flex;flex-wrap:wrap;gap:6px}
 #panel .swatch{margin:0;padding:6px 8px;min-width:84px;font-size:11px;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:4px}
@@ -298,7 +300,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.57';
+const VERSION = 'Beta v0.4.58';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2513,7 +2515,7 @@ function previewFigure() {
   const suit = LOOKS.armor[look.armor][1], glowC = LOOKS.visor[look.visor][1];
   const pat = LOOKS.armor[look.armor][3], darkC = new THREE.Color(pat ? 0x2a2e38 : suit).multiplyScalar(pat ? 1 : 0.45).getHex(), armor = pat ? patternable(mat(0xffffff), 'armor', 2.2) : mat(suit), dark = mat(darkC), trim = new THREE.MeshBasicMaterial({ color: glowC });
   const { g } = soldierBody(armor, dark, trim, trim);
-  const hold = heldGun(PULSE); hold.rotation.y = Math.PI * 0.82; hold.position.set(0.22, 1.12, 0.42); g.add(hold); /* the pulse rifle in the chosen skin, held across the body */
+  const hold = heldGun(PULSE); hold.scale.multiplyScalar(1.4); hold.rotation.y = Math.PI * 0.82; hold.position.set(0.25, 1.1, 0.5); g.add(hold); /* the pulse rifle in the chosen skin, held across the body */
   const floor = mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.04, 40), new THREE.MeshBasicMaterial({ color: glowC, transparent: true, opacity: 0.25 }), 0, -0.02, 0, g);
   g.rotation.y = P.fig ? P.fig.rotation.y : -0.5; P.fig = g; P.scene.add(g);
   cancelAnimationFrame(P.raf);
@@ -2530,7 +2532,8 @@ function armoryMenu() {
   const L = UNLOCK_ALL ? Infinity : levelOf(career.xp).L, row = (kind, title) => '<h3>' + title + '</h3><div class="swatches">' + LOOKS[kind].map(([name, hex, need], i) =>
     '<button class="swatch' + (look[kind] === i ? ' on' : '') + (L < need ? ' locked' : '') + '" data-kind="' + kind + '" data-i="' + i + '"><i style="background:' + (LOOKS[kind][i][3] ? 'url(' + patternCanvas(LOOKS[kind][i][3]).toDataURL() + ') center/64px' : '#' + hex.toString(16).padStart(6, '0')) + '"></i>' + (L < need ? '\u{1F512} LV ' + need : name) + '</button>').join('') + '</div>';
   show('Armory', rankBox(career.xp) + '<div class="armory">' + row('armor', 'ARMOR') + row('visor', 'VISOR AND GLOW') + row('gun', 'WEAPON SKIN') + '</div><p><small>Rank up to unlock more. Your armour and glow show on your arms, the skin on the guns you carry.</small></p>', [['Back', menu]]);
-  const box = $('panel').querySelector('.armory'); box.parentNode.insertBefore(previewFigure(), box);
+  const box = $('panel').querySelector('.armory'), wrap = document.createElement('div'); wrap.className = 'armrow'; /* the soldier stays in view on the right while you scroll */
+  $('panel').classList.add('wide'); box.parentNode.insertBefore(wrap, box); wrap.append(box, previewFigure());
   document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
     const kind = b.dataset.kind, i = +b.dataset.i; if (L < LOOKS[kind][i][2]) return;
     look[kind] = i; try { localStorage.setItem('look', JSON.stringify(look)); } catch (e) {} applyLook(); beep(700, 0.08, 'triangle', 0.05); armoryMenu();
