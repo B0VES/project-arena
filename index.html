@@ -1208,8 +1208,8 @@ function updatePickups(dt) {
   for (const k of pickups) {
     k.show.rotation.y += dt * 1.5;
     const big = POWER_GUNS.includes(k.type);
-    if (big) rackTimer(k, k.x, k.y + 2.2, k.z, 0xffa23d);
-    if (k.wait > 0) { k.wait -= dt; if (k.wait <= 0) { k.show.visible = true; if (big) spawnNotice(WEAPONS[k.type].name, k.x, k.z, 0xffa23d, k.y); } }
+    if (big) { rackTimer(k, k.x, k.y + 2.2, k.z, 0xffa23d); rackMarker(k); }
+    if (k.wait > 0) { k.wait -= dt; if (k.wait <= 0) { k.show.visible = true; if (big) spawnNotice(WEAPONS[k.type].name, k.x, k.z, 0xffa23d, k.y, false); } }
   }
   scavenge();
   const act = game.act;
@@ -3183,11 +3183,24 @@ function rackTimer(k, x, y, z, color) {
   g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.strokeText(text, 64, 34);
   g.fillStyle = '#' + color.toString(16).padStart(6, '0'); g.fillText(text, 64, 34); t.userData.tex.needsUpdate = true;
 }
+/* a power weapon waiting on its rack: an orange marker floats over it, seen through walls, until someone takes it */
+const markerTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.lineJoin = 'round'; g.beginPath(); g.moveTo(10, 14); g.lineTo(54, 14); g.lineTo(32, 50); g.closePath();
+  g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.stroke(); g.fillStyle = '#ffa23d'; g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+function rackMarker(k) {
+  if (!k.marker) { k.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTex, depthTest: false, transparent: true })); k.marker.scale.set(0.7, 0.7, 1); k.marker.renderOrder = 10; scene.add(k.marker); }
+  k.marker.visible = !(k.wait > 0) && k.show.visible && game.state !== 'menu';
+  k.marker.position.set(k.x, k.y + 2 + 0.12 * Math.sin(performance.now() / 300), k.z);
+}
 /* it's back: a call-out, the announcer, and a beam of light over the spot for a few seconds */
 let beams = [];
-function spawnNotice(name, x, z, color, y = 0) {
+function spawnNotice(name, x, z, color, y = 0, beam = true) {
   if (game.state !== 'play') return;
   announce(name + ' HAS SPAWNED'); say(name.toLowerCase() + ' has spawned');
+  if (!beam) return; /* power weapons have their marker instead */
   const m = mesh(new THREE.CylinderGeometry(0.35, 0.6, 14, 12, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), x, y + 7, z);
   beams.push({ m, t: 6 });
 }
