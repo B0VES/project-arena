@@ -3166,7 +3166,7 @@ function say(text) {
 }
 /* power weapons and power-ups: the last 30 seconds count down above the rack, and everyone hears when one comes back.
    Only racks: a gun someone dropped gets neither */
-const POWER_GUNS = [SNIPER, ROCKET], RACK_SHOW = 30;
+const POWER_GUNS = [SNIPER, ROCKET, XBOW], RACK_SHOW = 30;
 function rackTimer(k, x, y, z, color) {
   if (!k.timer) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 64;
