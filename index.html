@@ -342,6 +342,23 @@ Object.assign(sun.shadow.camera, { left: -76, right: 76, top: 76, bottom: -76, n
 const mat = (c, extra) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, extra));
 function mesh(geo, m, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); (parent || scene).add(o); return o; }
 const boxGeo = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+/* a box with rounded edges and corners, smoothly shaded: for people and guns, so they don't look like stacked blocks.
+   k: how round, as a share of the thinnest side (0.5 is as round as it gets) */
+const softCache = new Map();
+function soft(w, h, d, k = 0.3) {
+  const key = [w, h, d, k].join(); if (softCache.has(key)) return softCache.get(key);
+  const r = Math.min(w, h, d) * k, seg = 3, g = new THREE.BoxGeometry(w, h, d, seg, seg, seg), p = g.attributes.position, n = g.attributes.normal;
+  const half = [w / 2 - r, h / 2 - r, d / 2 - r], v = new THREE.Vector3(), inner = new THREE.Vector3(), out = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    inner.set(THREE.MathUtils.clamp(v.x, -half[0], half[0]), THREE.MathUtils.clamp(v.y, -half[1], half[1]), THREE.MathUtils.clamp(v.z, -half[2], half[2]));
+    out.subVectors(v, inner);
+    if (out.lengthSq() < 1e-12) continue;
+    out.normalize(); v.copy(inner).addScaledVector(out, r);
+    p.setXYZ(i, v.x, v.y, v.z); n.setXYZ(i, out.x, out.y, out.z);
+  }
+  softCache.set(key, g); return g;
+}
 /* Combine meshes that look alike into one each, so the graphics card gets a few big jobs instead of many small ones */
 function combine(list, parent) {
   const groups = new Map();
@@ -1553,14 +1570,14 @@ const overSound = () => { tone(900, 120, 0.35, 0.12, 0, 'sawtooth'); burstNoise(
 const player = { pos: new THREE.Vector3(), vy: 0, grounded: true };
 const gun = new THREE.Group(); gun.scale.setScalar(0.6); camera.add(gun);
 const models = WEAPONS.map(() => new THREE.Group()); gun.add(...models);
-mesh(boxGeo(0.12, 0.14, 0.55), mat(0x39435f), 0, 0, 0, models[0]);
-mesh(boxGeo(0.06, 0.06, 0.3), mat(0x222838), 0, 0.02, -0.4, models[0]);
-mesh(boxGeo(0.125, 0.03, 0.3), new THREE.MeshBasicMaterial({ color: 0x5ef2ff }), 0, 0.05, 0, models[0]);
-const slide = mesh(boxGeo(0.1, 0.11, 0.34), mat(0x4b5573), 0, 0.02, -0.1, models[1]);
-mesh(boxGeo(0.09, 0.22, 0.11), mat(0x222838), 0, -0.12, 0.02, models[1]);
-mesh(boxGeo(0.105, 0.025, 0.2), new THREE.MeshBasicMaterial({ color: 0xe8ff3a }), 0, 0.055, -0.1, models[1]);
+mesh(soft(0.12, 0.14, 0.55), mat(0x39435f), 0, 0, 0, models[0]);
+mesh(soft(0.06, 0.06, 0.3), mat(0x222838), 0, 0.02, -0.4, models[0]);
+mesh(soft(0.125, 0.03, 0.3), new THREE.MeshBasicMaterial({ color: 0x5ef2ff }), 0, 0.05, 0, models[0]);
+const slide = mesh(soft(0.1, 0.11, 0.34), mat(0x4b5573), 0, 0.02, -0.1, models[1]);
+mesh(soft(0.09, 0.22, 0.11), mat(0x222838), 0, -0.12, 0.02, models[1]);
+mesh(soft(0.105, 0.025, 0.2), new THREE.MeshBasicMaterial({ color: 0xe8ff3a }), 0, 0.055, -0.1, models[1]);
 /* burst rifle (magazine behind the grip) and pump shotgun */
-const part = (i, w, h, d, c, x, y, z) => mesh(boxGeo(w, h, d), mat(c), x, y, z, models[i]);
+const part = (i, w, h, d, c, x, y, z) => mesh(soft(w, h, d), mat(c), x, y, z, models[i]);
 part(2, 0.11, 0.13, 0.62, 0x5a6650, 0, 0, 0.04); part(2, 0.05, 0.05, 0.3, 0x222838, 0, 0.02, -0.4);
 part(2, 0.07, 0.06, 0.22, 0x222838, 0, 0.11, -0.04); part(2, 0.115, 0.03, 0.14, 0xffa23d, 0, 0.04, -0.2);
 part(2, 0.06, 0.14, 0.07, 0x222838, 0, -0.12, -0.06);
@@ -1660,7 +1677,7 @@ const lit = color => new THREE.MeshBasicMaterial({ color });
   }));
   /* fittings. Nothing on top sits higher than 0.17, so the sights stay clear of the reticle */
   const dark = gunSkin(0x2a3044), steelSkin = gunSkin(0xaab4cc), grip = gunSkin(0x2a3044, 'grip'), wood = gunSkin(0x8a5a34, 'wood');
-  const fit = (i, m, w, h, d, x, y, z) => mesh(boxGeo(w, h, d), m, x, y, z, typeof i === 'number' ? models[i] : i);
+  const fit = (i, m, w, h, d, x, y, z) => mesh(soft(w, h, d), m, x, y, z, typeof i === 'number' ? models[i] : i);
   const tube = (i, m, r, len, x, y, z, r2 = r) => { const o = mesh(new THREE.CylinderGeometry(r2, r, len, 10), m, x, y, z, models[i]); o.rotation.x = -Math.PI / 2; return o; };
   const both = f => { f(-1); f(1); };
 
@@ -1742,7 +1759,7 @@ let enemies = [], tracers = [];
 const plate = mat(0x55617f), under = mat(0x1d2233), steel = mat(0x9aa6c2), glow = new THREE.MeshBasicMaterial({ color: 0x5ef2ff });
 function makeArm(side, parent) { /* side: 1 right, -1 left */
   const a = new THREE.Group(); parent.add(a);
-  const box = (w, h, d, m, x, y, z) => mesh(boxGeo(w, h, d), m, x, y, z, a);
+  const box = (w, h, d, m, x, y, z) => mesh(soft(w, h, d), m, x, y, z, a);
   box(0.11, 0.075, 0.11, under, side * 0.045, -0.005, 0.02);          /* palm */
   box(0.085, 0.02, 0.08, plate, side * 0.05, 0.043, 0.02);            /* knuckle plate */
   for (let i = 0; i < 4; i++) box(0.085, 0.022, 0.024, steel, -side * 0.005, 0.02 - i * 0.025, -0.045); /* fingers */
@@ -1829,23 +1846,23 @@ const blobShadow = (() => {
 })();
 function makeEnemy(x, z, kind) {
   const tier = TIERS[kind], g = new THREE.Group(), armor = mat(tier.suit), dark = mat(tier.dark);
-  mesh(boxGeo(0.8, 0.75, 0.45), armor, 0, 1.15, 0, g);
-  mesh(boxGeo(0.5, 0.45, 0.5), armor, 0, 1.78, 0, g);
-  mesh(boxGeo(0.4, 0.12, 0.05), new THREE.MeshBasicMaterial({ color: tier.visor }), 0, 1.8, 0.26, g);
-  for (const s of [-1, 1]) mesh(boxGeo(0.22, 0.65, 0.25), dark, s * 0.53, 1.15, 0, g);
+  mesh(soft(0.8, 0.75, 0.45, 0.48), armor, 0, 1.15, 0, g);
+  mesh(soft(0.5, 0.45, 0.5, 0.48), armor, 0, 1.78, 0, g);
+  mesh(soft(0.4, 0.13, 0.08, 0.45), new THREE.MeshBasicMaterial({ color: tier.visor }), 0, 1.8, 0.26, g);
+  for (const s of [-1, 1]) mesh(soft(0.22, 0.65, 0.25, 0.5), dark, s * 0.53, 1.15, 0, g);
   const legs = [-1, 1].map(s => { /* each leg hangs from a hip joint so it can swing */
     const hip = new THREE.Group(); hip.position.set(s * 0.22, 0.75, 0); g.add(hip);
-    mesh(boxGeo(0.28, 0.75, 0.32), dark, 0, -0.37, 0, hip); return hip;
+    mesh(soft(0.28, 0.75, 0.32, 0.5), dark, 0, -0.37, 0, hip); return hip;
   });
   /* glowing trim in the team's colour: chest band, belt, helmet crest, shoulder edges and a stripe down each leg */
   const trimColor = kind === 'blue' ? 0x4da6ff : kind === 'red' ? 0xff4d6d : tier.visor, trim = new THREE.MeshBasicMaterial({ color: trimColor });
-  mesh(boxGeo(0.83, 0.05, 0.47), trim, 0, 1.36, 0, g); mesh(boxGeo(0.83, 0.05, 0.47), trim, 0, 0.83, 0, g);
-  mesh(boxGeo(0.07, 0.07, 0.52), trim, 0, 2.02, 0, g);
-  for (const s of [-1, 1]) mesh(boxGeo(0.24, 0.04, 0.27), trim, s * 0.53, 1.47, 0, g);
-  legs.forEach((hip, i) => mesh(boxGeo(0.04, 0.55, 0.06), trim, (i ? 1 : -1) * 0.15, -0.37, 0.12, hip));
-  const gun = mesh(boxGeo(0.14, 0.14, 0.8), mat(0x111522), 0.45, 1.1, 0.35, g);
-  if (kind === 'heavy') for (const s of [-1, 1]) mesh(boxGeo(0.42, 0.28, 0.55), armor, s * 0.55, 1.57, 0, g); /* shoulder plates */
-  if (kind === 'grunt') mesh(boxGeo(0.05, 0.35, 0.05), dark, 0.18, 2.15, 0, g); /* antenna */
+  mesh(soft(0.83, 0.05, 0.47), trim, 0, 1.36, 0, g); mesh(soft(0.83, 0.05, 0.47), trim, 0, 0.83, 0, g);
+  mesh(soft(0.07, 0.07, 0.52), trim, 0, 2.02, 0, g);
+  for (const s of [-1, 1]) mesh(soft(0.24, 0.04, 0.27), trim, s * 0.53, 1.47, 0, g);
+  legs.forEach((hip, i) => mesh(soft(0.04, 0.55, 0.06), trim, (i ? 1 : -1) * 0.15, -0.37, 0.12, hip));
+  const gun = mesh(soft(0.14, 0.14, 0.8), mat(0x111522), 0.45, 1.1, 0.35, g);
+  if (kind === 'heavy') for (const s of [-1, 1]) mesh(soft(0.42, 0.28, 0.55, 0.5), armor, s * 0.55, 1.57, 0, g); /* shoulder plates */
+  if (kind === 'grunt') mesh(soft(0.05, 0.35, 0.05), dark, 0.18, 2.15, 0, g); /* antenna */
   blobShadow(g);
   g.scale.setScalar(tier.size);
   const team = kind === 'red' || kind === 'blue';
