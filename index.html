@@ -328,7 +328,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.84';
+const VERSION = 'Beta v0.4.85';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -466,7 +466,7 @@ function groundTexture() {
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const turf = mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), 0, 0.004, 0);
-  turf.rotation.x = -Math.PI / 2; turf.receiveShadow = true;
+  turf.rotation.x = -Math.PI / 2; turf.receiveShadow = true; turf.name = 'turf';
 }
 
 /* sky: a dome with drifting clouds, fading into the fog colour at the horizon */
@@ -623,6 +623,7 @@ for (const t of TRENCHES) floorShape.holes.push(new THREE.Path([new THREE.Vector
 const floorGeo = new THREE.ShapeGeometry(floorShape);
 { const p = floorGeo.attributes.position, uv = floorGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + HALF) / (2 * HALF), (p.getY(i) + HALF) / (2 * HALF)); }
 const floor = mesh(floorGeo, mat(0xffffff, { map: groundTexture() }), 0, 0, 0);
+{ const turf = scene.getObjectByName('turf'); if (turf && HALF * 2 === 100) turf.geometry = floorGeo; } /* the grass detail layer gets the same trench holes */
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
 const firstStatic = scene.children.length; /* everything added from here to the merge below never moves */
 for (const [x, z, w, d] of [[0, -41, 84, 2], [0, 41, 84, 2], [-41, 0, 2, 80], [41, 0, 2, 80]]) solid(x, z, w, d, 9, 0x8e9bb5).y1 = 16; /* invisible barrier above the wall */
