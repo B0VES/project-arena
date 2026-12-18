@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.46';
+const VERSION = 'Beta v0.4.48';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -833,17 +833,17 @@ for (const p of PADS) {
 /* active camo: 30 s of near invisibility; bots can't pick you out past 7 m unless you fired in the last second.
    overshield: shields charge up to triple strength, then bleed back down to normal */
 const POWER = { camo: { name: 'ACTIVE CAMO', color: 0x8fd8ff, time: 30, respawn: 90 }, over: { name: 'OVERSHIELD', color: 0xffc93d, respawn: 90, max: 300, bleed: 6 } };
-const POWER_SPOTS = [['camo', -24, 1.2, 0], ['over', 24, 1.2, 0]].map(([t, x, y, z]) => [t, M(x), y, M(z)]);
+const POWER_SPOTS = [['camo', -33.3, 3, 0], ['over', 33.3, 3, 0]].map(([t, x, y, z]) => [t, M(x), y, M(z)]); /* [type, x, floor height, z]: on the big side platforms */
 let powerups = [];
 function resetPowerups() {
   if (!powerups.length) powerups = POWER_SPOTS.map(([type, x, y, z]) => {
-    const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    const g = new THREE.Group(); g.position.set(x, y + 1.2, z); scene.add(g);
     const c = POWER[type].color;
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: type === 'camo' ? 0.45 : 0.9 }));
     const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), new THREE.MeshBasicMaterial({ color: c, wireframe: true, transparent: true, opacity: 0.6 }));
     g.add(core, shell);
-    mesh(boxGeo(1.6, 0.1, 1.6), mat(0x222838), x, 0.05, z); mesh(boxGeo(1.3, 0.04, 1.3), flat(c), x, 0.12, z);
-    return { type, x, y: 0, z, g, core, shell, wait: 0 };
+    mesh(boxGeo(1.6, 0.1, 1.6), mat(0x222838), x, y + 0.05, z); mesh(boxGeo(1.3, 0.04, 1.3), flat(c), x, y + 0.12, z);
+    return { type, x, y, z, g, core, shell, wait: 0 };
   });
   powerups.forEach(k => { k.wait = 0; k.g.visible = true; });
 }
@@ -880,9 +880,9 @@ function clearBotCamo(e) {
 function updatePowerups(dt) {
   const t = performance.now() / 1000;
   for (const k of powerups) {
-    rackTimer(k, k.x, 2.6, k.z, POWER[k.type].color);
-    if (k.wait > 0) { if ((k.wait -= dt) <= 0) { k.g.visible = true; spawnNotice(POWER[k.type].name, k.x, k.z, POWER[k.type].color); } continue; }
-    k.g.rotation.y += dt * 1.2; k.shell.rotation.x += dt * 0.8; k.g.position.y = 1.2 + 0.15 * Math.sin(t * 2);
+    rackTimer(k, k.x, k.y + 2.6, k.z, POWER[k.type].color);
+    if (k.wait > 0) { if ((k.wait -= dt) <= 0) { k.g.visible = true; spawnNotice(POWER[k.type].name, k.x, k.z, POWER[k.type].color, k.y); } continue; }
+    k.g.rotation.y += dt * 1.2; k.shell.rotation.x += dt * 0.8; k.g.position.y = k.y + 1.2 + 0.15 * Math.sin(t * 2);
     const near = a => Math.hypot(a.pos.x - k.x, a.pos.z - k.z) < 1.3 && Math.abs(a.pos.y - k.y) < 1.5;
     if (!(game.dead > 0) && !(game.downed > 0) && near(player)) { takePower(k, player); continue; }
     const bot = allies.concat(enemies).find(e => !e.dead && !(e.downed > 0) && near(e)); if (bot) takePower(k, bot);
@@ -932,7 +932,7 @@ function updateEmps(dt) {
 
 /* ---------- weapon racks ---------- */
 /* [weapon, x, y, z, seconds to come back]: rifles on the four side platforms, snipers on the towers, the launcher in the middle */
-const RACKS = [[2, -31, 3, -24, 30], [2, 31, 3, 24, 30], [0, -33.3, 3, 0, 30], [0, 33.3, 3, 0, 30],
+const RACKS = [[2, -31, 3, -24, 30], [2, 31, 3, 24, 30], [0, -21, 2.4, 5, 30], [0, 21, 2.4, -5, 30], /* pulse rifles on the small platforms by the side decks */
   [4, 33.3, 7.5, -19, 60], [4, -33.3, 7.5, 19, 60], [5, 0, 3, -3.8, 90],
   [ENERGY, -14, 0, 14, 45], [ENERGY, 14, 0, -14, 45], [XBOW, 0, 0, -12.9, 75], [XBOW, 0, 0, 12.9, 75],
   [CINDER, -12, 0, 22, 60], [CINDER, 12, 0, -22, 60], [CRYO, 22, 0, 14, 45], [CRYO, -22, 0, -14, 45], [VOLT, -26, 0, -10, 60], [VOLT, 26, 0, 10, 60]].map(([t, x, y, z, r]) => [t, M(x), y, M(z), r]); /* energy pistols out on the open floor, one toward each base */
@@ -1693,7 +1693,7 @@ const mags = [
 ];
 const MAG_Y = mags.map(m => m.position.y);
 function animateReload() {
-  const w = weapon(), p = game.reloading > 0 ? 1 - game.reloading / w.reload : 0; /* 0 to 1 */
+  const w = weapon(), p = animP(); /* 0 to 1 */
   const span = (a, b) => THREE.MathUtils.smoothstep(p, a, b);
   const tilt = span(0, 0.18) * (1 - span(0.85, 1));
   const out = span(0.18, 0.4) * (1 - span(0.55, 0.75)); /* magazine drops, then a fresh one goes in */
@@ -1868,7 +1868,7 @@ const GRIPS = [
 const ELBOW_R = V(0.3, -0.55, 0.45), ELBOW_L = V(-0.6, -0.5, 0.25);
 function poseArms() {
   const id = game.weapon, w = weapon(), m = models[id];
-  const p = game.reloading > 0 ? 1 - game.reloading / w.reload : 0;
+  const p = animP();
   const onGun = v => v.clone().applyQuaternion(m.quaternion).add(m.position);
   const right = GRIPS[id][0].clone(), left = GRIPS[id][1].clone();
   if (id === 3) left.z += pump.position.z + 0.3; /* left hand rides the pump */
@@ -2769,10 +2769,12 @@ function loadout() {
   game.burnT = 0; game.burnAcc = 0; game.frost = 0; game.frozenT = 0;
 }
 const aiming = () => heldObj() !== core && !game.busy && game.state === 'play' && !(game.dead > 0) && !(game.downed > 0) && !(game.swapT > 0) && (aimHeld || !!keys.KeyZ) && !game.reloading && !lowered();
-function reload() { const w = weapon(), a = ammo(); if (!(game.swapT > 0) && !(game.downed > 0) && game.state === 'play' && !(game.dead > 0) && !game.reloading && a.mag < w.mag && a.reserve > 0) { game.reloading = w.reload; game.burst = 0; game.pumping = false; game.tried = false; game.jam = 0; } }
+function reload() { const w = weapon(), a = ammo(); if (!(game.swapT > 0) && !(game.downed > 0) && game.state === 'play' && !(game.dead > 0) && !game.reloading && a.mag < w.mag && a.reserve > 0) { game.reloading = w.reload; game.burst = 0; game.pumping = false; game.tried = false; game.jam = 0; game.fast = null; } }
 /* the reload fills the magazine; timed well, that magazine hits harder */
 /* a missed active reload jams for the weapon's own jam time: the stronger the gun, the longer the stall */
 const ACTIVE = { from: 0.48, to: 0.66, boost: 1.25 };
+/* how far through the reload the hands and gun are: the real reload, or a sped-up finish after an active reload */
+function animP() { return game.reloading > 0 ? 1 - game.reloading / weapon().reload : game.fast && game.fast.id === game.weapon ? game.fast.p : 0; }
 const reloadAt = () => 1 - Math.max(game.reloading, 0) / weapon().reload;
 function finishReload(boost) {
   const a = ammo(), n = Math.min(weapon().mag - a.mag, a.reserve);
@@ -2787,6 +2789,7 @@ function activeReload(at) {
   if (!game.reloading || game.tried) return;
   game.tried = true;
   if (at >= ACTIVE.from && at <= ACTIVE.to) {
+    game.fast = { id: game.weapon, p: at }; /* the rest of the reload plays out at four times speed */
     finishReload(true); game.cool = Math.max(game.cool, 0.15);
     ammoClicks();
     $('msg').textContent = 'ACTIVE RELOAD: +25% DAMAGE'; game.msg = 1.2;
@@ -3227,15 +3230,29 @@ function updateFrags(dt) {
   game.lowerT = Math.max(0, game.lowerT - dt);
   if (game.throwT > 0) { game.throwT -= dt; if (game.throwT <= 0) { game.throwT = 0; releaseFrag(); } }
   for (const g of [...grenades]) {
+    if (g.emp && g.stuck) { /* an EMP sticks where it lands, and rides along on whoever it hit */
+      if (g.stuck.on) { const o = g.stuck.on; if (!o.dead || o === player) g.m.position.copy(o.pos).add(g.stuck.off); }
+      g.t -= dt;
+      if (g.t <= 0 && game.state === 'play') { scene.remove(g.m); grenades.splice(grenades.indexOf(g), 1); empBlast(g.m.position); }
+      continue;
+    }
     for (let step = 0; step < 4; step++) {
       g.v.y -= 20 * dt / 4;
       for (const k of ['x', 'y', 'z']) {
         const before = g.m.position[k];
         g.m.position[k] += g.v[k] * dt / 4;
         if (!inside(g.m.position)) continue;
-        g.m.position[k] = before; g.v[k] *= -0.28;
+        g.m.position[k] = before;
+        if (g.emp) { g.stuck = { on: null }; g.v.set(0, 0, 0); g.t = Math.min(g.t, FUSE.after); hit(2200, 5, 0.04, 0.35); break; } /* EMPs stick to walls and floors */
+        g.v[k] *= -0.28;
         if (!g.landed) { g.landed = true; g.t = Math.min(g.t, FUSE.after); } /* the fuse runs short once it hits something */
         if (k === 'y') { g.v.x *= 0.75; g.v.z *= 0.75; }
+      }
+      if (g.stuck) break;
+      if (g.emp) { /* did it fly into someone? checked every small step, so a fast throw cannot skip past */
+        const p = g.m.position;
+        const on = [...allies, ...enemies].find(t => !t.dead && Math.abs(p.x - t.pos.x) < 0.55 && Math.abs(p.z - t.pos.z) < 0.55 && p.y > t.pos.y && p.y < t.pos.y + 2 * (t.tier ? t.tier.size : 1));
+        if (on) { g.stuck = { on, off: p.clone().sub(on.pos) }; g.t = Math.min(g.t, FUSE.after); hit(2600, 6, 0.04, 0.4); tone(300, 900, 0.12, 0.05, 0, 'square'); if (on.side) { $('msg').textContent = 'STUCK!'; game.msg = 1; } break; }
       }
     }
     g.m.rotation.x += dt * 9; g.t -= dt;
@@ -4369,6 +4386,9 @@ function update(dt) {
     if (game.jam > 0) game.jam -= dt; else game.reloading -= dt; /* a jam holds the reload where it is */
     reloadSounds(before, done());
     if (game.reloading <= 0) finishReload(false);
+  } else if (game.fast) {
+    if (game.fast.id !== game.weapon) game.fast = null;
+    else { const before = game.fast.p; game.fast.p = Math.min(1, before + 4 * dt / weapon().reload); reloadSounds(before, game.fast.p); if (game.fast.p >= 1) game.fast = null; }
   }
   if (mode === 'breach' && game.dead > 0 && game.jumpPressed) { game.jumpPressed = false; game.specAt = (game.specAt || 0) + 1; }
   if (!(game.dead > 0)) { const x = player.pos.x, z = player.pos.z; updatePlayer(dt); footsteps(Math.hypot(player.pos.x - x, player.pos.z - z)); if (dt > 0) { game.vx = (player.pos.x - x) / dt; game.vz = (player.pos.z - z) / dt; } }
