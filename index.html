@@ -2168,18 +2168,18 @@ function pause() {
 function restart() { game.score = 0; startLevel(1); play(); }
 /* the end of a match: a full-screen VICTORY or DEFEATED, the final score, then the choices */
 /* ---------- progression: XP from every finished match, ranks with three grades each, kept on this device ---------- */
-const RANKS = ['Recruit', 'Private', 'Lance Corporal', 'Corporal', 'Sergeant', 'Staff Sergeant', 'Gunnery Sergeant', 'Warrant Officer', 'Lieutenant', 'Captain', 'Major', 'Commander', 'Colonel', 'Brigadier', 'General'];
-const TOP_RANK = 'Arena Marshal', ROMAN = ['I', 'II', 'III'];
+const RANKS = ['Recruit', 'Private', 'Lance Corporal', 'Corporal', 'Sergeant', 'Staff Sergeant', 'Gunnery Sergeant', 'Warrant Officer', 'Lieutenant', 'Captain', 'Major', 'Commander', 'Colonel', 'Brigadier', 'General', 'Field General'];
+const TOP = ['Arena Champion', 'Arena Marshal'], MAX_LEVEL = RANKS.length * 3 + TOP.length, ROMAN = ['I', 'II', 'III']; /* 16 ranks of three grades, then two single ones: 50 levels */
 const xpFor = L => 150 + 50 * (L - 1); /* XP from level L to L + 1 */
 const XP = { kill: 10, assist: 5, medal: 5, finish: 25, win: 50, capture: 50, plant: 25, holdPer: 2 /* seconds held per XP */ };
 let career = { xp: 0, matches: 0, wins: 0, k: 0, a: 0, d: 0, medals: 0, best: 0 };
 try { Object.assign(career, JSON.parse(localStorage.getItem('career') || '{}')); } catch (e) {}
 const saveCareer = () => { try { localStorage.setItem('career', JSON.stringify(career)); } catch (e) {} };
-function levelOf(xp) { let L = 1; while (xp >= xpFor(L)) { xp -= xpFor(L); L++; } return { L, into: xp, need: xpFor(L) }; }
-function rankName(L) { const i = Math.floor((L - 1) / 3); return i < RANKS.length ? RANKS[i] + ' ' + ROMAN[(L - 1) % 3] : TOP_RANK + (L - RANKS.length * 3 > 1 ? ' ' + (L - RANKS.length * 3) : ''); }
+function levelOf(xp) { let L = 1; while (L < MAX_LEVEL && xp >= xpFor(L)) { xp -= xpFor(L); L++; } return L === MAX_LEVEL ? { L, into: 1, need: 1, max: true } : { L, into: xp, need: xpFor(L) }; }
+function rankName(L) { const i = Math.floor((L - 1) / 3); return i < RANKS.length ? RANKS[i] + ' ' + ROMAN[(L - 1) % 3] : TOP[Math.min(L - RANKS.length * 3, TOP.length) - 1]; }
 function rankBox(xp, from) { /* rank, level and the bar toward the next one; from: where the bar starts before it fills */
   const r = levelOf(xp), start = from !== undefined && levelOf(from).L === r.L ? levelOf(from).into : 0;
-  return '<div class="rankbox"><b>' + rankName(r.L).toUpperCase() + '</b><small>LEVEL ' + r.L + ' \u00b7 ' + r.into + ' / ' + r.need + ' XP</small><div class="rankbar"><i style="width:' + (100 * start / r.need) + '%" data-to="' + (100 * r.into / r.need) + '"></i></div></div>';
+  return '<div class="rankbox"><b>' + rankName(r.L).toUpperCase() + '</b><small>LEVEL ' + r.L + (r.max ? ' \u00b7 MAX RANK' : ' \u00b7 ' + r.into + ' / ' + r.need + ' XP') + '</small><div class="rankbar"><i style="width:' + (100 * start / r.need) + '%" data-to="' + (100 * r.into / r.need) + '"></i></div></div>';
 }
 function fillBars() { setTimeout(() => document.querySelectorAll('.rankbar i[data-to]').forEach(i => { i.style.width = i.dataset.to + '%'; }), 120); }
 /* what a finished match was worth */
@@ -2203,9 +2203,9 @@ function awardXP(win) {
 }
 /* cosmetic unlocks: [name, colour, level needed] */
 const LOOKS = {
-  armor: [['Steel', 0x55617f, 1], ['Olive', 0x5d6b3f, 3], ['Sand', 0xa89068, 5], ['Slate', 0x3c4250, 7], ['Crimson', 0x8a2532, 9], ['Cobalt', 0x2f55a8, 12], ['Ivory', 0xd8d2c0, 15], ['Obsidian', 0x1c1d24, 18], ['Rose', 0xb8607a, 21], ['Teal', 0x1f7a78, 24], ['Copper', 0xa8603a, 28], ['Gold', 0xc9a227, 33], ['Chrome', 0xc8d2e0, 39], ['Marshal White', 0xf4f4f8, 46]],
-  visor: [['Cyan', 0x5ef2ff, 1], ['Amber', 0xffb347, 4], ['Lime', 0x9dff4d, 8], ['Violet', 0xc36bff, 11], ['Red', 0xff4d5e, 14], ['Ice', 0xbff4ff, 19], ['Magenta', 0xff4dd2, 23], ['Gold', 0xffd23d, 30], ['White', 0xffffff, 37], ['Void', 0x6b5bff, 44]],
-  gun: [['Factory', 0xffffff, 1], ['Carbon', 0x6a6f7c, 6], ['Arctic', 0xe8f4ff, 10], ['Desert', 0xd8b47a, 13], ['Jungle', 0x8fae6a, 17], ['Crimson', 0xd06070, 22], ['Cobalt', 0x7f9fe0, 26], ['Plasma', 0xb08cff, 31], ['Gold', 0xffd27a, 36], ['Prism', 0x9ff0e0, 42]]
+  armor: [['Steel', 0x55617f, 1], ['Olive', 0x5d6b3f, 3], ['Sand', 0xa89068, 5], ['Slate', 0x3c4250, 7], ['Crimson', 0x8a2532, 9], ['Cobalt', 0x2f55a8, 12], ['Ivory', 0xd8d2c0, 15], ['Obsidian', 0x1c1d24, 18], ['Rose', 0xb8607a, 21], ['Teal', 0x1f7a78, 24], ['Copper', 0xa8603a, 28], ['Gold', 0xc9a227, 33], ['Chrome', 0xc8d2e0, 39], ['Champion Black', 0x101014, 45], ['Marshal White', 0xf4f4f8, 50]],
+  visor: [['Cyan', 0x5ef2ff, 1], ['Amber', 0xffb347, 4], ['Lime', 0x9dff4d, 8], ['Violet', 0xc36bff, 11], ['Red', 0xff4d5e, 14], ['Ice', 0xbff4ff, 19], ['Magenta', 0xff4dd2, 23], ['Gold', 0xffd23d, 30], ['White', 0xffffff, 37], ['Void', 0x6b5bff, 44], ['Marshal Gold', 0xffe28a, 50]],
+  gun: [['Factory', 0xffffff, 1], ['Carbon', 0x6a6f7c, 6], ['Arctic', 0xe8f4ff, 10], ['Desert', 0xd8b47a, 13], ['Jungle', 0x8fae6a, 17], ['Crimson', 0xd06070, 22], ['Cobalt', 0x7f9fe0, 26], ['Plasma', 0xb08cff, 31], ['Gold', 0xffd27a, 36], ['Prism', 0x9ff0e0, 42], ['Champion', 0xff9f6a, 49]]
 };
 let look = { armor: 0, visor: 0, gun: 0 };
 try { Object.assign(look, JSON.parse(localStorage.getItem('look') || '{}')); } catch (e) {}
@@ -2235,7 +2235,7 @@ function armoryMenu() {
 const unlocksAt = L => Object.entries(LOOKS).flatMap(([kind, list]) => list.filter(x => x[2] === L).map(x => x[0] + ' ' + { armor: 'armor', visor: 'visor', gun: 'weapon skin' }[kind]));
 function careerMenu() {
   const r = levelOf(career.xp), kd = career.d ? (career.k / career.d).toFixed(2) : career.k.toFixed(2);
-  const next = Math.min(r.L + 1, RANKS.length * 3 + 1);
+  const next = Math.min(r.L + 1, MAX_LEVEL);
   show('Career', rankBox(career.xp) + '<table class="career">' +
     [['Total XP', career.xp], ['Matches', career.matches], ['Wins', career.wins + (career.matches ? ' (' + Math.round(100 * career.wins / career.matches) + '%)' : '')], ['Kills', career.k], ['Assists', career.a], ['Deaths', career.d], ['K/D', kd], ['Medals', career.medals], ['Most kills in a match', career.best], ['Next rank', rankName(next)]]
       .map(([k, v]) => '<tr><td>' + k + '</td><td><b>' + v + '</b></td></tr>').join('') + '</table>' +
