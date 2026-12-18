@@ -300,7 +300,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.58';
+const VERSION = 'Beta v0.4.59';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2291,7 +2291,7 @@ function settingsMenu(back = settingsBack, focus = -1) {
     ['Invert Y-axis: ' + (invertY ? 'On' : 'Off'), () => { invertY = !invertY; save('invertY', invertY ? 'on' : 'off'); redraw(2); }],
     ['Bots: ' + (botsFrozen ? 'Paused' : 'Active'), () => { botsFrozen = !botsFrozen; redraw(3); }],
     ['Bot level: ' + botLevel + ' \u00b7 ' + diff().name, () => { botLevel = botLevel % 5 + 1; save('botLevel', botLevel); redraw(4); }],
-    ['View: ' + (thirdPerson ? 'Third person' : 'First person'), () => { thirdPerson = !thirdPerson; save('view', thirdPerson ? 'third' : 'first'); redraw(5); }],
+    ['View: ' + (thirdPerson ? 'Third person' : 'First person'), () => { thirdPerson = !thirdPerson; save('view2', thirdPerson ? 'third' : 'first'); redraw(5); }],
     ['Keyboard', () => { keyboardMenu(back, 0); }],
     ['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }],
     ['Back', () => { settingsBack = null; back(); }]]);
@@ -4604,7 +4604,8 @@ function spectated() {
 /* third person: your own soldier, seen from behind the shoulder. Aim still comes from your eyes; the camera looks at
    whatever your eyes are pointed at, so the reticle stays true. Aiming down sights goes back to first person */
 let thirdPerson = false;
-try { thirdPerson = localStorage.getItem('view') === 'third'; } catch (e) {}
+try { thirdPerson = localStorage.getItem('view2') === 'third'; } catch (e) {}
+/* every match starts in first person; the third-person body animation is still rough (view2: earlier saved choices are reset) */
 const TPV = { back: 3.6, side: 1.05, up: 0.45 };
 const me3 = { g: null, legs: null, hold: null, key: '', gunType: -1, swing: 0 };
 function myBody() {
@@ -4872,7 +4873,7 @@ addEventListener('keydown', e => {
   if (c === 'KeyV' && !e.repeat) startThrow();
   if (c === 'KeyT' && !e.repeat) pickNade(game.nade === 'emp' ? 'frag' : 'emp');
   if (c === 'KeyG' && !e.repeat) melee();
-  if (c === 'KeyH' && !e.repeat) { thirdPerson = !thirdPerson; try { localStorage.setItem('view', thirdPerson ? 'third' : 'first'); } catch (err) {} }
+  if (c === 'KeyH' && !e.repeat) { thirdPerson = !thirdPerson; try { localStorage.setItem('view2', thirdPerson ? 'third' : 'first'); } catch (err) {} }
   if (c === 'Space' && !e.repeat) game.jumpPressed = true;
   if (c === 'KeyC' && !e.repeat) useGear();
   if (c === 'Digit1') swap(0);
