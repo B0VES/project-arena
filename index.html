@@ -324,7 +324,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.74';
+const VERSION = 'Beta v0.4.75';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2275,7 +2275,7 @@ function playMenu() {
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how" open><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills.</li><li><b>Energy pistols:</b> on a rack on the wall behind each flag. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li><li><b>Volt casters:</b> on top of two pillars. Climb the ladder on the back.</li><li><b>Cryo repeaters:</b> on two of the corner perches.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Shock trap</b> (2 per pickup): place it on the floor in front of you. An enemy who steps on it loses their shields.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades and movement</h4><ul><li>Walk over the frags someone drops when they die to take them. They vanish after 5 s.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how"><summary>Team Slayer</summary><p>First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>Breach</summary><p>Rounds with 2 lives each and a 2 minute clock: after your first death you respawn 10 s later. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Buying:</b> no weapons, equipment or power-ups lie on the map. Each round starts with 10 s behind a barrier: buy with B (or View on a controller). Credits: $800 to start, +$200 a kill, +$300 a plant or defuse, +$1,500 for a round win, +$900 (more on a losing streak) for a loss.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and plant it at site A or B by standing on the ring for 4 s.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side, with no lives left to come back on, also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details>' + speedTip + controls, [['Back', menu]]);
+  show('How to play', '<details class="how" open><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills.</li><li><b>Energy pistols:</b> on a rack on the wall behind each flag. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li><li><b>Volt casters:</b> on top of two pillars. Climb the ladder on the back.</li><li><b>Cryo repeaters:</b> on two of the corner perches.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Shock trap</b> (2 per pickup): place it on the floor in front of you. An enemy who steps on it loses their shields.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades and movement</h4><ul><li>Walk over the frags someone drops when they die to take them. They vanish after 5 s.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how"><summary>Team Slayer</summary><p>First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>Breach</summary><p>Rounds with 2 lives each and a 2 minute clock: after your first death you respawn 10 s later. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Buying:</b> no weapons, equipment or power-ups lie on the map. Each round starts with 10 s behind a barrier: buy with B (or View on a controller). After it drops you can still buy for 20 s while you stay in your own end. Credits: $800 to start, +$200 a kill, +$300 a plant or defuse, +$1,500 for a round win, +$900 (more on a losing streak) for a loss.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and plant it at site A or B by standing on the ring for 4 s.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side, with no lives left to come back on, also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details>' + speedTip + controls, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -4166,7 +4166,7 @@ function updateBall(dt) {
 /* Breach: everyone gets 2 lives a round, and comes back 10 s after the first death */
 const BREACH = { lives: 2, respawn: 10 };
 /* round money: start with some, earn for kills, plants, defuses and rounds; losing streaks pay a little more */
-const CASH = { start: 800, kill: 200, plant: 300, defuse: 300, win: 1500, loss: 900, streak: 300, streakMax: 3, max: 9000, barrier: 10 };
+const CASH = { start: 800, kill: 200, plant: 300, defuse: 300, win: 1500, loss: 900, streak: 300, streakMax: 3, max: 9000, barrier: 10, buyMore: 20 }; /* buyMore: seconds you can still buy in your own end after the barrier drops */
 /* what you can buy: [kind, what, label, price]. Camo and overshield cost the most */
 const BUY = [
   ['gun', ENERGY, 'Energy pistol', 500], ['gun', PULSE, 'Pulse rifle', 1200], ['gun', 3, 'Pump shotgun', 1200], ['gun', BURST, 'Burst rifle', 1500],
@@ -4206,14 +4206,19 @@ function buyItem(i) {
     if (cash + had < price) return refuse('NOT ENOUGH CREDITS');
     addCash('you', had - price); k.gear = what; game.gear = freshGear(what);
   } else {
-    if (k.power.includes(what)) { k.power.splice(k.power.indexOf(what), 1); addCash('you', price); return; }
+    if (k.power.includes(what)) { if (!(game.barrier > 0)) return refuse('ALREADY IN USE'); k.power.splice(k.power.indexOf(what), 1); addCash('you', price); return; }
     if (cash < price) return refuse('NOT ENOUGH CREDITS');
     k.power.push(what); addCash('you', -price);
+    if (!(game.barrier > 0)) givePower(what, player); /* the round is live: it comes on at once */
   }
   beep(880, 0.06, 'triangle', 0.05);
 }
+/* you can buy behind the barrier, and for 20 s after it drops while you stay in your own end */
+const inBase = () => player.pos.z > BARRIER_Z;
+const canBuy = () => mode === 'breach' && !(game.dead > 0) && !(game.downed > 0) && (game.barrier > 0 || (game.buyT > 0 && inBase()));
+const buyLeft = () => Math.max(0, Math.ceil(game.barrier > 0 ? game.barrier : game.buyT));
 function buyMenu() {
-  if (mode !== 'breach' || !(game.barrier > 0) || game.dead > 0) return;
+  if (!canBuy()) return;
   game.buyShown = true;
   if (game.state === 'play') { game.state = 'buy'; firing = false; aimHeld = false; keys = {}; try { document.exitPointerLock(); } catch (e) {} }
   if (game.state !== 'buy') return;
@@ -4223,8 +4228,8 @@ function buyMenu() {
   const row = (kind, title) => '<h3>' + title + '</h3><div class="buys">' + BUY.map((b, i) => b[0] !== kind ? '' :
     '<button class="buy' + (owned(b) ? ' own' : cash < b[3] ? ' poor' : '') + '" data-i="' + i + '">' + icon(b) + '<b>' + b[2].toUpperCase() + (kind === 'nade' && k[b[1]] ? ' \u00d7' + k[b[1]] : '') + '</b><small>' +
     (owned(b) && (kind !== 'nade' || k[b[1]] >= NADE_MAX[b[1]]) ? 'SELL +$' + (kind === 'nade' ? b[3] * k[b[1]] : b[3]) : '$' + b[3]) + '</small></button>').join('') + '</div>';
-  show('Buy', '<p class="buyinfo">CREDITS <b>$' + cash.toLocaleString() + '</b> \u00b7 BARRIER DROPS IN <b id="buyt">' + Math.ceil(game.barrier) + '</b>s</p><div class="armory">' +
-    row('gun', 'WEAPONS') + row('nade', 'GRENADES') + row('gear', 'EQUIPMENT') + row('power', 'POWER-UPS (WHEN THE BARRIER DROPS)') + '</div><p><small>The sidearm is free. You can carry ' + MAX_GUNS + ' guns. Click something you own to sell it back. What you buy comes back each time you respawn this round.</small></p>',
+  show('Buy', '<p class="buyinfo">CREDITS <b>$' + cash.toLocaleString() + '</b> \u00b7 <span id="buylbl">' + (game.barrier > 0 ? 'BARRIER DROPS IN' : 'BUYING ENDS IN') + '</span> <b id="buyt">' + buyLeft() + '</b>s</p><div class="armory">' +
+    row('gun', 'WEAPONS') + row('nade', 'GRENADES') + row('gear', 'EQUIPMENT') + row('power', game.barrier > 0 ? 'POWER-UPS (WHEN THE BARRIER DROPS)' : 'POWER-UPS') + '</div><p><small>The sidearm is free. You can carry ' + MAX_GUNS + ' guns. Click something you own to sell it back. What you buy comes back each time you respawn this round.</small></p>',
     [['Done (' + kn('buy') + ')', closeBuy]]);
   $('panel').classList.add('wide');
   document.querySelectorAll('.buy').forEach(b => b.onclick = () => { buyItem(+b.dataset.i); buyMenu(); });
@@ -4248,7 +4253,7 @@ function applyBotKit(e) {
 /* the barrier drops: power-ups bought this round come on, and the round begins */
 function dropBarrier() {
   game.barrier = 0; barriers.forEach(b => { b.visible = false; });
-  if (game.state === 'buy') play();
+  if (game.state === 'buy') buyMenu(); /* still shopping: the menu stays open, now counting down the last 20 s */
   for (const pw of (game.kit && game.kit.power) || []) givePower(pw, player);
   for (const e of allies.concat(enemies)) for (const pw of (game.botKit[e.name] || {}).power || []) givePower(pw, e);
   announce('BARRIER DOWN \u00b7 GO'); tone(500, 1000, 0.3, 0.1, 0, 'triangle');
@@ -4260,7 +4265,7 @@ const barriers = [1, -1].map(s => { const m = mesh(new THREE.PlaneGeometry(M(92)
 function tickBarrier(dt) {
   if (!(game.barrier > 0)) return;
   game.barrier -= dt; barriers.forEach(b => { b.material.opacity = 0.16 + 0.08 * Math.sin(performance.now() / 200); });
-  const t = $('buyt'); if (t) t.textContent = Math.max(0, Math.ceil(game.barrier));
+  game.buyT -= dt; const t = $('buyt'); if (t) t.textContent = buyLeft();
   if (game.barrier <= 0) dropBarrier();
 }
 const livesLeft = name => BREACH.lives - (game.deaths && game.deaths[name] || 0);
@@ -4280,14 +4285,15 @@ function startRound() {
   pickups.forEach(k => { k.wait = 1e9; k.show.visible = false; }); gearItems.forEach(k => { k.wait = 1e9; k.show.visible = false; });
   powerups.forEach(k => { k.wait = 1e9; k.g.visible = false; }); empPickups.forEach(k => { k.wait = 1e9; k.g.visible = false; });
   allies.concat(enemies).forEach(botShop);
-  game.barrier = CASH.barrier; game.buyShown = false; barriers.forEach(b => { b.visible = true; });
+  game.barrier = CASH.barrier; game.buyT = CASH.barrier + CASH.buyMore; game.buyShown = false; barriers.forEach(b => { b.visible = true; });
   bomb.home.copy(siteOf(game.attack)); bomb.home.x = M(2); sendHome(bomb); Object.assign(bomb, { planted: false, plantT: 0, defuseT: 0, taken: false }); game.nearBomb = false;
   sitesOf(1 - game.attack).forEach((p, i) => { siteRings[i].position.set(p.x, groundAt(p.x, 1, p.z, 0.3) + 0.05, p.z); siteRings[i].visible = true; });
   game.attackSite = Math.random() < 0.5 ? 0 : 1; bomb.at = null; /* the attacking bots' plan for this round */
   announce('ROUND ' + game.roundN + (game.attack ? ': DEFEND YOUR BASE' : ': ATTACK. PLANT THE BOMB IN THEIR BASE'));
 }
 function roundEnd(winner, why) {
-  if (game.roundOver > 0 || game.state !== 'play') return;
+  if (game.roundOver > 0 || (game.state !== 'play' && game.state !== 'buy')) return;
+  closeBuy();
   game.wins[winner]++; game.roundOver = 4;
   if (winner === 0) game.score += 300 * game.level;
   game.lossRun = game.lossRun || [0, 0]; game.lossRun[winner] = 0; game.lossRun[1 - winner]++;
@@ -4763,6 +4769,10 @@ function update(dt) {
     if (!game.buyShown && !(game.dead > 0)) { game.buyShown = true; buyMenu(); return; }
     tickBarrier(dt); firing = false; game.pull = 0;
   }
+  if (mode === 'breach' && !(game.barrier > 0) && game.buyT > 0) { /* the last 20 s of buying, with the round live */
+    game.buyT -= dt; const t = $('buyt'); if (t) t.textContent = buyLeft();
+    if (game.state === 'buy' && !canBuy()) closeBuy();
+  }
   if (!(mode === 'breach' && ((bomb.planted && game.defusing) || game.barrier > 0))) game.time -= dt;
   if (mode !== 'breach' && game.time <= 60 && game.time + dt > 60) say('One minute remaining!');
   if (game.time <= 0 && mode === 'breach') { game.time = 0; breachClock(); }
@@ -5079,7 +5089,7 @@ function updateObjMarks() {
   });
 }
 function updateHud() {
-  $('cash').hidden = mode !== 'breach' || game.state === 'menu'; if (!$('cash').hidden) $('cash').textContent = '$' + cashOf('you').toLocaleString() + (game.barrier > 0 ? ' · ' + kn('buy') + ' TO BUY · ' + Math.ceil(game.barrier) + 's' : '');
+  $('cash').hidden = mode !== 'breach' || game.state === 'menu'; if (!$('cash').hidden) $('cash').textContent = '$' + cashOf('you').toLocaleString() + (game.barrier > 0 || (game.buyT > 0 && inBase()) ? ' · ' + kn('buy') + ' TO BUY · ' + buyLeft() + 's' : game.buyT > 0 ? ' · BUY IN YOUR END · ' + buyLeft() + 's' : '');
   $('orbmark').hidden = true; updateObjMarks(); updateKit(); updateBombHud();
   const board = game.state === 'play' && !!game.board; $('board').hidden = !board; if (board) drawBoard();
   const t = Math.ceil(game.time || 0);
@@ -5248,7 +5258,7 @@ function autoNade() {
 }
 function pressPad(b) {
   if (b === 8 && !actionFor(b) && game.state === 'buy') { closeBuy(); return; }
-  if (b === 8 && !actionFor(b) && game.state === 'play' && mode === 'breach' && game.barrier > 0) { buyMenu(); return; }
+  if (b === 8 && !actionFor(b) && game.state === 'play' && canBuy()) { buyMenu(); return; }
   if (b === 8 && !actionFor(b) && game.state === 'play') { game.board = true; return; }
   if (listening) { assign(b); return; }
   if (b === BTN.START) { if (game.state === 'play') pause(); else if (game.state === 'pause') play(); return; }
@@ -5474,7 +5484,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now;
   pollPad(dt); pollTouch(dt);
-  if (game.state === 'play') { update(dt); updateClouds(dt); } else if (game.state === 'buy') tickBarrier(dt);
+  if (game.state === 'play' || (game.state === 'buy' && !(game.barrier > 0))) { update(dt); updateClouds(dt); } else if (game.state === 'buy') tickBarrier(dt); /* after the barrier drops the round runs on while you shop */
   if (game.state === 'menu') clearCorpses(); else if (game.state !== 'pause') updateCorpses(dt);
   updateBolts(dt);
   tracers = tracers.filter(t => { t.life -= dt; if (t.life > 0) return true; scene.remove(t.line); t.line.geometry.dispose(); t.line.material.dispose(); return false; });
