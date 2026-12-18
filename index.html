@@ -269,12 +269,21 @@ const shieldOf = t => !t || t.trap ? 0 : t === player ? game.shield : t.shield |
 /* how bots handle what they are holding in the team modes */
 /* bots fire the same weapons you do; only their aim is their own. BOT_AIM is how far off a bot's point of aim wanders */
 const BOT_AIM = 0.8;
-/* bot difficulty, chosen in Settings: how far their aim wanders, how long they take to react, how hard they hit you */
+/* bot level 1-5, chosen in Settings. It changes how they aim, react, notice you and move, never their health
+   (except in Firefight, where tougher bots also come with more health as the waves go on).
+   aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
+   call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
 const VERSION = 'Beta v0.4.1';
-const DIFFS = [{ name: 'Easy', aim: 1.7, react: 1.6, dmg: 0.75 }, { name: 'Normal', aim: 1, react: 1, dmg: 1 }, { name: 'Hard', aim: 0.7, react: 0.75, dmg: 1 }, { name: 'Elite', aim: 0.45, react: 0.55, dmg: 1.1 }];
-let diffAt = 1;
-try { const d = +localStorage.getItem('difficulty'); if (DIFFS[d]) diffAt = d; } catch (e) {}
-const diff = () => DIFFS[diffAt];
+const DIFFS = [
+  { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
+  { name: 'Regular', aim: 1.3, react: 1.25, sight: 44, hear: 8, call: 0.15, speed: 0.93, jump: 0.12, strafe: 0.6, flank: 0.15, cover: 0.3, nade: 0.6 },
+  { name: 'Veteran', aim: 1, react: 1, sight: 55, hear: 14, call: 0.35, speed: 1, jump: 0.3, strafe: 0.85, flank: 0.3, cover: 0.55, nade: 1 },
+  { name: 'Hardened', aim: 0.7, react: 0.75, sight: 62, hear: 20, call: 0.6, speed: 1.05, jump: 0.4, strafe: 1, flank: 0.45, cover: 0.75, nade: 1.2 },
+  { name: 'Elite', aim: 0.45, react: 0.55, sight: 70, hear: 26, call: 0.9, speed: 1.1, jump: 0.5, strafe: 1, flank: 0.6, cover: 0.9, nade: 1.4 }];
+let botLevel = 3;
+try { const d = +localStorage.getItem('botLevel'); if (d >= 1 && d <= 5) botLevel = d; } catch (e) {}
+const diff = () => DIFFS[botLevel - 1];
+const skill = e => DIFFS[((e && e.lvl) || botLevel) - 1];
 const MAX_GUNS = 2; /* weapons carried besides the pistol */
 const DROP_LIFE = 30;
 const levelStats = L => ({
@@ -1265,15 +1274,32 @@ function walkable(from, to) {
   return true;
 }
 const steps = Array.from({ length: N * N }, (_, c) => around(c).filter(n => walkable(c, n)));
+/* extra routes bots can take, like you: clambering up a ledge, climbing a ladder, riding a launch pad */
+const links = new Map(), linkKey = (a, b) => a * 65536 + b;
+function addLink(a, b, link) { if (a === b || heights[b] === 99 || steps[a].includes(b)) return; steps[a].push(b); links.set(linkKey(a, b), link); }
+for (let c = 0; c < N * N; c++) for (const n of around(c)) {
+  const rise = heights[n] - heights[c], [x, z] = centre(n);
+  if (heights[n] !== 99 && heights[c] !== 99 && rise > 0.9 && rise <= CFG.clamberReach && !blocked(x, heights[n], z, 0.45)) addLink(c, n, { kind: 'climb', to: n });
+}
+for (const l of ladders) {
+  const foot = cell(l.fx + l.nx * 0.7) * N + cell(l.fz + l.nz * 0.7), top = cell(l.fx - l.nx * 1.1) * N + cell(l.fz - l.nz * 1.1);
+  if (heights[top] > 3) addLink(foot, top, { kind: 'ladder', l, to: top });
+}
+for (const p of PADS) { const from = cell(p.x) * N + cell(p.z), to = cell(p.tx) * N + cell(p.tz); addLink(from, to, { kind: 'pad', p, to }); }
+/* the reverse of steps: for each cell, the cells that can reach it in one move */
+const into = Array.from({ length: N * N }, () => []);
+for (let c = 0; c < N * N; c++) for (const n of steps[c]) into[n].push(c);
 function flow(dist = playerField, tx = player.pos.x, tz = player.pos.z) {
   dist.fill(-1);
   const pi = cell(tx), pj = cell(tz), start = pi * N + pj, q = [start]; dist[start] = 0;
-  if (heights[start] > 3.2) /* no route up there, so gather around the foot of it */
+  const spread = () => { for (let h = 0; h < q.length; h++) for (const n of (into[q[h]] || [])) if (dist[n] < 0) { dist[n] = dist[q[h]] + 1; q.push(n); } };
+  spread();
+  if (q.length < N * N * 0.25 && heights[start] > 3.2) { /* no route up there after all, so gather around the foot of it */
     for (let i = Math.max(0, pi - 4); i <= Math.min(N - 1, pi + 4); i++)
       for (let j = Math.max(0, pj - 4); j <= Math.min(N - 1, pj + 4); j++)
-        if (heights[i * N + j] <= 3) { q.push(i * N + j); dist[i * N + j] = 0; }
-  for (let h = 0; h < q.length; h++) for (const n of around(q[h]))
-    if (dist[n] < 0 && steps[n].includes(q[h])) { dist[n] = dist[q[h]] + 1; q.push(n); }
+        if (heights[i * N + j] <= 3 && dist[i * N + j] < 0) { q.push(i * N + j); dist[i * N + j] = 0; }
+    spread();
+  }
 }
 
 /* ---------- sound ---------- */
@@ -1753,7 +1779,11 @@ function makeEnemy(x, z, kind) {
   if (kind === 'blue') mesh(new THREE.ConeGeometry(0.16, 0.26, 4), new THREE.MeshBasicMaterial({ color: 0x5ef2ff }), 0, 2.45, 0, g).rotation.x = Math.PI; /* friend marker */
   scene.add(g);
   const S = levelStats(game.level);
-  return showBotGun({ weapon: SIDEARM, guns: [], pistol: { type: SIDEARM, mag: WEAPONS[SIDEARM].mag, reserve: Infinity }, reload: 0, burst: 0, recoil: 0, legs, g, gun, tier, kind, side: kind === 'blue' ? 0 : 1, shield: team ? 100 : 0, calm: 0, shielded: 0, pos: g.position.set(x, 0, z), vy: 0, grounded: true, hp: team ? 100 : Math.round(S.hp * tier.hp), seen: 0, cool: 0, strafe: 1, turn: 0 });
+  const lvl = team ? botLevel : THREE.MathUtils.clamp(botLevel - 1 + Math.floor((game.level - 1) / 2) + (Math.random() < 0.5 ? 0 : 1), 1, 5); /* Firefight: each bot's level climbs with the waves */
+  const made = showBotGun({ weapon: SIDEARM, guns: [], pistol: { type: SIDEARM, mag: WEAPONS[SIDEARM].mag, reserve: Infinity }, reload: 0, burst: 0, recoil: 0, legs, g, gun, tier, kind, side: kind === 'blue' ? 0 : 1, shield: team ? 100 : 0, calm: 0, shielded: 0, pos: g.position.set(x, 0, z), vy: 0, grounded: true, hp: team ? 100 : Math.round(S.hp * tier.hp), seen: 0, cool: 0, strafe: 1, turn: 0 });
+  made.lvl = lvl; made.flank = Math.random() < skill(made).flank ? (Math.random() < 0.5 ? -1 : 1) : 0;
+  if (!team) made.hp = Math.round(made.hp * (1 + 0.15 * (lvl - 1))); /* tougher Firefight bots carry more health */
+  return made;
 }
 /* pulse rifle rounds: a white-hot core in a blue or yellow glow, flying fast enough to read as a shot */
 const boltGeo = new THREE.SphereGeometry(1, 10, 8), boltCore = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -1885,12 +1915,12 @@ const save = (key, value) => { try { localStorage.setItem(key, value); } catch (
 function settingsMenu(back = settingsBack, focus = -1) {
   settingsBack = back;
   const redraw = i => settingsMenu(back, document.activeElement && document.activeElement.tagName === 'BUTTON' ? i : -1);
-  show('Settings', '<h2>Controls</h2><p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Invert look Y-axis:</b> pushing the mouse or right stick up looks down. Aim left and right is unchanged.</p><h2>Look sensitivity</h2><p class="sliders"><label>Horizontal (X) <input type="range" id="sensX" min="0.2" max="3" step="0.1"> <b id="sensXv"></b></label><br><label>Vertical (Y) <input type="range" id="sensY" min="0.2" max="3" step="0.1"> <b id="sensYv"></b></label><br><small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small></p><h2>Game</h2><p><b>Bots:</b> paused enemies stop moving and shooting.<br><b>Bot difficulty:</b> Easy, Normal, Hard or Elite. Harder bots aim truer, react sooner and, on Elite, hit harder.</p>', [
+  show('Settings', '<h2>Controls</h2><p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Bot level:</b> 1 (Recruit) to 5 (Elite). Higher levels aim better, react faster, spot and hear you from further away, call out where you are to their team, dodge more, flank, fall back to cover when hurt and throw more grenades. Health never changes, except in Firefight.<br><b>Invert look Y-axis:</b> pushing the mouse or right stick up looks down. Aim left and right is unchanged.</p><h2>Look sensitivity</h2><p class="sliders"><label>Horizontal (X) <input type="range" id="sensX" min="0.2" max="3" step="0.1"> <b id="sensXv"></b></label><br><label>Vertical (Y) <input type="range" id="sensY" min="0.2" max="3" step="0.1"> <b id="sensYv"></b></label><br><small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small></p><h2>Game</h2><p><b>Bots:</b> paused enemies stop moving and shooting.<br><b>Bot difficulty:</b> Easy, Normal, Hard or Elite. Harder bots aim truer, react sooner and, on Elite, hit harder.</p>', [
     ['Sprint: ' + (sprintMode === 'hold' ? 'Hold' : 'Tap'), () => { sprintMode = sprintMode === 'hold' ? 'toggle' : 'hold'; game.sprintOn = false; save('sprintTap', sprintMode); redraw(0); }],
     ['Crouch: ' + (crouchMode === 'hold' ? 'Hold' : 'Tap'), () => { crouchMode = crouchMode === 'hold' ? 'toggle' : 'hold'; standUp(); keys.KeyX = false; save('crouchTap', crouchMode); redraw(1); }],
     ['Invert Y-axis: ' + (invertY ? 'On' : 'Off'), () => { invertY = !invertY; save('invertY', invertY ? 'on' : 'off'); redraw(2); }],
     ['Bots: ' + (botsFrozen ? 'Paused' : 'Active'), () => { botsFrozen = !botsFrozen; redraw(3); }],
-    ['Bot difficulty: ' + diff().name, () => { diffAt = (diffAt + 1) % DIFFS.length; save('difficulty', diffAt); redraw(4); }],
+    ['Bot level: ' + botLevel + ' \u00b7 ' + diff().name, () => { botLevel = botLevel % 5 + 1; save('botLevel', botLevel); redraw(4); }],
     ['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }],
     ['Back', () => { settingsBack = null; back(); }]]);
   for (const [id, get, set] of [['sensX', () => sensX, v => { sensX = v; }], ['sensY', () => sensY, v => { sensY = v; }]]) {
@@ -2239,7 +2269,6 @@ function downPlayer() {
 function hurt(amount, from, outright = false) {
   if (game.state !== 'play' || game.shieldedFor > 0 || game.dead > 0) return;
   const soak = Math.min(game.shield, amount);
-  if (dealer && dealer !== player) amount *= diff().dmg;
   if (dealer && dealer !== player) { game.lastBy = dealer; (game.hitBy = game.hitBy || new Set()).add(dealer); }
   game.shield -= soak; game.hp -= amount - soak; game.calm = 4; game.hurt = amount > soak ? 0.95 : 0.7;
   hurtSound(game.shield, soak > 0 && game.shield <= 0, amount > soak);
@@ -2592,10 +2621,10 @@ const nadeGap = [0, 0]; /* at most one bot frag per team every few seconds */
 function botNade(e, dt, sees, target, range, eye) {
   e.nadeWait -= dt;
   if (!(e.frags > 0) || e.thrown >= e.maxThrows || e.nadeWait > 0 || !sees || !target || target.trap || range < 7 || range > 24 || holding(e) || e.reload > 0 || e.drawT > 0 || e.overT > 0) return false;
-  e.nadeWait = 1; if (Math.random() > 0.2 || performance.now() < nadeGap[e.side]) return false; /* checked once a second, so it isn't instant */
+  e.nadeWait = 1; if (Math.random() > 0.2 * skill(e).nade || performance.now() < nadeGap[e.side]) return false; /* checked once a second, so it isn't instant */
   const at = target.pos.clone(), mates = (e.side ? enemies : [...(game.dead > 0 ? [] : [player]), ...allies]).filter(m => m !== e);
   if (mates.some(m => m.pos.distanceTo(at) < 6)) return false;
-  const miss = 1.6 * diff().aim; at.x += (Math.random() - 0.5) * 2 * miss; at.z += (Math.random() - 0.5) * 2 * miss;
+  const miss = 1.6 * skill(e).aim; at.x += (Math.random() - 0.5) * 2 * miss; at.z += (Math.random() - 0.5) * 2 * miss;
   const flat = Math.hypot(at.x - eye.x, at.z - eye.z), lead = Math.max(0, flat - 1.5), h = THREE.MathUtils.clamp(lead / 0.95, 8, 18), t = lead / h;
   const v = new THREE.Vector3((at.x - eye.x) / flat * h, (at.y + 0.2 - eye.y + 10 * t * t) / Math.max(t, 0.2), (at.z - eye.z) / flat * h);
   const m = mesh(fragGeo, fragMat, eye.x, eye.y, eye.z);
@@ -2747,13 +2776,6 @@ function stepSound(vol, pan, cut) {
   src.connect(f); f.connect(g); g.connect(p); p.connect(audio.destination); src.start(t, Math.random() * 0.4); src.stop(t + 0.12);
 }
 const HEAR = 24; /* how far away an opponent's footsteps carry */
-/* an opponent reloading close by: two metallic clicks from their direction, a cue to push */
-function reloadCue(e) {
-  if ((teamMode() && !e.side) || game.state !== 'play') return;
-  const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d > 20) return;
-  const near = 1 - d / 20, pan = d > 0.5 ? THREE.MathUtils.clamp((dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d, -1, 1) * 0.85 : 0;
-  stepSound(0.2 * near, pan, 4200); setTimeout(() => stepSound(0.24 * near, pan, 5200), 180);
-}
 function botStep(e, moved, dt) {
   if (!e.grounded || moved < 1e-3 || (teamMode() && !e.side) || game.state !== 'play') return;
   const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz);
@@ -2978,12 +3000,16 @@ function alongField(e, x, z) {
   const d = fieldTo(x, z), c = cell(e.pos.x) * N + cell(e.pos.z);
   let next = c, low = d[c] < 0 ? 1e9 : d[c];
   for (const n of d[c] < 0 ? around(c) : steps[c]) if (d[n] >= 0 && d[n] < low) { low = d[n]; next = n; }
+  e.link = next === c ? null : links.get(linkKey(c, next)) || null;
+  if (e.link && e.link.kind === 'ladder') return [e.link.l.fx + e.link.l.nx * 0.45, e.link.l.fz + e.link.l.nz * 0.45]; /* to the foot of the ladder */
+  if (e.link && e.link.kind === 'pad') return [e.link.p.x, e.link.p.z];
   return next === c ? [x, z] : centre(next);
 }
 const onRoof = p => p.y > 3 && Math.abs(p.z) > M(29) && Math.abs(p.x) < M(11);
 const onBaseRamp = p => p.y > 0.1 && Math.abs(Math.abs(p.x) - M(7.5)) < M(2.2) && Math.abs(p.z) > M(18.5) && Math.abs(p.z) <= M(29);
 /* direction for an enemy heading to e.goal */
 function steer(e) {
+  e.link = null;
   const g = e.goal, p = e.pos, up = g.y > 2.5 && Math.abs(g.z) > M(27.5) && Math.abs(g.x) < M(11);
   if (!e.lane || (p.y < 0.1 && Math.abs(p.z) < M(17))) e.lane = p.x >= 0 ? 1 : -1;
   const lane = onBaseRamp(p) ? Math.sign(p.x) : e.lane, here = Math.sign(p.z), side = Math.sign(g.z);
@@ -3399,7 +3425,7 @@ function botGunTick(e, dt, sees, eye, to, target, range) {
     if ((e.reload -= dt) <= 0 && g) { const n = Math.min(w.mag - g.mag, g.reserve); g.mag += n; g.reserve -= n; }
     return;
   }
-  if (g && g.mag < w.mag && g.reserve > 0 && (!g.mag || !sees)) { e.reload = w.reload; e.burst = 0; reloadCue(e); return; } /* empty, or a quiet moment */
+  if (g && g.mag < w.mag && g.reserve > 0 && (!g.mag || !sees)) { e.reload = w.reload; e.burst = 0; return; } /* empty, or a quiet moment */
   if (e.burst > 0 && (e.burstT -= dt) <= 0) {
     if (!sees || !g || g.mag <= 0) e.burst = 0; else { e.burst--; e.burstT = 0.07; botRound(e, eye, to, target, range); }
   }
@@ -3427,7 +3453,7 @@ function botRound(e, eye, to, target, range, over = false) {
   if (!g.mag && !g.reserve && g !== e.pistol) e.guns.splice(e.guns.indexOf(g), 1);
   const S = levelStats(game.level), loud = Math.max(0.15, 1 - e.pos.distanceTo(player.pos) / 50); /* six guns: far ones are faint */
   const aim = to.clone(); /* where the bot points: its own skill */
-  for (const k of ['x', 'y', 'z']) aim[k] += (Math.random() - 0.5) * 2 * S.spread * e.tier.aim * BOT_AIM * diff().aim;
+  for (const k of ['x', 'y', 'z']) aim[k] += (Math.random() - 0.5) * 2 * S.spread * e.tier.aim * BOT_AIM * skill(e).aim;
   aim.normalize();
   if (w.rocket) {
     fireRocket(eye.clone().addScaledVector(aim, 0.9), aim, e.side, false, 1, e); burstNoise(0.4, 'lowpass', 800, 0.2 * loud);
@@ -3455,6 +3481,43 @@ function botRound(e, eye, to, target, range, over = false) {
   if (damage > 0 && !over) damage = versus(w, target, damage);
   if (damage > 0) { damage = Math.round(damage); if (target !== player) damageBot(target, damage, false, head); else if (!shieldStops(eye, damage)) hurt(damage, eye, head); }
 }
+/* flankers swing wide of the target until they are close, so they come at it from the side */
+function flankGoal(e, t) {
+  const dx = t.pos.x - e.pos.x, dz = t.pos.z - e.pos.z, d = Math.hypot(dx, dz);
+  if (!e.flank || d < 16 || t.trap) return t.pos;
+  const k = 10 * e.flank / d; return new THREE.Vector3(t.pos.x - dz * k, t.pos.y, t.pos.z + dx * k);
+}
+/* a bot clambering, on a ladder or flying off a pad: it moves by itself until it lands */
+function botTraverse(e, dt) {
+  const p = e.pos;
+  if (e.launch) {
+    const l = e.launch, left = Math.max(l.left, 0.15); l.left -= dt;
+    physics(e, (l.tx - p.x) / left * dt, (l.tz - p.z) / left * dt, dt);
+    if (e.grounded && l.left < LAUNCH.time - 0.2) e.launch = null;
+    return true;
+  }
+  if (e.trav) {
+    const t = e.trav;
+    if (t.kind === 'climb') {
+      t.t += dt / 0.45; const k = Math.min(1, t.t);
+      if (k < 0.6) p.y = t.from.y + (t.to.y - t.from.y) * k / 0.6;
+      else { const m = (k - 0.6) / 0.4; p.y = t.to.y; p.x = t.from.x + (t.to.x - t.from.x) * m; p.z = t.from.z + (t.to.z - t.from.z) * m; }
+      if (k >= 1) { p.y = groundAt(p.x, p.y + 0.3, p.z, 0.4); e.trav = null; e.vy = 0; e.grounded = true; }
+    } else { /* ladder */
+      const l = t.l; p.x = l.fx + l.nx * 0.45; p.z = l.fz + l.nz * 0.45; p.y += 3.2 * dt; e.vy = 0;
+      if (p.y >= l.top) { p.x = l.fx - l.nx * 1.1; p.z = l.fz - l.nz * 1.1; p.y = groundAt(p.x, l.top + 1, p.z, 0.4); e.trav = null; e.grounded = true; }
+    }
+    return true;
+  }
+  const k = e.link; if (!k || !e.grounded) return false;
+  if (k.kind === 'pad' && p.y < 0.3 && Math.abs(p.x - k.p.x) < 1 && Math.abs(p.z - k.p.z) < 1) { e.launch = { tx: k.p.tx, tz: k.p.tz, left: LAUNCH.time }; e.vy = LAUNCH.up; e.grounded = false; return true; }
+  if (k.kind === 'ladder' && Math.hypot(k.l.fx + k.l.nx * 0.45 - p.x, k.l.fz + k.l.nz * 0.45 - p.z) < 0.8) { e.trav = { kind: 'ladder', l: k.l }; return true; }
+  if (k.kind === 'climb') {
+    const [x, z] = centre(k.to), ty = heights[k.to];
+    if (Math.hypot(x - p.x, z - p.z) < 1.9 && ty - p.y > 0.6 && ty - p.y <= CFG.clamberReach + 0.3) { e.trav = { kind: 'climb', t: 0, from: p.clone(), to: new THREE.Vector3(x, ty, z) }; return true; }
+  }
+  return false;
+}
 function updateEnemies(dt) {
   const S = levelStats(game.level), team = teamMode();
   game.navTick -= dt; if (game.navTick <= 0) { flow(); game.navTick = 0.4; }
@@ -3476,20 +3539,39 @@ function updateEnemies(dt) {
     }
     const chest = target && chestOf(target);
     const to = chest ? chest.clone().sub(eye) : new THREE.Vector3(0, 0, e.side ? 1 : -1), range = to.length(); to.normalize();
-    const sees = !!target && range < 55 && rayWorld(eye, to, range) >= range - 0.1 && !hiddenBy(target, range);
+    const sk = skill(e);
+    const sees = !!target && range < sk.sight && rayWorld(eye, to, range) >= range - 0.1 && !hiddenBy(target, range);
     e.seen = sees ? e.seen + dt : 0; e.cool -= dt; e.turn -= dt;
+    if (sees && !target.trap && (e.callT = (e.callT || 0) - dt) <= 0) { /* callout: team mates who see nobody learn where the enemy is */
+      e.callT = 1;
+      if (Math.random() < sk.call) for (const m of (team ? (e.side ? enemies : allies) : enemies)) if (m !== e && !m.dead && !m.lastKnown && m.pos.distanceTo(e.pos) < 40) m.lastKnown = { pos: target.pos.clone(), t: 5 };
+    }
+    if (!sees && !e.lastKnown && sk.hear && (e.hearT = (e.hearT || 0) - dt) <= 0) { /* hearing: footsteps and fire close by give you away */
+      e.hearT = 0.5;
+      const foes = team ? (e.side ? [...(game.dead > 0 ? [] : [player]), ...allies] : enemies) : [player];
+      for (const f of foes) { if (f !== player && f.dead) continue; const d = f.pos.distanceTo(e.pos), loud = f === player ? (game.crouched ? 0.4 : firing ? 1.6 : 1) : 1; if (d < sk.hear * loud * (f.camo > 0 || (f === player && game.camo > 0) ? 0.5 : 1)) { e.lastKnown = { pos: f.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 4, 0, (Math.random() - 0.5) * 4)), t: 4 }; break; } }
+    }
+    if (team && e.shield >= 100) e.coverChecked = false;
+    if (team && sees && e.shield <= 0 && e.hp < 70 && !e.coverChecked && !holding(e) && !e.objective) { /* hurt: maybe fall back to cover out of the attacker's sight */
+      e.coverChecked = true;
+      if (Math.random() < sk.cover) {
+        const from = chest.clone(); let pick = null, best = 26;
+        for (const h of HIDES) { const d = Math.hypot(h.x - e.pos.x, h.z - e.pos.z); if (d < best && d > 2) { const at = h.clone().setY(1.2), dir = at.clone().sub(from), r = dir.length(); if (rayWorld(from, dir.normalize(), r) < r - 0.5) { best = d; pick = h; } } }
+        if (pick) { e.cover = pick; e.coverT = 3 + Math.random() * 2; }
+      }
+    }
     /* where they last saw someone: with no one in view they go and look there, then give up */
     if (sees && !target.trap) e.lastKnown = { pos: target.pos.clone(), t: 6 };
     else if (e.lastKnown && ((e.lastKnown.t -= dt) <= 0 || Math.hypot(e.lastKnown.pos.x - e.pos.x, e.lastKnown.pos.z - e.pos.z) < 2)) e.lastKnown = null;
     const searching = !target && e.lastKnown;
-    if (e.turn <= 0) { e.strafe = Math.random() < 0.5 ? -1 : 1; e.turn = 0.6 + Math.random() * 1.4; if (game.level > 1 && e.grounded && sees && Math.random() < 0.3) e.vy = 7; }
+    if (e.turn <= 0) { e.strafe = Math.random() < sk.strafe ? (Math.random() < 0.5 ? -1 : 1) : 0; e.turn = 0.6 + Math.random() * 1.4; if ((team || game.level > 1) && e.grounded && sees && Math.random() < sk.jump) e.vy = 7; }
     let mx = 0, mz = 0;
     if (sees && range < 18) { /* strafe, back off when close */
       const back = range < 8 ? -0.6 : 0;
       mx = -to.z * e.strafe + to.x * back; mz = to.x * e.strafe + to.z * back;
     } else if (searching) { e.goal = e.lastKnown.pos; [mx, mz] = steer(e); }
     else if (team) {
-      if (target) { e.goal = target.pos; [mx, mz] = steer(e); }
+      if (target) { e.goal = flankGoal(e, target); [mx, mz] = steer(e); }
     } else if (!target) { /* the player has vanished: wander */
       if (!e.wander || (e.wanderT = (e.wanderT || 0) - dt) <= 0 || Math.hypot(e.wander.x - e.pos.x, e.wander.z - e.pos.z) < 2) { e.wander = new THREE.Vector3((Math.random() - 0.5) * HALF * 1.4, 0, (Math.random() - 0.5) * HALF * 1.4); e.wanderT = 6; }
       e.goal = e.wander; [mx, mz] = steer(e);
@@ -3505,7 +3587,7 @@ function updateEnemies(dt) {
     if (team && !flagger && e.guns.length < MAX_GUNS) { /* take what you walk over; with only a pistol, go looking */
       let best = null, near = 30;
       for (const k of pickups.filter(k => k.wait <= 0).concat(drops)) {
-        if (e.guns.some(g => g.type === k.type) || k.y > 3.2) continue; /* bots cannot climb the towers */
+        if (e.guns.some(g => g.type === k.type) || k.y > 9) continue; /* bots can now climb, ride the pads and use the ladders */
         const gap = Math.hypot(k.x - e.pos.x, k.z - e.pos.z);
         if (gap < 1.4 && Math.abs(e.pos.y - k.y) < 1.2) {
           const lying = k.life !== undefined;
@@ -3526,11 +3608,14 @@ function updateEnemies(dt) {
       botGunTick(e, dt, sees, eye, to, target, range);
     }
     if (e.objective) { e.goal = e.objective; [mx, mz] = steer(e); }
+    if (e.cover && (e.coverT -= dt) > 0 && !flagger && !e.busy) { e.goal = e.cover; [mx, mz] = steer(e); } else e.cover = null; /* falling back to recharge */
     const helping = team && !flagger ? botRevives(e, sees, range) : null; /* a downed team mate comes before the objective, unless there is a fight on */
     if (helping === 'kneel') { mx = 0; mz = 0; } else if (helping) { e.goal = helping.pos; [mx, mz] = steer(e); }
     const l = Math.hypot(mx, mz) || 1, pace = team ? (sees || flagger || helping === 'kneel' ? TEAM_BOT.speed : TEAM_BOT.sprint) : S.speed * e.tier.speed; /* team bots sprint when no one is in sight */
+    const pace2 = pace * sk.speed;
     const bx = e.pos.x, bz = e.pos.z;
-    physics(e, mx / l * pace * dt, mz / l * pace * dt, dt);
+    if (botTraverse(e, dt)) { animateBot(e, bx, bz, dt); continue; } /* busy climbing or flying */
+    physics(e, mx / l * pace2 * dt, mz / l * pace2 * dt, dt);
     animateBot(e, bx, bz, dt); botStep(e, Math.hypot(e.pos.x - bx, e.pos.z - bz), dt);
     e.g.rotation.y = Math.atan2(sees ? to.x : mx, sees ? to.z : mz);
     if (team) {
@@ -3543,7 +3628,7 @@ function updateEnemies(dt) {
         if (sees && range < 2.4 && e.cool <= 0 && target && !target.trap) { e.cool = 1.2; dealer = e; burstNoise(0.16, 'bandpass', 700, 0.3); if (target === player) hurt(1e6, eye, true); else damageBot(target, 1e6, false, true); }
         continue;
       }
-      if (sees && e.seen > S.react * diff().react && e.cool <= 0 && !(e.reload > 0) && !(e.burst > 0)) {
+      if (sees && e.seen > S.react * skill(e).react && e.cool <= 0 && !(e.reload > 0) && !(e.burst > 0)) {
         const w = WEAPONS[e.weapon], g = botGun(e);
         e.cool = w.fireDelay * (1 + Math.random() * 0.3);
         if (w.mustCharge) { e.drawT = w.charge; continue; }
@@ -3553,10 +3638,10 @@ function updateEnemies(dt) {
       }
       continue;
     }
-    if (sees && e.seen > S.react * diff().react && e.cool <= 0) {
+    if (sees && e.seen > S.react * skill(e).react && e.cool <= 0) {
       e.cool = S.delay * (0.8 + Math.random() * 0.6);
       const d = to.clone();
-      for (const k of ['x', 'y', 'z']) d[k] += (Math.random() - 0.5) * 2 * S.spread * e.tier.aim * diff().aim;
+      for (const k of ['x', 'y', 'z']) d[k] += (Math.random() - 0.5) * 2 * S.spread * e.tier.aim * skill(e).aim;
       d.normalize();
       const reach = rayWorld(eye, d, 60), along = chest.clone().sub(eye).dot(d);
       const miss = eye.clone().addScaledVector(d, along).sub(chest);
