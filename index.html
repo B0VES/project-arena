@@ -28,6 +28,9 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bombtimer{position:fixed;top:186px;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;font-weight:bold;font-size:26px;letter-spacing:3px;color:#ff5d3d;text-shadow:0 0 10px #ff3d1d,0 1px 2px #000}
 #bombtimer.hot{animation:bombhot .5s steps(2) infinite}@keyframes bombhot{50%{color:#fff}}
 #defuse{position:fixed;top:62%;left:50%;transform:translateX(-50%);width:300px;z-index:3;pointer-events:none;text-align:center;font-weight:bold;letter-spacing:2px;color:#fff;text-shadow:0 1px 2px #000}
+#plant{position:fixed;top:62%;left:50%;transform:translateX(-50%);width:320px;z-index:3;pointer-events:none;text-align:center;font-weight:bold;letter-spacing:2px;color:#fff;text-shadow:0 1px 2px #000}
+#plant em{display:block;font-style:normal;margin-bottom:6px}#plant span{display:block;position:relative;height:22px;background:#0009;outline:1px solid #ffffff66;outline-offset:2px}
+#plant i{position:absolute;left:0;top:0;bottom:0;width:0;background:#ff8a3d;box-shadow:0 0 10px #ff8a3d}#plant b{position:relative;line-height:22px;font-size:14px}
 #defuse em{display:block;font-style:normal;margin-bottom:6px}#defuse i{display:block;height:10px;background:#5ef2ff;width:0;box-shadow:0 0 8px #5ef2ff;outline:1px solid #ffffff55;outline-offset:2px}
 #board h3{margin:0 0 8px;text-align:center;letter-spacing:4px;color:#ffc93d}
 #board table{width:100%;border-collapse:collapse}#board th{font-size:12px;color:#9fb0d0;text-align:right;padding:2px 8px}#board th:first-child,#board td:first-child{text-align:left}
@@ -230,7 +233,7 @@ body.touch #feed{top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px +
 <div id="tr" class="hud"><button id="bRestart">Restart</button></div>
 <div class="hud" id="cross"></div><div class="hud" id="feed"></div><div class="hud" id="countdown" hidden></div>
 <div id="touchpad"><div id="stick"><i></i></div></div><div id="rotate">Turn your phone sideways to play</div>
-<div class="hud" id="kill"></div><div id="board" hidden></div><div id="bombtimer" hidden></div><div id="defuse" hidden><em></em><i></i></div><div id="orbmark" hidden>&#9660;<br>ORB</div><div id="objmarks"></div>
+<div class="hud" id="kill"></div><div id="board" hidden></div><div id="bombtimer" hidden></div><div id="defuse" hidden><em></em><i></i></div><div id="plant" hidden><em></em><span><i></i><b></b></span></div><div id="orbmark" hidden>&#9660;<br>ORB</div><div id="objmarks"></div>
 <div class="hud" id="ar" hidden><i></i><b></b></div>
 <div class="hud" id="medals"></div>
 <div class="hud" id="tray"></div>
@@ -325,7 +328,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.81';
+const VERSION = 'Beta v0.4.82';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -5076,6 +5079,11 @@ function updateOrbMark() { /* a marker over whoever holds the orb, seen by both 
 }
 function updateBombHud() {
   const live = mode === 'breach' && game.state === 'play' && bomb.planted && !(game.roundOver > 0);
+  /* planting: a bar that fills over the plant time, with the percent inside it; shown to the planter's team, and to anyone close by */
+  const planter = mode === 'breach' && game.state === 'play' && !bomb.planted && bomb.plantT > 0 && bomb.carrier;
+  const showPlant = !!planter && !(game.roundOver > 0) && (sideOf(planter) === 0 || Math.hypot(planter.pos.x - player.pos.x, planter.pos.z - player.pos.z) < 25);
+  $('plant').hidden = !showPlant;
+  if (showPlant) { const pc = Math.min(100, Math.round(100 * bomb.plantT / ROUND.plant)); $('plant').querySelector('em').textContent = planter === player ? 'PLANTING' : sideOf(planter) === 0 ? (planter.name || 'TEAM MATE').toUpperCase() + ' IS PLANTING' : 'ENEMY PLANTING'; $('plant').querySelector('i').style.width = pc + '%'; $('plant').querySelector('b').textContent = pc + '%'; }
   $('bombtimer').hidden = !live; $('defuse').hidden = !(live && (game.nearBomb || (bomb.defuseT > 0 && game.attack === 1 && aliveIn(0).includes(player) && within(player, bomb.pos, 3, 1.5))));
   if (!live) return;
   $('bombtimer').textContent = '\u26a0 BOMB DETONATES IN ' + Math.max(0, game.time).toFixed(1) + 's'; $('bombtimer').classList.toggle('hot', game.time < 10);
