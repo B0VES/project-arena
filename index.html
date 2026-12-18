@@ -829,6 +829,7 @@ function takePower(k, who) {
   k.wait = POWER[k.type].respawn; k.g.visible = false;
   if (k.type === 'camo') { if (who === player) game.camo = POWER.camo.time; else setBotCamo(who, POWER.camo.time); }
   else if (who === player) { game.shield = POWER.over.max; game.calm = 0; } else who.shield = POWER.over.max;
+  if (who === player) say(k.type === 'camo' ? 'Active camo!' : 'Overshield!');
   if (who === player) { /* impossible to miss: a full-screen flash, a big title and a rising chime */
     const fl = $('pflash'), big = $('pbig'); fl.className = ''; big.classList.remove('on'); void fl.offsetWidth;
     fl.className = k.type; big.textContent = POWER[k.type].name + (k.type === 'camo' ? ' \u00b7 30s' : ' \u00b7 +200'); big.style.color = '#' + POWER[k.type].color.toString(16).padStart(6, '0'); big.classList.add('on');
@@ -2236,7 +2237,10 @@ function resetMedals() {
   $('medals').textContent = ''; $('tray').textContent = '';
 }
 const badge = m => '<span class="badge" style="--m:' + m.color + '"><b>' + m.mark + '</b></span>';
+/* every medal is called out by the announcer, a beat after the one before it */
+const medalLine = key => key.charAt(0) + key.slice(1).toLowerCase() + '!';
 function award(m, delay) {
+  setTimeout(() => say(medalLine(m.key)), (delay || 0) * 1400);
   const had = game.medals[m.key];
   game.medals[m.key] = { medal: m, count: had ? had.count + 1 : 1 };
   game.score += m.bonus * game.level;
@@ -2253,8 +2257,6 @@ function countKill() {
   game.multi = game.lastKill !== null && game.lastKill - game.time <= multiWindow(game.multi) ? game.multi + 1 : 1; /* game.time counts down */
   game.lastKill = game.time;
   if (game.multi > 1) award(multiMedal(game.multi), 0.25);
-  if (game.multi === 2) say('Double kill!'); else if (game.multi === 3) say('Triple kill!');
-  if (game.streak === 5) setTimeout(() => say('Killing spree!'), game.multi > 1 ? 900 : 0); /* after the multi-kill call, not over it */
   const streak = streakMedal(game.streak);
   if (streak) award(streak, game.multi > 1 ? 0.55 : 0.25);
 }
@@ -2302,12 +2304,12 @@ function downBot(e, mine) {
   dropObjects(e);
   e.g.rotation.order = 'YXZ'; e.g.rotation.x = Math.PI / 2 * 0.9; /* face down on the floor */
   if (mine && e.side) { $('kill').textContent = 'ENEMY DOWNED'; game.killT = 1.1; tone(660, 660, 0.09, 0.1, 0, 'triangle'); }
-  if (!e.side) announce('A TEAM MATE IS DOWN');
+  if (!e.side) { announce('A TEAM MATE IS DOWN'); say('Teammate down!'); }
 }
 function revive(m) {
   if (m === player) {
     Object.assign(game, { downed: 0, hp: DOWN.hp, shield: 0, calm: DOWN.recharge, revive: 0 });
-    announce('REVIVED'); showWeapon();
+    announce('REVIVED'); say('Revived!'); showWeapon();
   } else {
     Object.assign(m, { downed: 0, hp: DOWN.hp, shield: 0, calm: DOWN.recharge, revive: 0 });
     m.g.rotation.x = 0; clearDownMarker(m);
@@ -2450,7 +2452,7 @@ function downPlayer() {
   keys.KeyX = false; game.crouchOn = false; game.crouchHeld = false; /* a crouch already held must be pressed again to give up */
   Object.assign(game, { giveUp: 0, downed: DOWN.bleed, hp: Math.max(1, game.hp), shield: 0, revive: 0, reloading: 0, burst: 0, slideT: 0, sprintOn: false, act: null, charging: false, meleeT: 0 });
   stopSlide(); firing = false; aimHeld = false;
-  announce('YOU ARE DOWN. CRAWL TO A TEAM MATE');
+  announce('YOU ARE DOWN. CRAWL TO A TEAM MATE'); say('You are down!');
 }
 function hurt(amount, from, outright = false) {
   if (game.state !== 'play' || game.shieldedFor > 0 || game.dead > 0) return;
@@ -3140,6 +3142,7 @@ const atHome = f => !f.carrier && f.pos.distanceTo(f.home) < 0.1;
 function sendHome(f) { f.carrier = null; f.ret = 0; f.away = 0; f.vel = null; f.pos.copy(f.home); }
 /* a dropped flag carries the carrier's momentum: standing still it falls at their feet, on the run it is tossed a few metres ahead */
 function drop(f) {
+  say(f === blue ? 'Your flag dropped!' : f === red ? 'Enemy flag dropped!' : f === core ? 'Orb dropped!' : 'Bomb dropped!');
   const c = f.carrier, p = c === player ? player.pos : c.pos;
   const vx = (c === player ? game.vx : c.vx) || 0, vz = (c === player ? game.vz : c.vz) || 0;
   f.carrier = null; f.ret = 0; f.away = RETURN_AFTER;
@@ -3461,7 +3464,7 @@ function pickUp(o, can) {
 function carryAlong(o, dt) {
   if (o.vel && !o.carrier) tossFlag(o, dt);
   if (o.carrier) { const p = o.carrier === player ? player.pos : o.carrier.pos; o.pos.set(p.x, p.y + (o.carrier === player ? 0 : 1), p.z); }
-  else if (!atHome(o) && !o.planted && (o.away -= dt) <= 0) { sendHome(o); announce(o.name + ' RESET'); }
+  else if (!atHome(o) && !o.planted && (o.away -= dt) <= 0) { sendHome(o); announce(o.name + ' RESET'); say(o === core ? 'Orb reset!' : 'Bomb reset!'); }
   o.g.visible = o.carrier !== player; o.g.position.copy(o.pos);
 }
 /* places to hold the orb: behind walls, cover and up on the decks, all reachable on foot */
@@ -3530,7 +3533,9 @@ function updateBall(dt) {
 function startRound() {
   game.defusing = false;
   game.roundN++; game.attack = (game.roundN - 1) % 2; game.roundOver = 0; game.time = ROUND.time;
-  if (game.wins && game.wins[0] === ROUND.wins - 1 && game.wins[1] === ROUND.wins - 1) say('Final round!');
+  const last = game.wins && game.wins[0] === ROUND.wins - 1 && game.wins[1] === ROUND.wins - 1;
+  if (last) say('Final round!');
+  setTimeout(() => say(game.attack ? 'Defend!' : 'Attack!'), last ? 1400 : 0);
   allies.concat(enemies).forEach(e => { scene.remove(e.g); clearDownMarker(e); }); allies = []; enemies = []; game.waiting = [];
   clearCorpses(); clearFragDrops(); resetPickups(); [...drops].forEach(removeDrop); resetGear();
   grenades.concat(blasts).forEach(g => scene.remove(g.m)); grenades = []; blasts = []; rockets.forEach(k => scene.remove(k.m)); rockets = [];
@@ -3544,7 +3549,8 @@ function roundEnd(winner, why) {
   if (game.roundOver > 0 || game.state !== 'play') return;
   game.wins[winner]++; game.roundOver = 4;
   if (winner === 0) game.score += 300 * game.level;
-  say(why === 'BOMB DEFUSED' ? 'Bomb defused! ' + (winner ? 'Round lost!' : 'Round won!') : winner ? 'Round lost!' : 'Round won!'); announce((winner ? 'ROUND LOST: ' : 'ROUND WON: ') + why);
+  const result = winner ? 'Round lost!' : 'Round won!';
+  if (why === 'BOMB DEFUSED' || why === 'THE BOMB WENT OFF') { say(why === 'BOMB DEFUSED' ? 'Bomb defused!' : 'Bomb detonated!'); setTimeout(() => say(result), 1300); } else say(result); announce((winner ? 'ROUND LOST: ' : 'ROUND WON: ') + why);
   if (game.wins[winner] >= ROUND.wins) end(winner === 0, 'The red team won ' + ROUND.wins + ' rounds.');
 }
 function breachClock() { /* the round clock runs out: a planted bomb goes off, otherwise the defenders hold */
@@ -3951,6 +3957,7 @@ function update(dt) {
   if (game.countdown > -0.6) countdown(dt);
   if (game.countdown > 0) { firing = false; game.pull = 0; game.jumpPressed = false; game.crouchPressed = false; return; } /* everyone frozen, you can only look around */
   if (!(mode === 'breach' && bomb.planted && game.defusing)) game.time -= dt;
+  if (mode !== 'breach' && game.time <= 60 && game.time + dt > 60) say('One minute remaining!');
   if (game.time <= 0 && mode === 'breach') { game.time = 0; breachClock(); }
   else if (game.time <= 0) { game.time = 0; const tally = mode === 'ball' ? [0, 1].map(i => game.wins[i] * 1000 + game.pts[i]) : tallyNow() || [0, 0]; end(teamMode() && tally[0] > tally[1], teamMode() ? 'Time is up and your team is not ahead.' : 'The clock ran out.'); return; }
   if (game.swapT > 0) game.swapT -= dt;
