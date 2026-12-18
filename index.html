@@ -2138,6 +2138,7 @@ function damageBot(e, amount, mine = false, outright = false) {
 }
 /* the moment a bot is finished, by a shot or by bleeding out */
 function killBot(e, mine) {
+  noteDeath(e.pos);
   credit(e, mine ? player : e.lastBy, e.hitBy);
   const prone = e.downed > 0; e.downed = 0; clearDownMarker(e);
   e.dead = true; topple(e, prone);
@@ -2980,27 +2981,35 @@ const SPAWNS = Object.fromEntries(Object.entries({
   beside: [[-14.5, 35, 0], [14.5, 35, 0], [-14.5, 29, 0], [14.5, 29, 0]],
   back: [[-21, 37, 0], [21, 37, 0], [-28, 37, 0], [28, 37, 0]]
 }).map(([k, list]) => [k, list.map(([x, z, f]) => [M(x), M(z), f])]));
-/* a random spot, taking the three kinds of place equally often, away from opponents and out of their sight */
+/* forward spots out of the base, used only when nobody can see them and the enemy is well away */
+const FORWARD = [[-36, 8, 0], [36, 8, 0], [-14, 18, 0], [14, 18, 0]].map(([x, z, f]) => [M(x), M(z), f]);
+/* where people died lately: nobody should appear on a fresh fight */
+let deaths = [];
+function noteDeath(at) { const now = performance.now(); deaths = deaths.filter(d => now - d.t < 10000); deaths.push({ x: at.x, z: at.z, t: now }); }
+/* every spot gets a score: out of enemy sight above all, then far from enemies, near team mates, away from recent deaths.
+   One of the best few is picked, so spawns don't become predictable */
 function teamSpawn(side) {
-  const flip = side ? -1 : 1;
-  const foes = side ? [...(game.dead > 0 ? [] : [player]), ...allies] : enemies;
-  const mates = side ? enemies : [...(game.dead > 0 ? [] : [player]), ...allies];
-  const spots = Object.entries(SPAWNS).flatMap(([group, list]) => list.map(([x, z, face]) => {
+  const flip = side ? -1 : 1, now = performance.now();
+  const foes = (side ? [...(game.dead > 0 ? [] : [player]), ...allies] : enemies).filter(f => f === player || !f.dead);
+  const mates = (side ? enemies : [...(game.dead > 0 ? [] : [player]), ...allies]).filter(m => m === player || !m.dead);
+  const list = Object.entries(SPAWNS).flatMap(([group, l]) => l.map(k => [group, ...k])).concat(FORWARD.map(k => ['forward', ...k]));
+  const spots = list.map(([group, x, z, face]) => {
     const at = new THREE.Vector3(x, 0, z * flip), eye = at.clone().setY(1.6);
     let near = 999, seen = false;
     for (const f of foes) {
       const to = chestOf(f).sub(eye), range = to.length();
       near = Math.min(near, range);
-      if (range < 45 && rayWorld(eye, to.normalize(), range) >= range - 0.1) seen = true;
+      if (range < 60 && rayWorld(eye, to.normalize(), range) >= range - 0.1) seen = true;
     }
     const taken = mates.some(m => Math.hypot(m.pos.x - at.x, m.pos.z - at.z) < 2.5);
-    return { group, x: at.x, z: at.z, face, near, safe: !seen && !taken && near > 14 };
-  }));
-  const safe = spots.filter(k => k.safe);
-  if (!safe.length) return spots.reduce((a, b) => (b.near > a.near ? b : a));
-  const pick = list => list[Math.floor(Math.random() * list.length)];
-  const group = pick([...new Set(safe.map(k => k.group))]);
-  return pick(safe.filter(k => k.group === group));
+    const mate = mates.length ? Math.min(...mates.map(m => Math.hypot(m.pos.x - at.x, m.pos.z - at.z))) : 30;
+    const fresh = deaths.some(d => now - d.t < 10000 && Math.hypot(d.x - at.x, d.z - at.z) < 12);
+    let score = Math.min(near, 40) - (seen ? 100 : 0) - (taken ? 50 : 0) - (fresh ? 25 : 0) + (mate > 4 && mate < 22 ? 8 : 0) + Math.random() * 6;
+    if (group === 'forward' && (seen || near < 24)) score -= 200; /* forward spots only when clearly safe */
+    return { group, x: at.x, z: at.z, face, near, score };
+  });
+  spots.sort((a, b) => b.score - a.score);
+  return spots[Math.floor(Math.random() * Math.min(3, spots.length))];
 }
 function spawnBot(kind, name) {
   const spot = teamSpawn(kind === 'red' ? 1 : 0), e = makeEnemy(spot.x, spot.z, kind);
@@ -3014,11 +3023,13 @@ function placePlayer() {
   player.pos.set(spot.x, 0, spot.z); player.vy = 0; player.grounded = true; yaw = spot.face; pitch = 0;
 }
 /* both team modes: your brief spawn protection, and fallen bots coming back on their own side */
+const SPAWN_SAFE = 2; /* seconds of spawn protection, ended early by shooting; none in Breach, where you only live once */
 function updateTeams(dt) {
   game.shieldedFor -= dt;
+  if (game.shieldedFor > 0 && (firing || game.pull > 0 || game.throwT > 0)) game.shieldedFor = 0;
   for (const w of game.waiting.slice()) {
     w.t -= dt; if (w.t > 0) continue;
-    spawnBot(w.kind, w.name).shielded = 2;
+    spawnBot(w.kind, w.name).shielded = SPAWN_SAFE;
     game.waiting.splice(game.waiting.indexOf(w), 1);
   }
 }
@@ -3288,6 +3299,7 @@ function updateBreach(dt) {
 /* in the team modes you go down, drop what you had, and come back five seconds later */
 const RESPAWN_DELAY = 5;
 function die() {
+  noteDeath(player.pos);
   credit(player, game.lastBy, game.hitBy); game.lastBy = null; game.hitBy = null;
   game.camo = 0; setViewCamo(false);
   if (red.carrier === player) drop(red);
@@ -3304,7 +3316,7 @@ function respawn() {
   game.frags = CFG.frags;
   game.dead = 0; game.leftFlag = false; game.jumpPressed = false; game.crouchPressed = false;
   placePlayer();
-  Object.assign(game, { crouchOn: false, downed: 0, revive: 0, hp: 100, shield: 100, shieldedFor: 2, strafe: 0, lowerT: 0, airSprint: false, slideBuf: 0, landT: 0, dashT: 0, kickT: 0, launch: null, lean: 0, slideT: 0, clamb: null, ladder: null, grap: null, reloading: 0, burst: 0 });
+  Object.assign(game, { crouchOn: false, downed: 0, revive: 0, hp: 100, shield: 100, shieldedFor: mode === 'breach' ? 0 : SPAWN_SAFE, strafe: 0, lowerT: 0, airSprint: false, slideBuf: 0, landT: 0, dashT: 0, kickT: 0, launch: null, lean: 0, slideT: 0, clamb: null, ladder: null, grap: null, reloading: 0, burst: 0 });
   loadout(); showWeapon();
   announce('RESPAWNED');
 }
@@ -3373,6 +3385,7 @@ function bodyHit(ray, from, t, best) {
 }
 /* one round from a team bot: the same damage, spread, bloom, falloff and headshots as yours */
 function botRound(e, eye, to, target, range, over = false) {
+  e.shielded = 0; /* shooting ends spawn protection */
   const w = WEAPONS[e.weapon], g = botGun(e); dealer = e;
   e.firedT = 1;
   if (!g || g.mag <= 0) return;
