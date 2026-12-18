@@ -300,7 +300,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.59';
+const VERSION = 'Beta v0.4.60';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2176,6 +2176,8 @@ function startLevel(level) {
 
 const controls = '<details id="ctl"><summary>Controls</summary><p id="padhelp"><b>Xbox controller:</b> left stick move, right stick look, RT shoot, LT aim, A jump, B crouch or slide, X reload (hold to pick up), Y swap weapon, LB equipment (thrust: hold to charge), RB grenade, click right stick to melee, click left stick to sprint, Menu button pause, D-pad left frag grenades, D-pad right EMP grenades. In menus, pick with the D-pad and press A.</p><p><b>Touch screen:</b> put your left thumb anywhere on the left side to move (push to the edge to sprint) and drag on the right side to look. You can also drag the FIRE button to aim while you shoot. Tap CROUCH while sprinting to slide; on phones crouch is tap-to-toggle by default (change it in Settings). AIM toggles the sights, NADE throws (the arrows switch grenade type), RELOAD held picks things up, II pauses and the list button shows the scoreboard. Aim assist is stronger on touch than with a controller.</p><table id="kbtable"></table></details>';
 function show(title, body, buttons) {
+  /* redrawing the same screen (a setting changed) keeps focus on the same button, so a controller doesn't jump */
+  const before = [...$('panel').querySelectorAll('button, input[type=range]')], was = before.indexOf(document.activeElement), oldTitle = ($('panel').querySelector('h1') || {}).textContent; const scrolled = $('panel').scrollTop;
   $('panel').className = ''; $('screen').className = ''; $('countdown').hidden = true;
   $('panel').innerHTML = '<h1>' + title + '</h1>' + body;
   const help = $('panel').querySelector('#padhelp');
@@ -2186,6 +2188,7 @@ function show(title, body, buttons) {
     const b = document.createElement('button'), label = () => { b.textContent = ctl.open ? 'Hide controls' : 'Show controls'; };
     label(); b.onclick = () => { ctl.open = !ctl.open; }; ctl.addEventListener('toggle', label); $('panel').insertBefore(b, ctl);
   }
+  if (was >= 0 && oldTitle === title) { const now = [...$('panel').querySelectorAll('button, input[type=range]')]; $('panel').scrollTop = scrolled; if (now[was]) now[was].focus({ preventScroll: true }); }
   $('screen').hidden = false;
 }
 function lock() {
@@ -2266,7 +2269,6 @@ function keyboardMenu(back, focus = -1) {
   show('Keyboard', '<p>Choose an action, then press the key you want for it. If that key is taken, the two actions trade keys. Esc cancels. P and Esc always pause, and the arrow keys always move. Controller mapping is separate and unchanged.</p>',
     [...rows, ['Reset to default', () => { keyBinds = { ...KEY_DEFAULT }; keyListening = null; save('keyBinds', JSON.stringify(keyBinds)); rebuildKeys(); keyHints(); redraw(KEY_ACTIONS.length); }], ['Back', () => settingsBack()]]);
   $('panel').className = 'list';
-  if (focus >= 0) focusButton(focus);
 }
 function assignKey(code) {
   const id = keyListening, i = KEY_ACTIONS.findIndex(a => a[0] === id); keyListening = null;
@@ -2299,7 +2301,6 @@ function settingsMenu(back = settingsBack, focus = -1) {
     const el = $(id), out = $(id + 'v'), show = () => { out.textContent = get().toFixed(1) + '\u00d7'; };
     el.value = get(); show(); el.oninput = () => { set(+el.value); save(id, el.value); show(); };
   }
-  if (focus >= 0) focusButton(focus);
 }
 /* controller mapping: [id, label, default button]. The Menu button is always pause. */
 const ACTIONS = [['shoot', 'Shoot', 7], ['aim', 'Aim', 6], ['jump', 'Jump / clamber', 0], ['crouch', 'Crouch / slide', 1],
@@ -2322,7 +2323,6 @@ function mappingMenu(back, focus = -1) {
   show('Controller mapping', '<p>Choose an action, then press the controller button you want for it. If that button is taken, the two actions trade places. The Menu button always pauses, and cancels a change.</p>',
     [...rows, ['Reset to default', () => { padMap = defaultMap(); listening = null; save('padMap', JSON.stringify(padMap)); redraw(ACTIONS.length); }], ['Back', () => settingsBack()]]);
   $('panel').className = 'list';
-  if (focus >= 0) focusButton(focus);
 }
 /* the next controller press after choosing an action */
 function assign(b) {
