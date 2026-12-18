@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.35';
+const VERSION = 'Beta v0.4.36';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.3, react: 1.25, sight: 44, hear: 8, call: 0.15, speed: 0.93, jump: 0.12, strafe: 0.6, flank: 0.15, cover: 0.3, nade: 0.6 },
@@ -1954,6 +1954,38 @@ const boltGeo = new THREE.SphereGeometry(1, 10, 8), boltCore = new THREE.MeshBas
 const BOLT_TINTS = [0x7cc8ff, 0x9fe0ff, 0xffe680, 0xfff2b0].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
 let bolts = [];
 const XBOW_GLOW = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+/* the crossbow bolt drops a little as it flies: traced in short steps against walls and bodies */
+const XBOW_ARC = { speed: 75, grav: 9, step: 0.02, max: 140 };
+function arcTrace(o, d, bodies) {
+  const p = o.clone(), v = d.clone().multiplyScalar(XBOW_ARC.speed), pts = [o.clone()];
+  let travelled = 0;
+  while (travelled < XBOW_ARC.max) {
+    const next = p.clone().addScaledVector(v, XBOW_ARC.step); v.y -= XBOW_ARC.grav * XBOW_ARC.step;
+    const seg = next.clone().sub(p), len = seg.length(), dir = seg.divideScalar(len), ray = new THREE.Ray(p.clone(), dir);
+    let best = Math.min(len, rayWorld(p, dir, len)), target = null, head = false;
+    for (const t of bodies) { const h = bodyHit(ray, p, t, best); if (h) { best = h.dist; target = t; head = h.head; } }
+    if (target || best < len) { const end = p.clone().addScaledVector(dir, best); pts.push(end); return { end, target, head, pts, dist: travelled + best }; }
+    p.copy(next); pts.push(p.clone()); travelled += len;
+  }
+  return { end: p.clone(), target: null, head: false, pts, dist: travelled };
+}
+function arcTrail(pts, from) { /* the bolt's path, glowing for a moment */
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, ...pts.slice(1)]), new THREE.LineBasicMaterial({ color: 0xffa23d, transparent: true, opacity: 0.8 }));
+  scene.add(line); tracers.push({ line, life: 0.25 });
+}
+/* while drawing the crossbow: a dotted arc shows where the bolt will go, and a ring where it lands */
+const aimArc = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffa23d, dashSize: 0.35, gapSize: 0.25, transparent: true, opacity: 0.75, depthTest: false }));
+aimArc.frustumCulled = false; aimArc.renderOrder = 9; aimArc.visible = false; scene.add(aimArc);
+const aimSpot = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.32, 24), new THREE.MeshBasicMaterial({ color: 0xffa23d, transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide }));
+aimSpot.renderOrder = 9; aimSpot.visible = false; scene.add(aimSpot);
+function updateAimArc() {
+  const w = weapon(), on = !!w.xbow && game.state === 'play' && !(game.dead > 0) && game.ochg != null;
+  aimArc.visible = aimSpot.visible = on; if (!on) return;
+  const o = camera.position.clone(), d = camera.getWorldDirection(new THREE.Vector3()), r = arcTrace(o, d, teamMode() ? enemies.concat(allies) : enemies);
+  const pts = [gun.localToWorld(new THREE.Vector3(0, 0, -0.55)), ...r.pts.slice(2)];
+  aimArc.geometry.dispose(); aimArc.geometry = new THREE.BufferGeometry().setFromPoints(pts); aimArc.computeLineDistances();
+  aimSpot.position.copy(r.end); aimSpot.lookAt(o); aimSpot.material.color.set(r.target && (!teamMode() || r.target.side) ? 0xff4d4d : 0xffa23d);
+}
 function plasmaBolt(a, b, xbow = false) { /* xbow: a long thin bolt with an orange arc round it */
   const g = new THREE.Group(), len = a.distanceTo(b);
   const core = new THREE.Mesh(boltGeo, boltCore); core.scale.set(...(xbow ? [0.02, 0.02, 0.35] : [0.06, 0.06, 0.12]));
@@ -2216,7 +2248,7 @@ function keyTable() {
     + row(k('reload'), 'tap to reload, hold to pick up. Tap again while the marker is in the white zone for an active reload') + row(k('melee'), 'melee (instant kill from behind)')
     + row(k('board'), 'scoreboard') + row('P / Esc', 'pause');
 }
-function keyHints() { const h = $('nadehint'); if (h) h.textContent = '(' + kn('grenade') + ' throw, ' + kn('nadeType') + ' or D-pad switch)'; const w = $('swaphint'); if (w) w.textContent = kn('w0') + '-' + kn('w10') + ' / ' + kn('cycle') + ' / wheel: swap'; }
+function keyHints() { const h = $('nadehint'); if (h) h.textContent = '(' + kn('grenade') + ' throw, ' + kn('nadeType') + ' or D-pad switch)'; const w = $('swaphint'); if (w) w.textContent = kn('w0') + '\u2026' + kn('w10') + ' / ' + kn('cycle') + ' / wheel: swap'; }
 function keyboardMenu(back, focus = -1) {
   kbBack = back;
   settingsBack = () => { keyListening = null; settingsMenu(back); };
@@ -2859,6 +2891,12 @@ function fireRound() {
     const angle = Math.random() * Math.PI * 2, off = Math.sqrt(Math.random()) * spread;
     d.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), Math.cos(angle) * off)
      .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), Math.sin(angle) * off).normalize();
+    if (w.xbow) { /* the bolt arcs: trace its path, then deal the hit like any other */
+      const r = arcTrace(o, d, teamMode() ? enemies.concat(allies) : enemies); arcTrail(r.pts, muzzle); plasmaBolt(muzzle, r.end, true);
+      trapShot(o, d, r.dist, w.damage);
+      if (r.target && !(teamMode() && !r.target.side)) { const h = hits.get(r.target) || { damage: 0, head: false }; h.damage += w.damage * (r.head ? 2 : 1); h.head = h.head || r.head; hits.set(r.target, h); }
+      continue;
+    }
     const ray = new THREE.Ray(o, d), hit = new THREE.Vector3();
     let best = rayWorld(o, d, w.range || 120), target = null, head = false;
     for (const e of teamMode() ? enemies.concat(allies) : enemies) { /* team mates are in the way too, and take no harm */
@@ -3513,25 +3551,30 @@ function rackTimer(k, x, y, z, color) {
   g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.strokeText(text, 64, 34);
   g.fillStyle = '#' + color.toString(16).padStart(6, '0'); g.fillText(text, 64, 34); t.userData.tex.needsUpdate = true;
 }
-/* a power weapon waiting on its rack: an orange marker floats over it, seen through walls, with how far away it is, until someone takes it */
+/* a power weapon waiting on its rack: its HUD icon floats over it, seen through walls, with how far away it is, until someone takes it */
+const iconImgs = {};
+function iconImg(type) { /* the weapon's HUD icon as an image, drawn into the marker once it has loaded */
+  if (iconImgs[type]) return iconImgs[type];
+  const svg = $('icon' + type).cloneNode(true); svg.removeAttribute('style'); svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); svg.setAttribute('width', 240); svg.setAttribute('height', 88);
+  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.outerHTML); iconImgs[type] = img; return img;
+}
 function rackMarker(k) {
   if (!k.marker) {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 160;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     k.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
-    k.marker.scale.set(0.11, 0.11, 1); /* the same size on screen however far away */ k.marker.renderOrder = 10; k.marker.userData = { c, tex, last: -1 }; scene.add(k.marker);
+    k.marker.scale.set(0.16, 0.1, 1); /* the same size on screen however far away */ k.marker.renderOrder = 10; k.marker.userData = { c, tex, last: -1 }; scene.add(k.marker);
   }
   const m = k.marker; m.visible = !(k.wait > 0) && k.show.visible && game.state !== 'menu';
   m.position.set(k.x, k.y + 2.1 + 0.12 * Math.sin(performance.now() / 300), k.z);
   if (!m.visible) return;
-  const metres = Math.round(Math.hypot(player.pos.x - k.x, player.pos.y - k.y, player.pos.z - k.z));
-  if (m.userData.last === metres) return;
-  m.userData.last = metres;
-  const g = m.userData.c.getContext('2d'); g.clearRect(0, 0, 128, 128);
-  g.lineJoin = 'round'; g.beginPath(); g.moveTo(42, 20); g.lineTo(86, 20); g.lineTo(64, 54); g.closePath();
-  g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.stroke(); g.fillStyle = '#ffa23d'; g.fill();
-  g.font = 'bold 34px ui-monospace,Menlo,Consolas,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 7; g.strokeText(metres + 'm', 64, 88); g.fillText(metres + 'm', 64, 88);
+  const metres = Math.round(Math.hypot(player.pos.x - k.x, player.pos.y - k.y, player.pos.z - k.z)), img = iconImg(k.type), ready = img.complete && img.naturalWidth > 0;
+  if (m.userData.last === metres && m.userData.ready === ready) return;
+  m.userData.last = metres; m.userData.ready = ready;
+  const g = m.userData.c.getContext('2d'); g.clearRect(0, 0, 256, 160);
+  if (ready) { g.save(); g.shadowColor = '#0b1020'; g.shadowBlur = 0; for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) { g.shadowOffsetX = dx; g.shadowOffsetY = dy; g.drawImage(img, 8, 2, 240, 88); } g.restore(); g.drawImage(img, 8, 2, 240, 88); }
+  g.font = 'bold 40px ui-monospace,Menlo,Consolas,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.fillStyle = '#ffa23d'; g.strokeText(metres + 'm', 128, 128); g.fillText(metres + 'm', 128, 128);
   m.userData.tex.needsUpdate = true;
 }
 /* it's back: a call-out, the announcer, and a beam of light over the spot for a few seconds */
@@ -4421,11 +4464,15 @@ const RETICLES = [
   r => spokes([0, 90, 180, 270], r, r + 16) + [45, 135, 225, 315].map(a => arc(r, a - 8, a + 8)).join('') + dot(1), /* sniper, unscoped */
   r => '<path d="M0 ' + -(r + 7) + 'L' + (r + 7) + ' 0L0 ' + (r + 7) + 'L' + -(r + 7) + ' 0Z"/>' + [1, 2, 3].map(i => '<path d="M' + -(8 - i * 2) + ' ' + (r + 7 + i * 6) + 'H' + (8 - i * 2) + '"/>').join('') + dot(2.5) /* rocket: diamond and range marks */,
   r => '<circle r="' + r + '" stroke-dasharray="4 3"/>' + spokes([90, 270], r - 3, r + 5) + dot(1.5) /* energy pistol: a dashed ring with side ticks */,
-  r => arc(r, 200, 340) + arc(r, 20, 160) + spokes([180], r - 2, r + 10) + dot(1.5), /* crossbow, unscoped: two brackets and a drop line */
+  r => arc(r, 200, 340) + arc(r, 20, 160) + spokes([180], r - 2, r + 10) + dot(1.5) + xbowDrops(), /* crossbow: two brackets, and marks for where the bolt drops to at 25, 50 and 75 m */
   r => '<circle r="' + (r + 6) + '" stroke-dasharray="2 5"/>' + arc(r, 300, 420) + dot(2), /* cinder: a wide dotted ring */
   r => spokes([0, 60, 120, 180, 240, 300], r - 2, r + 7) + dot(1.5), /* cryo: a snowflake */
   r => arc(r, 30, 150) + arc(r, 210, 330) + '<path d="M-2 ' + -(r + 9) + 'L3 -3L-3 3L2 ' + (r + 9) + '"/>' /* volt: a bolt between two brackets */
 ];
+function xbowDrops() {
+  const px = m => { const t = m / XBOW_ARC.speed, drop = 0.5 * XBOW_ARC.grav * t * t; return Math.atan(drop / m) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * innerHeight / 2; };
+  return [25, 50, 75].map((m, i) => { const y = Math.max(4 + i * 7, px(m)).toFixed(1), w = 9 - i * 2; return '<path d="M' + -w + ' ' + y + 'H' + w + '"/><text x="' + (w + 4) + '" y="' + (+y + 3) + '" font-size="8" fill="currentColor" stroke="none">' + m + '</text>'; }).join('');
+}
 let reticleKey = '';
 function drawReticle() {
   const w = weapon(), off = spreadNow() / (w.rocket ? 2 : 1); /* a rocket's scatter is half its figure either way */
@@ -4434,7 +4481,7 @@ function drawReticle() {
   const r = Math.round(Math.max(px, w.stillSpread != null ? 4 + 16 * px / (px + 3) : 8 + 22 * px / (px + 3))); /* the sniper's closes right down when you are still */
   const charged = w.charge && game.ochg != null ? Math.min(1, game.ochg / w.charge) : 0;
   const lockedOn = w.lockTime && game.ochg != null && game.lockT >= w.lockTime;
-  const key = game.weapon + ':' + r + ':' + Math.round(charged * 24) + (lockedOn ? 'L' : '');
+  const key = game.weapon + ':' + r + ':' + Math.round(charged * 24) + (lockedOn ? 'L' : '') + ':' + Math.round(camera.fov);
   if (key === reticleKey) return;
   reticleKey = key;
   /* charging fills a ring round the reticle; full, it closes */
@@ -4546,7 +4593,7 @@ function updateHud() {
   const resting = game.sprintCool > 0;
   $('sp').style.width = 100 * (resting ? 1 - game.sprintCool / CFG.sprintRest : 1 - (game.sprintUsed || 0) / CFG.sprintMax) + '%';
   $('sp').style.background = resting ? '#ff4d6d' : ''; $('splabel').textContent = resting ? 'SPRINT COOLING' : 'SPRINT';
-  drawReticle(); $('cross').style.opacity = lowered() ? 0.25 : 1;
+  drawReticle(); updateAimArc(); $('cross').style.opacity = lowered() ? 0.25 : 1;
   const item = offer();
   $('use').textContent = game.dead > 0 ? (mode === 'breach' ? (spectated() ? 'OUT THIS ROUND \u00b7 WATCHING ' + spectated().name.toUpperCase() + ' \u00b7 JUMP FOR NEXT' : 'YOU WERE TAKEN DOWN \u00b7 OUT UNTIL NEXT ROUND') : 'YOU WERE TAKEN DOWN \u00b7 RESPAWN IN ' + Math.ceil(game.dead))
     : game.downed > 0 ? 'DOWN \u00b7 BLEEDING OUT IN ' + Math.ceil(game.downed) + 's' + (game.revive > 0 ? ' \u00b7 BEING REVIVED ' + Math.round(100 * game.revive / DOWN.revive) + '%' : game.giveUp > 0 ? ' \u00b7 GIVING UP ' + Math.round(100 * game.giveUp / DOWN.giveUp) + '%' : ' \u00b7 CRAWL TO A TEAM MATE \u00b7 HOLD CROUCH TO BLEED OUT')
