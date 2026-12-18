@@ -325,7 +325,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.80';
+const VERSION = 'Beta v0.4.81';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -4276,6 +4276,7 @@ function dropBarrier() {
   if (game.state === 'buy') buyMenu(); /* still shopping: the menu stays open, now counting down the last 20 s */
   for (const pw of (game.kit && game.kit.power) || []) givePower(pw, player);
   for (const e of allies.concat(enemies)) for (const pw of (game.botKit[e.name] || {}).power || []) givePower(pw, e);
+  say(game.attack ? 'Defend!' : 'Attack!', true); /* your job for the round, once the barrier drops */
   announce('BARRIER DOWN \u00b7 GO'); tone(500, 1000, 0.3, 0.1, 0, 'triangle');
 }
 function givePower(type, who) { takePower({ type, g: { visible: true } }, who); }
@@ -4294,7 +4295,7 @@ function startRound() {
   game.roundN++; game.attack = (game.roundN - 1) % 2; game.roundOver = 0; game.time = ROUND.time;
   const last = game.wins && game.wins[0] === ROUND.wins - 1 && game.wins[1] === ROUND.wins - 1;
   if (last) say('Final round!');
-  setTimeout(() => say(game.attack ? 'Defend!' : 'Attack!'), last ? 1400 : 0);
+  if (game.roundN > 1) setTimeout(() => say('Begin!', true), last ? 1400 : 0); /* round 1 gets its Begin from the match countdown */
   allies.concat(enemies).forEach(e => { scene.remove(e.g); clearDownMarker(e); }); allies = []; enemies = []; game.waiting = [];
   clearCorpses(); clearFragDrops(); resetPickups(); [...drops].forEach(removeDrop); resetGear();
   grenades.concat(blasts).forEach(g => scene.remove(g.m)); grenades = []; blasts = []; rockets.forEach(k => scene.remove(k.m)); rockets = [];
