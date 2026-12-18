@@ -298,7 +298,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.55';
+const VERSION = 'Beta v0.4.56';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2458,7 +2458,8 @@ function patternable(m, slot, scale) {
 }
 function setPattern(slot, key) { PAT[slot].patOn.value = key ? 1 : 0; PAT[slot].patMap.value = key ? patternTex(key) : null; }
 try { Object.assign(look, JSON.parse(localStorage.getItem('look') || '{}')); } catch (e) {}
-const unlocked = (kind, i) => levelOf(career.xp).L >= LOOKS[kind][i][2];
+const UNLOCK_ALL = true; /* for now every look is open, whatever your rank; set to false to bring the rank locks back */
+const unlocked = (kind, i) => UNLOCK_ALL || levelOf(career.xp).L >= LOOKS[kind][i][2];
 /* your arms take the armour and visor colours; your guns, in your hands only, take the skin */
 const ORIGINAL = new Map(); let viewTinted = false;
 function applyLook() {
@@ -2515,7 +2516,7 @@ function previewFigure() {
   return P.canvas;
 }
 function armoryMenu() {
-  const L = levelOf(career.xp).L, row = (kind, title) => '<h3>' + title + '</h3><div class="swatches">' + LOOKS[kind].map(([name, hex, need], i) =>
+  const L = UNLOCK_ALL ? Infinity : levelOf(career.xp).L, row = (kind, title) => '<h3>' + title + '</h3><div class="swatches">' + LOOKS[kind].map(([name, hex, need], i) =>
     '<button class="swatch' + (look[kind] === i ? ' on' : '') + (L < need ? ' locked' : '') + '" data-kind="' + kind + '" data-i="' + i + '"><i style="background:' + (LOOKS[kind][i][3] ? 'url(' + patternCanvas(LOOKS[kind][i][3]).toDataURL() + ') center/64px' : '#' + hex.toString(16).padStart(6, '0')) + '"></i>' + (L < need ? '\u{1F512} LV ' + need : name) + '</button>').join('') + '</div>';
   show('Armory', rankBox(career.xp) + '<div class="armory">' + row('armor', 'ARMOR') + row('visor', 'VISOR AND GLOW') + row('gun', 'WEAPON SKIN') + '</div><p><small>Rank up to unlock more. Your armour and glow show on your arms, the skin on the guns you carry.</small></p>', [['Back', menu]]);
   const box = $('panel').querySelector('.armory'); box.parentNode.insertBefore(previewFigure(), box);
