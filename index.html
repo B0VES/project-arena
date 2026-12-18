@@ -325,7 +325,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.78';
+const VERSION = 'Beta v0.4.79';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -610,7 +610,16 @@ function topAt(s, x, z) {
 /* the underside: a sloped bridge is a thin slab, everything else a block */
 const lowAt = (s, x, z) => s.slab ? topAt(s, x, z) - s.slab : s.y0;
 
-const floor = mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2), mat(0xffffff, { map: groundTexture() }), 0, 0, 0);
+/* trenches dug into the field behind the low barriers by the sniper towers: [x, z, length along x, width along z], in map units */
+const TRENCH = { depth: 1.08, rim: 0.3 }; /* half the depth is one walkable step, so the steps at each end climb out */
+const TRENCHES = [[17, -32, 7, 2], [-17, 32, 7, 2]].map(([x, z, w, d]) => ({ x0: M(x - w / 2), x1: M(x + w / 2), z0: M(z - d / 2), z1: M(z + d / 2) }));
+const inTrench = (x, z, r = 0) => TRENCHES.some(t => x - r > t.x0 && x + r < t.x1 && z - r > t.z0 && z + r < t.z1);
+/* the floor, with a hole cut for each trench */
+const floorShape = new THREE.Shape([new THREE.Vector2(-HALF, -HALF), new THREE.Vector2(HALF, -HALF), new THREE.Vector2(HALF, HALF), new THREE.Vector2(-HALF, HALF)]);
+for (const t of TRENCHES) floorShape.holes.push(new THREE.Path([new THREE.Vector2(t.x0, -t.z1), new THREE.Vector2(t.x0, -t.z0), new THREE.Vector2(t.x1, -t.z0), new THREE.Vector2(t.x1, -t.z1)]));
+const floorGeo = new THREE.ShapeGeometry(floorShape);
+{ const p = floorGeo.attributes.position, uv = floorGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + HALF) / (2 * HALF), (p.getY(i) + HALF) / (2 * HALF)); }
+const floor = mesh(floorGeo, mat(0xffffff, { map: groundTexture() }), 0, 0, 0);
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
 const firstStatic = scene.children.length; /* everything added from here to the merge below never moves */
 for (const [x, z, w, d] of [[0, -41, 84, 2], [0, 41, 84, 2], [-41, 0, 2, 80], [41, 0, 2, 80]]) solid(x, z, w, d, 9, 0x8e9bb5).y1 = 16; /* invisible barrier above the wall */
@@ -640,7 +649,7 @@ for (const [side, color] of [[1, 0x2f8fff], [-1, 0xff4d4d]]) {
   mesh(boxGeo(M(22.1), 0.25, 0.1), flat(color), 0, 3.2, M(28 * side) - 0.02 * side);
 }
 /* east tower: clamber up to a first deck, then two more ledges to the top (or take the launch pad) */
-solid(17, -23, 5, 1, 1.3, 0xd9653b); /* a low barrier in the open field in front of the tower */
+solid(17, -29.5, 5, 1, 1.3, 0xd9653b); /* a low barrier in the field toward the base wall, with a trench behind it */
 solid(26, -19, 4, 6, 3, 0x7d87a6);
 solid(29.5, -19, 3, 6, 5, 0x6d7896);
 solid(33.5, -19, 5, 6, 7.5, 0x8e9bb5);
@@ -652,7 +661,15 @@ for (const x of [-5.4, 5.4]) for (const z of [-5.4, 5.4]) solid(x, z, 1, 1, 3, 0
 overhead(solid(0, 0, 13, 13, 0.4, 0x5b6fd6, 6));
 mesh(boxGeo(1, 2.5, 1), flat(0x5ef2ff), 0, 7.6, 0);
 /* west tower: the east tower turned half way round, so each team has a sniper's nest nearby */
-solid(-17, 23, 5, 1, 1.3, 0xd9653b);
+solid(-17, 29.5, 5, 1, 1.3, 0xd9653b);
+/* the trenches: walls of plate that are also what stops you walking out sideways, a step up at each end, and a dirt floor */
+for (const t of TRENCHES) {
+  const D = TRENCH.depth, R = TRENCH.rim / MAP, x0 = t.x0 / MAP, x1 = t.x1 / MAP, z0 = t.z0 / MAP, z1 = t.z1 / MAP, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  solid(cx, z0 - R / 2, x1 - x0 + 2 * R, R, D, 0x6d7896, -D); solid(cx, z1 + R / 2, x1 - x0 + 2 * R, R, D, 0x6d7896, -D);
+  solid(x0 - R / 2, cz, R, z1 - z0, D, 0x6d7896, -D); solid(x1 + R / 2, cz, R, z1 - z0, D, 0x6d7896, -D);
+  solid(x0 + 0.5, cz, 1, z1 - z0, D / 2, 0x7d87a6, -D); solid(x1 - 0.5, cz, 1, z1 - z0, D / 2, 0x7d87a6, -D); /* steps out at each end */
+  mesh(boxGeo(t.x1 - t.x0, 0.05, t.z1 - t.z0), mat(0x5a4a36), (t.x0 + t.x1) / 2, -D - 0.02, (t.z0 + t.z1) / 2);
+}
 solid(-26, 19, 4, 6, 3, 0x7d87a6);
 solid(-29.5, 19, 3, 6, 5, 0x6d7896);
 solid(-33.5, 19, 5, 6, 7.5, 0x8e9bb5);
@@ -808,7 +825,7 @@ const ladderAt = p => ladders.find(l => {
   }
   const tuft = new THREE.BufferGeometry();
   tuft.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3)); tuft.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3)); tuft.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3));
-  const spots = [], covered = (x, z) => solids.some(b => b.y0 === 0 && x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3);
+  const spots = [], covered = (x, z) => inTrench(x, z, -0.4) || solids.some(b => b.y0 === 0 && x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3);
   for (let c = 0; c < 800; c++) { /* in little clumps, as grass grows */
     const x = rnd(HALF - 1, 1 - HALF), z = rnd(HALF - 1, 1 - HALF);
     for (let i = 0; i < 6; i++) { const px = x + rnd(0.7, -0.7), pz = z + rnd(0.7, -0.7); if (!covered(px, pz)) spots.push([px, pz]); }
@@ -1345,7 +1362,7 @@ function blocked(x, y, z, r, from) {
   });
 }
 function groundAt(x, y, z, r) {
-  let g = 0;
+  let g = inTrench(x, z, Math.min(r, 0.3)) ? -TRENCH.depth : 0;
   for (const s of solids) if (overlaps(s, x, z, s.axis ? 0 : r)) { const t = topAt(s, x, z); if (t <= y + STEP && t > g) g = t; }
   return g;
 }
@@ -1366,7 +1383,7 @@ function physics(a, dx, dz, dt) {
 /* distance along a ray to the first solid (or max) */
 function rayWorld(o, d, max) {
   let best = max;
-  if (d.y < 0) best = Math.min(best, -o.y / d.y);
+  if (d.y < 0) { let t = -o.y / d.y; if (t > 0 && inTrench(o.x + d.x * t, o.z + d.z * t)) t = (-TRENCH.depth - o.y) / d.y; best = Math.min(best, t); } /* the floor, or a trench bottom */
   for (const s of solids) {
     let t0 = 0, t1 = best, ok = true;
     for (const k of ['x', 'y', 'z']) {
