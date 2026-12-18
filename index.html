@@ -3502,6 +3502,34 @@ function flankGoal(e, t) {
   const k = 10 * e.flank / d; return new THREE.Vector3(t.pos.x - dz * k, t.pos.y, t.pos.z + dx * k);
 }
 /* a bot clambering, on a ladder or flying off a pad: it moves by itself until it lands */
+/* walk a bot, steering round corners: if the way ahead is blocked (the side of a ramp, the edge of a crate),
+   turn a little either way, keeping to the side that worked last. If it still makes no headway, it hops. */
+const TURNS = [0.5, 1, 1.45, 1.9];
+function botMove(e, dx, dz, dt) {
+  const p = e.pos, len = Math.hypot(dx, dz);
+  if (len > 1e-6 && e.grounded) {
+    const k = Math.max(0.35, len) / len; /* look a little ahead, so bots turn before they touch */
+    const clear = (ax, az) => !blocked(p.x + ax * k, p.y, p.z, 0.45, p) && !blocked(p.x, p.y, p.z + az * k, 0.45, p) && !blocked(p.x + ax * k, p.y, p.z + az * k, 0.45, p);
+    if (!clear(dx, dz)) {
+      if (!e.side) e.side = Math.random() < 0.5 ? 1 : -1;
+      let turned = false;
+      for (const side of [e.side, -e.side]) {
+        for (const a of TURNS) {
+          const c = Math.cos(a), sn = Math.sin(a) * side, rx = dx * c - dz * sn, rz = dz * c + dx * sn;
+          if (clear(rx, rz)) { dx = rx; dz = rz; e.side = side; turned = true; break; }
+        }
+        if (turned) break;
+      }
+    }
+    /* still stuck after a second of trying: hop, and try the other way round */
+    e.jamT = (e.jamT || 0) + dt;
+    if (e.jamT > 1) {
+      if (e.jamAt && Math.hypot(p.x - e.jamAt.x, p.z - e.jamAt.z) < 0.5) { e.vy = CFG.jump; e.grounded = false; e.side = -(e.side || 1); }
+      e.jamAt = { x: p.x, z: p.z }; e.jamT = 0;
+    }
+  } else if (len <= 1e-6) { e.jamT = 0; e.jamAt = null; }
+  physics(e, dx, dz, dt);
+}
 function botTraverse(e, dt) {
   const p = e.pos;
   if (e.launch) {
@@ -3528,7 +3556,7 @@ function botTraverse(e, dt) {
   if (k.kind === 'ladder' && Math.hypot(k.l.fx + k.l.nx * 0.45 - p.x, k.l.fz + k.l.nz * 0.45 - p.z) < 0.8) { e.trav = { kind: 'ladder', l: k.l }; return true; }
   if (k.kind === 'climb') {
     const [x, z] = centre(k.to), ty = heights[k.to];
-    if (Math.hypot(x - p.x, z - p.z) < 1.9 && ty - p.y > 0.6 && ty - p.y <= CFG.clamberReach + 0.3) { e.trav = { kind: 'climb', t: 0, from: p.clone(), to: new THREE.Vector3(x, ty, z) }; return true; }
+    if (Math.hypot(x - p.x, z - p.z) < 2.4 && ty - p.y > 0.6 && ty - p.y <= CFG.clamberReach + 0.3) { e.trav = { kind: 'climb', t: 0, from: p.clone(), to: new THREE.Vector3(x, ty, z) }; return true; }
   }
   return false;
 }
@@ -3629,7 +3657,7 @@ function updateEnemies(dt) {
     const pace2 = pace * sk.speed;
     const bx = e.pos.x, bz = e.pos.z;
     if (botTraverse(e, dt)) { animateBot(e, bx, bz, dt); continue; } /* busy climbing or flying */
-    physics(e, mx / l * pace2 * dt, mz / l * pace2 * dt, dt);
+    botMove(e, mx / l * pace2 * dt, mz / l * pace2 * dt, dt);
     animateBot(e, bx, bz, dt); botStep(e, Math.hypot(e.pos.x - bx, e.pos.z - bz), dt);
     e.g.rotation.y = Math.atan2(sees ? to.x : mx, sees ? to.z : mz);
     if (team) {
