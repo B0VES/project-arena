@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.36';
+const VERSION = 'Beta v0.4.37';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.3, react: 1.25, sight: 44, hear: 8, call: 0.15, speed: 0.93, jump: 0.12, strafe: 0.6, flank: 0.15, cover: 0.3, nade: 0.6 },
@@ -3560,10 +3560,10 @@ function iconImg(type) { /* the weapon's HUD icon as an image, drawn into the ma
 }
 function rackMarker(k) {
   if (!k.marker) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 160;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 104;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     k.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
-    k.marker.scale.set(0.16, 0.1, 1); /* the same size on screen however far away */ k.marker.renderOrder = 10; k.marker.userData = { c, tex, last: -1 }; scene.add(k.marker);
+    k.marker.scale.set(0.16, 0.065, 1); /* the same size on screen however far away */ k.marker.renderOrder = 10; k.marker.userData = { c, tex, last: -1 }; scene.add(k.marker);
   }
   const m = k.marker; m.visible = !(k.wait > 0) && k.show.visible && game.state !== 'menu';
   m.position.set(k.x, k.y + 2.1 + 0.12 * Math.sin(performance.now() / 300), k.z);
@@ -3571,10 +3571,10 @@ function rackMarker(k) {
   const metres = Math.round(Math.hypot(player.pos.x - k.x, player.pos.y - k.y, player.pos.z - k.z)), img = iconImg(k.type), ready = img.complete && img.naturalWidth > 0;
   if (m.userData.last === metres && m.userData.ready === ready) return;
   m.userData.last = metres; m.userData.ready = ready;
-  const g = m.userData.c.getContext('2d'); g.clearRect(0, 0, 256, 160);
-  if (ready) { g.save(); g.shadowColor = '#0b1020'; g.shadowBlur = 0; for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) { g.shadowOffsetX = dx; g.shadowOffsetY = dy; g.drawImage(img, 8, 2, 240, 88); } g.restore(); g.drawImage(img, 8, 2, 240, 88); }
+  const g = m.userData.c.getContext('2d'); g.clearRect(0, 0, 256, 104);
+  if (ready) { g.save(); g.shadowColor = '#0b1020'; g.shadowBlur = 0; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { g.shadowOffsetX = dx; g.shadowOffsetY = dy; g.drawImage(img, 88, 4, 80, 29); } g.restore(); g.drawImage(img, 88, 4, 80, 29); } /* the icon at a third of its first size */
   g.font = 'bold 40px ui-monospace,Menlo,Consolas,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.fillStyle = '#ffa23d'; g.strokeText(metres + 'm', 128, 128); g.fillText(metres + 'm', 128, 128);
+  g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.fillStyle = '#ffa23d'; g.strokeText(metres + 'm', 128, 70); g.fillText(metres + 'm', 128, 70);
   m.userData.tex.needsUpdate = true;
 }
 /* it's back: a call-out, the announcer, and a beam of light over the spot for a few seconds */
