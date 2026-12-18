@@ -325,7 +325,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.79';
+const VERSION = 'Beta v0.4.80';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -4093,7 +4093,7 @@ const bomb = (() => {
 })();
 const siteOf = side => new THREE.Vector3(0, 0, side ? -M(34.5) : M(34.5)); /* inside each base */
 /* two bomb sites in each base, A and B, mirrored between the bases */
-const sitesOf = side => [-1, 1].map(s => new THREE.Vector3(M(17) * s * (side ? -1 : 1), 0, side ? -M(32) : M(32)));
+const sitesOf = side => [-1, 1].map(s => new THREE.Vector3(M(17) * s * (side ? -1 : 1), 0, side ? -M(36) : M(36))); /* behind the trenches, between them and the back wall */
 const SITE_NAMES = ['A', 'B'];
 const siteRings = [0, 1].map(() => { const m = mesh(new THREE.TorusGeometry(2.6, 0.07, 6, 48), flat(0xffffff), 0, 0.05, 0); m.rotation.x = Math.PI / 2; m.visible = false; return m; });
 const siteRing = { set visible(v) { siteRings.forEach(m => { m.visible = v; }); } }; /* both rings show and hide together */
