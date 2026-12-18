@@ -88,6 +88,8 @@ button:hover{background:var(--c);color:var(--ink)}
 #tray .badge{transform:scale(.7);margin:-7px 0 -6px}
 #msg{top:22%;width:100%;text-align:center;font-size:18px;color:var(--y)}
 #hurt{inset:0;box-shadow:inset 0 0 130px 55px var(--r);opacity:0}
+#burnfx{inset:0;box-shadow:inset 0 0 150px 45px #ff7a1a;opacity:0}
+#frostfx{inset:0;box-shadow:inset 0 0 170px 70px #b8f0ff;background:rgba(160,230,255,.12);opacity:0}
 #dmg{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none}
 #dmg i{position:absolute;left:-90px;top:-90px;width:180px;height:180px;border-radius:50%;opacity:0;
   background:conic-gradient(from -32deg,#ff2b2b00,#ff2b2b 16deg,#ff2b2b 48deg,#ff2b2b00 64deg,#0000 0);
@@ -184,7 +186,7 @@ body.touch #feed{top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px +
 <div id="visor"><i></i></div><div id="shim"></div><div id="pflash"></div><div id="pbig"></div><div id="overglow"></div>
 <div class="hud" id="soft" hidden></div>
 <div class="hud" id="scope" hidden><i></i><b></b><u></u></div>
-<div class="hud" id="hurt"></div>
+<div class="hud" id="hurt"></div><div class="hud" id="burnfx"></div><div class="hud" id="frostfx"></div>
 <div id="dmg"><i></i><i></i><i></i><i></i></div>
 <div class="hud" id="tl">SCORE <b id="score">0</b></div>
 <canvas class="hud" id="radar" width="110" height="110"></canvas>
@@ -222,8 +224,11 @@ body.touch #feed{top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px +
   <svg id="icon5" viewBox="0 0 120 44" aria-label="Rocket launcher" style="display:none"><path fill="#fff" d="M6 10h14v4h82v-4h14v22h-14v-4H62l-4 12h-9l2-12H20v4H6z"/><rect x="44" y="4" width="18" height="7" fill="#ffa23d"/><rect x="24" y="19" width="74" height="5" fill="#ff4d4d"/></svg>
   <svg id="icon6" viewBox="0 0 120 44" aria-label="Energy pistol" style="display:none"><path fill="#fff" d="M30 12c6-6 16-8 30-8h40c8 0 14 4 14 10s-6 10-14 10H74l-4 6h-8l-6 12H44l5-14h-7c-8 0-12-4-12-8z"/><ellipse cx="96" cy="14" rx="8" ry="5" fill="#7dff4d"/><rect x="50" y="11" width="30" height="4" fill="#7dff4d"/></svg>
   <svg id="icon7" viewBox="0 0 120 44" aria-label="Arc crossbow" style="display:none"><path fill="#fff" d="M8 20h70v-4h6l4 4h28v5H88l-4 4H66l-6 13H48l5-13H8z"/><path d="M86 4l-10 18 10 18" stroke="#fff" stroke-width="4" fill="none"/><rect x="30" y="8" width="28" height="6" fill="#ffb347"/><path d="M86 6V38" stroke="#ffb347" stroke-width="2"/></svg>
+  <svg id="icon8" viewBox="0 0 120 44" aria-label="Cinder projector" style="display:none"><path fill="#fff" d="M4 16h22v-4h60v4h20l10-4v18l-10-4H84l-4 6H62l-6 12H44l4-12H26v4H4z"/><rect x="30" y="26" width="26" height="9" rx="4" fill="#ff6a1a"/><rect x="108" y="17" width="6" height="8" fill="#ffd23d"/></svg>
+  <svg id="icon9" viewBox="0 0 120 44" aria-label="Cryo repeater" style="display:none"><path fill="#fff" d="M6 16h28v-6h50v6h30v8H84l-4 6H64l-6 12H46l4-12H34l-6 8H8z"/><g fill="#9fe8ff"><rect x="44" y="12" width="4" height="12"/><rect x="54" y="12" width="4" height="12"/><rect x="64" y="12" width="4" height="12"/></g></svg>
+  <svg id="icon10" viewBox="0 0 120 44" aria-label="Volt caster" style="display:none"><path fill="#fff" d="M8 16h26v-6h46v6h14v8H80l-4 6H62l-6 12H44l4-12H34l-6 8H8z"/><path d="M96 10l10 4-6 3 12 5-14 2 6-5-10-2z" fill="#c39bff"/><rect x="40" y="13" width="34" height="5" fill="#c39bff"/></svg>
   <span id="wname">PULSE RIFLE</span><br><b id="mag">32</b> / <span id="res">128</span>
-  <br><span id="gfrag">FRAG</span> <b id="frags" style="font-size:18px">2</b> <span id="gemp">EMP</span> <b id="emps" style="font-size:18px">0</b> <small>(V throw, T or D-pad switch)</small><br><small>1-8 / Q / wheel: swap</small>
+  <br><span id="gfrag">FRAG</span> <b id="frags" style="font-size:18px">2</b> <span id="gemp">EMP</span> <b id="emps" style="font-size:18px">0</b> <small>(V throw, T or D-pad switch)</small><br><small>1-0, - / Q / wheel: swap</small>
 </div>
 <div id="screen"><div id="panel"></div></div>
 
@@ -256,9 +261,19 @@ const WEAPONS = [
     charge: 0.8, overCost: 4, overBonus: 25, orbSpeed: 32, lockTime: 1.5, homing: 1.8 /* radians a second it can turn toward a locked target */ },
   /* draw it fully (hold, then let go) or it does not fire; a bolt anywhere on the body kills. One in the rail, three spare */
   { name: 'ARC CROSSBOW', auto: false, mag: 1, reserve: 3, damage: 2e5, fireDelay: 0.3, reload: 1.6, jam: 0.9, spread: 0.03, aimedSpread: 0, tone: 260, zoom: 2, /* a 2x sight: the edges blur, no black scope */
-    charge: 1, mustCharge: true, xbow: true }
+    charge: 1, mustCharge: true, xbow: true },
+  /* a short jet of fire out to range metres, two jets a round; whoever it touches burns, and the floor it hits burns for a moment */
+  { name: 'CINDER PROJECTOR', auto: true, mag: 50, reserve: 100, pellets: 2, damage: 6, range: 12, fireDelay: 0.08, reload: 1.8, jam: 0.7, spread: 0.035, tone: 180, zoom: 1.1, flame: true },
+  /* frost bolts: each hit slows, four quick hits freeze solid, and a frozen target takes extra from the next hit */
+  { name: 'CRYO REPEATER', auto: false, mag: 16, reserve: 64, damage: 22, fireDelay: 0.22, reload: 1.5, jam: 0.6, spread: 0.004, tone: 900, zoom: 1.4, frost: true },
+  /* a lightning bolt that jumps from whoever it hits to every opponent close by them, at reduced damage */
+  { name: 'VOLT CASTER', auto: false, mag: 10, reserve: 40, damage: 40, fireDelay: 0.45, reload: 1.7, jam: 0.7, spread: 0.003, tone: 700, zoom: 1.3, chain: true }
 ];
-const PULSE = 0, SIDEARM = 1, BURST = 2, SNIPER = 4, ROCKET = 5, ENERGY = 6, XBOW = 7;
+const PULSE = 0, SIDEARM = 1, BURST = 2, SNIPER = 4, ROCKET = 5, ENERGY = 6, XBOW = 7, CINDER = 8, CRYO = 9, VOLT = 10;
+/* burning: dps for time seconds, refreshed by each touch; fire patches last patch seconds over patchR metres.
+   frost: each stack slows by slow, max stacks freeze for freeze seconds; stacks start fading hold seconds after the last hit, one every fade seconds.
+   chain: the bolt jumps radius metres from whoever it hits, at share of the damage */
+const BURN = { dps: 8, time: 3, patch: 2, patchR: 1.3 }, FROST = { slow: 0.15, max: 4, freeze: 1, hold: 1, fade: 0.5, shatter: 1.5 }, CHAIN = { radius: 7, share: 0.5 };
 /* plasma weapons: vsShield times as much against a shield, vsHealth times as much once it is down to health */
 function versus(w, target, amount) {
   if (!w.vsShield) return amount;
@@ -891,7 +906,8 @@ function updateEmps(dt) {
 /* [weapon, x, y, z, seconds to come back]: rifles on the four side platforms, snipers on the towers, the launcher in the middle */
 const RACKS = [[2, -31, 3, -24, 30], [2, 31, 3, 24, 30], [0, -33.3, 3, 0, 30], [0, 33.3, 3, 0, 30],
   [4, 33.3, 7.5, -19, 60], [4, -33.3, 7.5, 19, 60], [5, 0, 3, -3.8, 90],
-  [ENERGY, -14, 0, 14, 45], [ENERGY, 14, 0, -14, 45], [XBOW, 0, 0, -12.9, 75], [XBOW, 0, 0, 12.9, 75]].map(([t, x, y, z, r]) => [t, M(x), y, M(z), r]); /* energy pistols out on the open floor, one toward each base */
+  [ENERGY, -14, 0, 14, 45], [ENERGY, 14, 0, -14, 45], [XBOW, 0, 0, -12.9, 75], [XBOW, 0, 0, 12.9, 75],
+  [CINDER, -12, 0, 22, 60], [CINDER, 12, 0, -22, 60], [CRYO, 22, 0, 14, 45], [CRYO, -22, 0, -14, 45], [VOLT, -26, 0, -10, 60], [VOLT, 26, 0, 10, 60]].map(([t, x, y, z, r]) => [t, M(x), y, M(z), r]); /* energy pistols out on the open floor, one toward each base */
 let pickups = [];
 /* the models are built further down, so the racks are filled the first time a match starts */
 function resetPickups() {
@@ -899,11 +915,12 @@ function resetPickups() {
   if (!pickups.length) pickups = RACKS.map(([type, x, y, z, respawn]) => {
     const rack = new THREE.Group(); rack.position.set(x, y, z); scene.add(rack);
     mesh(boxGeo(0.9, 0.12, 0.9), mat(0x222838), 0, 0.06, 0, rack);
-    mesh(boxGeo(0.96, 0.04, 0.96), flat(type === SNIPER || type === ROCKET || type === XBOW ? 0xffa23d : type === ENERGY ? 0x7dff4d : 0x5ef2ff), 0, 0.14, 0, rack);
+    mesh(boxGeo(0.96, 0.04, 0.96), flat(type === SNIPER || type === ROCKET || type === XBOW ? 0xffa23d : type === ENERGY ? 0x7dff4d : type === CINDER ? 0xff6a1a : type === CRYO ? 0x9fe8ff : type === VOLT ? 0xc39bff : 0x5ef2ff), 0, 0.14, 0, rack);
     const show = models[type].clone(); show.visible = true; show.scale.setScalar(1.3); show.position.set(0, 0.85, 0); rack.add(show);
     return { type, x, y, z, respawn, wait: 0, show };
   });
   pickups.forEach(k => { k.wait = 0; k.left = undefined; k.show.visible = true; });
+  fires.forEach(f => scene.remove(f.m)); fires = [];
 }
 function takeRack(k) { k.wait = k.respawn; k.left = undefined; k.show.visible = false; }
 /* how many rounds a rack or a dropped gun has in it */
@@ -1494,7 +1511,10 @@ const RELOAD_SOUNDS = [
   [[0.19, () => magOut(0.7)], [0.68, () => magIn(0.7)], [0.76, () => { hit(2600, 9, 0.035, 0.4); rackBack(0.65); }], [0.87, () => { rackHome(0.7); hit(2200, 8, 0.035, 0.35, 0.09); }]] /* sniper: bolt up, back, home, down */,
   [[0.18, () => { magOut(0.55); tone(120, 60, 0.12, 0.1); }], [0.45, () => hit(500, 1.5, 0.45, 0.25, 0, 900)], [0.73, () => magIn(0.55)], [0.86, () => rackHome(0.55)]], /* rocket: breech open, slide it in, seal */
   [[0.15, () => magOut(1.5)], [0.4, () => tone(400, 120, 0.2, 0.04)], [0.68, () => magIn(1.5)], [0.86, plasmaReady]], /* energy pistol: spent cell out, fresh one in, it hums awake */
-  [[0.3, () => hit(1800, 3, 0.2, 0.25, 0, 900)], [0.7, () => magIn(1.1)], [0.86, () => { tone(220, 330, 0.12, 0.06, 0, 'triangle'); hit(2600, 8, 0.03, 0.3); }]] /* crossbow: bolt slides down the rail, seats, string ticks */
+  [[0.3, () => hit(1800, 3, 0.2, 0.25, 0, 900)], [0.7, () => magIn(1.1)], [0.86, () => { tone(220, 330, 0.12, 0.06, 0, 'triangle'); hit(2600, 8, 0.03, 0.3); }]], /* crossbow: bolt slides down the rail, seats, string ticks */
+  [[0.18, () => magOut(1.2)], [0.5, () => burstNoise(0.2, 'lowpass', 500, 0.08)], [0.7, () => magIn(1.2)], [0.86, () => burstNoise(0.12, 'bandpass', 900, 0.1)]], /* cinder: fuel canister out, in, pilot light catches */
+  [[0.18, () => magOut(1.3)], [0.68, () => magIn(1.3)], [0.86, () => tone(1600, 2400, 0.15, 0.05, 0, 'triangle')]], /* cryo: cell out, in, it frosts over */
+  [[0.15, () => magOut(1.4)], [0.68, () => magIn(1.4)], [0.86, () => { burstNoise(0.1, 'bandpass', 3000, 0.08); tone(300, 900, 0.18, 0.05, 0, 'sawtooth'); }]] /* volt: cell out, in, it crackles up */
 ];
 function reloadSounds(before, after) {
   for (const [at, play] of RELOAD_SOUNDS[game.weapon]) if (before < at && after >= at) play();
@@ -1507,8 +1527,12 @@ const GUN_SOUNDS = [
   () => { playShot(4); burstNoise(0.05, 'bandpass', 2200, 0.08, 0.5); burstNoise(0.05, 'bandpass', 1500, 0.09, 0.72); }, /* then the bolt */
   () => { burstNoise(0.45, 'lowpass', 900, 0.32); tone(150, 45, 0.4, 0.2); burstNoise(0.3, 'bandpass', 2000, 0.08, 0.04); }, /* rocket launch */
   () => { tone(1400, 500, 0.09, 0.07, 0, 'sawtooth'); tone(700, 300, 0.1, 0.05); }, /* energy bolt */
-  () => { hit(900, 1.2, 0.18, 0.5, 0, 300); tone(160, 60, 0.15, 0.18); burstNoise(0.25, 'bandpass', 3200, 0.12, 0.02); tone(2400, 1800, 0.3, 0.03, 0.02, 'sine'); } /* crossbow: the string slaps, an arc hiss trails the bolt */
+  () => { hit(900, 1.2, 0.18, 0.5, 0, 300); tone(160, 60, 0.15, 0.18); burstNoise(0.25, 'bandpass', 3200, 0.12, 0.02); tone(2400, 1800, 0.3, 0.03, 0.02, 'sine'); }, /* crossbow: the string slaps, an arc hiss trails the bolt */
+  () => burstNoise(0.12, 'lowpass', 650, 0.13), /* cinder: a roar of flame */
+  () => { tone(1900, 900, 0.09, 0.06, 0, 'triangle'); burstNoise(0.07, 'highpass', 4200, 0.07); }, /* cryo: a glassy snap */
+  () => { burstNoise(0.2, 'bandpass', 3000, 0.22); tone(130, 60, 0.16, 0.12, 0, 'sawtooth'); tone(2200, 500, 0.1, 0.05, 0, 'square'); } /* volt: a crack of lightning */
 ];
+const freezeSound = () => { tone(2600, 1200, 0.3, 0.08, 0, 'triangle'); burstNoise(0.35, 'highpass', 5000, 0.12); };
 /* the overcharged bolt: a deep crack and a fizz */
 const overSound = () => { tone(900, 120, 0.35, 0.12, 0, 'sawtooth'); burstNoise(0.3, 'bandpass', 2400, 0.2); tone(220, 60, 0.3, 0.12); };
 
@@ -1540,6 +1564,13 @@ part(6, 0.11, 0.12, 0.32, 0x3a5a4a, 0, 0.01, -0.06); part(6, 0.08, 0.2, 0.09, 0x
 part(6, 0.13, 0.06, 0.1, 0x3a5a4a, 0, 0.02, -0.2);
 part(7, 0.09, 0.1, 0.7, 0x4a4a5e, 0, 0, -0.02); part(7, 0.07, 0.17, 0.08, 0x222838, 0, -0.12, 0.12); /* crossbow: stock and grip */
 part(7, 0.1, 0.09, 0.16, 0x4a4a5e, 0, -0.04, 0.33);
+/* cinder projector: body, fuel tank under the barrel, wide nozzle */
+part(8, 0.12, 0.13, 0.5, 0x6a4030, 0, 0, 0.02); part(8, 0.08, 0.08, 0.3, 0x222838, 0, 0.01, -0.36); part(8, 0.07, 0.18, 0.08, 0x222838, 0, -0.13, 0.12);
+/* cryo repeater: slim body, barrel, grip */
+part(9, 0.1, 0.12, 0.55, 0x4a6a8a, 0, 0, 0); part(9, 0.05, 0.05, 0.32, 0x222838, 0, 0.02, -0.4); part(9, 0.07, 0.17, 0.08, 0x222838, 0, -0.12, 0.1);
+/* volt caster: chunky body, grip, two prongs */
+part(10, 0.13, 0.13, 0.48, 0x4a4a70, 0, 0, 0.02); part(10, 0.07, 0.17, 0.08, 0x222838, 0, -0.12, 0.1);
+for (const x of [-0.04, 0.04]) part(10, 0.025, 0.025, 0.26, 0x222838, x, 0.02, -0.34);
 const handle = part(0, 0.05, 0.04, 0.07, 0x8e9bb5, -0.085, 0.03, 0.06);
 const mags = [
   part(0, 0.08, 0.22, 0.13, 0x5b6fd6, 0, -0.16, -0.08),
@@ -1549,7 +1580,10 @@ const mags = [
   part(4, 0.07, 0.14, 0.1, 0x4b5573, 0, -0.12, 0.02),
   part(5, 0.11, 0.11, 0.2, 0xff4d4d, 0, 0.02, 0.36), /* the fresh rocket, fed in from behind */
   part(6, 0.07, 0.06, 0.08, 0x7dff4d, 0, -0.24, 0.04), /* the energy pistol's battery, in the base of the grip */
-  part(7, 0.025, 0.025, 0.5, 0xffb347, 0, 0.065, -0.2) /* the bolt lying in the rail */
+  part(7, 0.025, 0.025, 0.5, 0xffb347, 0, 0.065, -0.2), /* the bolt lying in the rail */
+  part(8, 0.1, 0.1, 0.22, 0xffa23d, 0, -0.1, -0.12), /* the fuel canister under the barrel */
+  part(9, 0.07, 0.16, 0.1, 0x5b6fd6, 0, -0.14, -0.08), /* the cryo cell */
+  part(10, 0.08, 0.14, 0.1, 0xe8ff3a, 0, -0.14, -0.06) /* the volt cell */
 ];
 const MAG_Y = mags.map(m => m.position.y);
 function animateReload() {
@@ -1562,8 +1596,8 @@ function animateReload() {
   models.forEach((m, i) => {
     const on = i === id ? tilt : 0;
     /* rifles roll onto their side; pistol flips muzzle up; shotgun rolls to show the loading port */
-    m.rotation.set([0.15, 0.45, 0.2, 0.25, 0.2, 0.35, 0.45, 0.3][i] * on, 0, [0.75, 0.7, 0.75, -0.6, 0.65, 0.5, 0.7, 0.4][i] * on);
-    m.position.set([-0.1, -0.06, -0.1, -0.03, -0.08, -0.08, -0.06, -0.06][i] * on, [0.03, 0.07, 0.03, 0.05, 0.03, 0.02, 0.07, 0.05][i] * on, 0);
+    m.rotation.set([0.15, 0.45, 0.2, 0.25, 0.2, 0.35, 0.45, 0.3, 0.2, 0.15, 0.2][i] * on, 0, [0.75, 0.7, 0.75, -0.6, 0.65, 0.5, 0.7, 0.4, 0.7, 0.75, 0.7][i] * on);
+    m.position.set([-0.1, -0.06, -0.1, -0.03, -0.08, -0.08, -0.06, -0.06, -0.1, -0.1, -0.1][i] * on, [0.03, 0.07, 0.03, 0.05, 0.03, 0.02, 0.07, 0.05, 0.03, 0.03, 0.03][i] * on, 0);
   });
   mags.forEach((m, i) => {
     if (i === 3) return;
@@ -1605,7 +1639,7 @@ const gunSkin = (base, kind = 'metal') => skins[base + kind] || (skins[base + ki
 const lit = color => new THREE.MeshBasicMaterial({ color });
 {
   /* repaint the basic shapes: [gun, main colour, finish] */
-  const paint = [[0x46557e], [0x8a93ab], [0x66734f, 'camo'], [0x4a5068], [0x3b4a66], [0x5d6e45, 'camo'], [0x3a5a4a], [0x4a4a5e]];
+  const paint = [[0x46557e], [0x8a93ab], [0x66734f, 'camo'], [0x4a5068], [0x3b4a66], [0x5d6e45, 'camo'], [0x3a5a4a], [0x4a4a5e], [0x6a4030], [0x4a6a8a], [0x4a4a70]];
   models.forEach((m, i) => m.children.forEach(part => {
     if (part.material.isMeshBasicMaterial) return;
     const hex = part.material.color.getHex();
@@ -1677,6 +1711,15 @@ const lit = color => new THREE.MeshBasicMaterial({ color });
   tube(7, dark, 0.035, 0.26, 0, 0.13, 0.05); tube(7, lit(0xffb347), 0.036, 0.008, 0, 0.13, -0.081);
   for (const z of [-0.02, 0.12]) fit(7, steelSkin, 0.04, 0.06, 0.025, 0, 0.08, z);
   fit(7, steelSkin, 0.03, 0.015, 0.55, 0, 0.05, -0.12);
+  /* cinder: flared nozzle with a pilot flame, heat vents */
+  tube(8, dark, 0.05, 0.1, 0, 0.01, -0.53, 0.07); fit(8, lit(0xffd23d), 0.03, 0.03, 0.03, 0, -0.06, -0.55);
+  both(s => fit(8, lit(0xff6a1a), 0.006, 0.03, 0.2, s * 0.063, 0.02, 0));
+  /* cryo: frost coils along the barrel, glowing cell window */
+  for (const z of [-0.3, -0.38, -0.46]) tube(9, lit(0x9fe8ff), 0.045, 0.02, 0, 0.02, z);
+  fit(9, lit(0x9fe8ff), 0.105, 0.03, 0.18, 0, 0.05, -0.05); fit(9, steelSkin, 0.03, 0.03, 0.2, 0, 0.08, 0.05);
+  /* volt: glowing prong tips and a charge strip */
+  for (const x of [-0.04, 0.04]) fit(10, lit(0xc39bff), 0.035, 0.035, 0.04, x, 0.02, -0.48);
+  fit(10, lit(0xc39bff), 0.135, 0.025, 0.3, 0, 0.06, -0.02); both(s => fit(10, dark, 0.012, 0.09, 0.2, s * 0.07, 0, 0.02));
   /* the parts that never move are combined, which matters with a copy of each gun on every rack */
   const moving = new Set([slide, pump, bolt, handle, ...mags]);
   for (const group of [...models, slide, pump]) combine(group.children.filter(o => o.isMesh && o.visible && !moving.has(o) && !o.children.length), group);
@@ -1711,7 +1754,10 @@ const GRIPS = [
   [V(0, -0.09, 0.14), V(-0.02, -0.08, -0.2)],
   [V(0, -0.15, -0.02), V(-0.06, -0.08, -0.36)],
   [V(0, -0.13, 0.04), V(-0.04, -0.17, 0.03)],
-  [V(0, -0.11, 0.13), V(-0.02, -0.06, -0.22)]
+  [V(0, -0.11, 0.13), V(-0.02, -0.06, -0.22)],
+  [V(0, -0.1, 0.12), V(-0.02, -0.1, -0.2)],
+  [V(0, -0.1, 0.1), V(-0.02, -0.08, -0.22)],
+  [V(0, -0.1, 0.1), V(-0.02, -0.09, -0.2)]
 ];
 const ELBOW_R = V(0.3, -0.55, 0.45), ELBOW_L = V(-0.6, -0.5, 0.25);
 function poseArms() {
@@ -1755,7 +1801,7 @@ function squad(level, count) {
 /* the gun a bot is seen holding */
 function showBotGun(e) {
   const small = holding(e), held = small ? SIDEARM : e.weapon;
-  const [w, h, l, z] = { 0: [1, 1, 0.9, 0.35], 1: [1, 1, 0.4, 0.18], 6: [1.2, 1.1, 0.45, 0.2], 7: [1.1, 1, 1, 0.4], 3: [1.3, 1.2, 1, 0.35], 2: [1.2, 1.3, 1.1, 0.35], 4: [0.9, 0.9, 1.7, 0.55], 5: [2.3, 2.3, 1.3, 0.3] }[held];
+  const [w, h, l, z] = { 0: [1, 1, 0.9, 0.35], 1: [1, 1, 0.4, 0.18], 6: [1.2, 1.1, 0.45, 0.2], 7: [1.1, 1, 1, 0.4], 3: [1.3, 1.2, 1, 0.35], 2: [1.2, 1.3, 1.1, 0.35], 4: [0.9, 0.9, 1.7, 0.55], 5: [2.3, 2.3, 1.3, 0.3], 8: [1.25, 1.2, 0.9, 0.35], 9: [1, 1, 1, 0.38], 10: [1.2, 1.15, 0.9, 0.35] }[held];
   e.gun.scale.set(w, h, l); e.gun.position.z = z;
   return e;
 }
@@ -1829,6 +1875,124 @@ function shieldBreakFx(e) {
 function updateBolts(dt) {
   shimmers = shimmers.filter(k => { k.t -= dt; if (k.t > 0) { k.m.material.opacity = 0.4 * k.t / k.life; return true; } scene.remove(k.m); return false; });
   bolts = bolts.filter(k => { k.t += dt; if (k.t < k.time) { k.g.position.lerpVectors(k.from, k.to, k.t / k.time); return true; } scene.remove(k.g); return false; });
+}
+/* ---------- burning, frost and lightning: the same rules for you and for bots ---------- */
+const stOf = who => who === player ? game : who; /* where someone's burn and frost are kept */
+const foesOf = by => by === player || !by.side ? enemies : [...(game.dead > 0 ? [] : [player]), ...allies];
+const aliveNow = who => who === player ? !(game.dead > 0) && game.state === 'play' : !who.dead;
+function ignite(who, by) { if (!aliveNow(who)) return; const s = stOf(who); s.burnT = BURN.time; s.burnBy = by; }
+function chill(who, by) { /* one more frost stack; enough of them and you are frozen solid */
+  if (!aliveNow(who)) return;
+  const s = stOf(who); s.frostAt = 0;
+  if (s.frozenT > 0) { s.frozenT = 0; return; } /* the hit that shatters the ice frees you */
+  s.frost = Math.min(FROST.max, (s.frost || 0) + 1);
+  if (s.frost >= FROST.max) { s.frozenT = FROST.freeze; s.frost = 0; freezeSound(); if (who === player) { $('msg').textContent = 'FROZEN'; game.msg = 1; } }
+}
+const frostSlow = s => s.frozenT > 0 ? 0 : 1 - FROST.slow * (s.frost || 0);
+/* someone's damage from another: kept apart so the kill feed and scores know what did it */
+function harm(who, amount, by, what) {
+  causeNow = { what, t: performance.now() };
+  if (who === player) { dealer = by; hurt(amount, by && by !== player ? by.pos.clone().setY(by.pos.y + 1.5) : null); return; }
+  dealer = by === player ? null : by;
+  if (damageBot(who, amount, by === player) && by === player) { killNotice(who, false, false); game.score += who.tier.score * game.level; }
+}
+function tickStatus(who, dt) {
+  const s = stOf(who);
+  if (s.frozenT > 0) s.frozenT -= dt;
+  if (s.frost > 0 && (s.frostAt = (s.frostAt || 0) + dt) > FROST.hold) s.frost = Math.max(0, s.frost - dt / FROST.fade);
+  if (s.burnT > 0) {
+    s.burnT -= dt; s.burnAcc = (s.burnAcc || 0) + BURN.dps * dt;
+    if (s.burnAcc >= 4 || s.burnT <= 0) { const n = s.burnAcc; s.burnAcc = 0; if (n > 0.5) harm(who, n, s.burnBy, 'BURNED'); } /* a tick every half second */
+  }
+}
+/* what a hit from one of the new guns does on top of its damage */
+function statusHit(w, target, by, base) {
+  if (!target || target.trap) return;
+  if (w.flame) ignite(target, by);
+  if (w.frost) chill(target, by);
+  if (w.chain) chainZap(target, by, base * CHAIN.share);
+}
+/* the bolt jumps from the one it hit to every opponent near them that it can reach */
+function chainZap(hit, by, amount) {
+  const at = hit.pos.clone(); at.y += 1.2;
+  for (const t of foesOf(by).slice()) {
+    if (t === hit || t.trap || !aliveNow(t)) continue;
+    const c = t.pos.clone(); c.y += 1.2;
+    const gap = at.distanceTo(c);
+    if (gap > CHAIN.radius || rayWorld(at, c.clone().sub(at).normalize(), gap) < gap - 0.2) continue;
+    lightning(at, c, 0xd9c4ff);
+    harm(t, Math.round(amount), by, 'VOLT CASTER');
+  }
+}
+/* how each new gun's shot looks: a jet of flame, a frost bolt or a lightning bolt */
+function shotLook(w, from, to, missed, by, side) {
+  if (w.flame) {
+    flameJet(from, to);
+    if (missed && to.distanceTo(from) < w.range - 0.3) { /* it hit the floor or a wall: set it alight */
+      const g = groundAt(to.x, to.y + 0.3, to.z, 0);
+      if (to.y - g < 1.4) firePatch(new THREE.Vector3(to.x, g, to.z), by, side);
+    }
+  } else if (w.frost) { tracer(from, to, 0xb8f0ff); tracer(from.clone().add(new THREE.Vector3(0, 0.02, 0)), to, 0xffffff); }
+  else lightning(from, to, 0xc39bff);
+}
+function lightning(a, b, color) {
+  const n = Math.max(3, Math.round(a.distanceTo(b) / 1.5)), pts = [a.clone()];
+  for (let i = 1; i < n; i++) { const p = a.clone().lerp(b, i / n); p.x += (Math.random() - 0.5) * 0.6; p.y += (Math.random() - 0.5) * 0.6; p.z += (Math.random() - 0.5) * 0.6; pts.push(p); }
+  pts.push(b.clone());
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color }));
+  scene.add(line); tracers.push({ line, life: 0.12 });
+}
+let flames = [];
+const flameGeo = new THREE.IcosahedronGeometry(0.16, 0);
+const flameMats = [0xffd23d, 0xff8a1a, 0xff4d1a].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, depthWrite: false }));
+function flameJet(from, to) {
+  const m = new THREE.Mesh(flameGeo, flameMats[(Math.random() * 3) | 0]); m.position.copy(from); scene.add(m);
+  flames.push({ m, from: from.clone(), to: to.clone(), t: 0, life: 0.08 + from.distanceTo(to) / 32 });
+}
+function updateFlames(dt) {
+  flames = flames.filter(f => {
+    f.t += dt; const k = Math.min(1, f.t / f.life);
+    f.m.position.lerpVectors(f.from, f.to, k); f.m.position.y += k * 0.3; f.m.scale.setScalar(0.4 + 3.2 * k); f.m.rotation.set(f.t * 9, f.t * 7, 0);
+    if (k >= 1) { scene.remove(f.m); return false; }
+    return true;
+  });
+}
+/* fire left on the floor: anyone of the other side who walks through catches alight */
+let fires = [];
+const fireGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
+function firePatch(at, by, side) {
+  const near = fires.find(f => f.by === by && Math.hypot(f.x - at.x, f.z - at.z) < 1.2 && Math.abs(f.y - at.y) < 0.5);
+  if (near) { near.t = BURN.patch; return; }
+  if (fires.length >= 24) { const old = fires.shift(); scene.remove(old.m); old.m.material.dispose(); }
+  const m = mesh(fireGeo, new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.7, depthWrite: false }), at.x, at.y + 0.05, at.z);
+  m.scale.setScalar(BURN.patchR);
+  fires.push({ x: at.x, y: at.y, z: at.z, t: BURN.patch, by, side, m });
+}
+function updateFires(dt) {
+  fires = fires.filter(f => {
+    f.t -= dt;
+    if (f.t <= 0) { scene.remove(f.m); f.m.material.dispose(); return false; }
+    f.m.material.opacity = Math.min(0.7, f.t) * (0.7 + 0.3 * Math.sin(performance.now() / 60 + f.x));
+    f.m.material.color.setHex(Math.sin(performance.now() / 90 + f.z) > 0 ? 0xff6a1a : 0xffa23d);
+    for (const t of foesOf(f.side ? { side: 1 } : player)) if (aliveNow(t) && Math.hypot(t.pos.x - f.x, t.pos.z - f.z) < BURN.patchR && Math.abs(t.pos.y - f.y) < 1) ignite(t, f.by);
+    return true;
+  });
+}
+/* a bot on fire flickers with flames; a frosted one ices over, and a frozen one is a block of ice */
+function statusLook(e) {
+  const burning = e.burnT > 0, frosty = (e.frost || 0) > 0.05 || e.frozenT > 0;
+  if (!e.fx) {
+    if (!burning && !frosty) return;
+    const k = e.tier.size; e.fx = new THREE.Group(); e.g.add(e.fx);
+    e.fx.ice = mesh(boxGeo(1.1 * k, 2.15 * k, 0.9 * k), new THREE.MeshBasicMaterial({ color: 0xb8f0ff, transparent: true, opacity: 0.3, depthWrite: false }), 0, 1.07 * k, 0, e.fx);
+    e.fx.fire = [0, 1, 2, 3].map(i => mesh(flameGeo, flameMats[i % 3], 0, 1, 0, e.fx));
+  }
+  const k = e.tier.size;
+  e.fx.ice.visible = frosty; e.fx.ice.material.opacity = e.frozenT > 0 ? 0.7 : 0.08 * (e.frost || 0);
+  e.fx.fire.forEach((m, i) => {
+    m.visible = burning;
+    if (burning) { const t = performance.now() / 1000 * (3 + i) + i * 2; m.position.set(Math.sin(t * 1.7) * 0.35 * k, (0.5 + ((t * 0.9) % 1.4)) * k, Math.cos(t * 1.3) * 0.25 * k); m.scale.setScalar((1.6 + Math.sin(t * 5)) * k); }
+  });
 }
 function tracer(a, b, color) {
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color }));
@@ -2192,7 +2356,7 @@ function killBot(e, mine) {
   noteDeath(e.pos);
   credit(e, mine ? player : e.lastBy, e.hitBy);
   const prone = e.downed > 0; e.downed = 0; clearDownMarker(e);
-  e.dead = true; topple(e, prone);
+  e.dead = true; topple(e, prone); if (e.fx) e.fx.visible = false;
   if (!mine && e.marked && e.side && teamMode() && game.state === 'play') { /* a team mate finished what you started */
     award(ASSIST, 0); $('kill').textContent = 'ASSIST'; game.killT = 1.1;
   }
@@ -2334,6 +2498,7 @@ function loadout() {
   game.gear = freshGear('thrust'); game.shieldUp = false; game.pulse = 0; game.repulseWait = 0;
   game.has = WEAPONS.map((w, i) => i === SIDEARM); game.weapon = SIDEARM; game.stowed = null; game.swapT = 0;
   game.ammo = WEAPONS.map(w => ({ mag: w.mag, reserve: w.reserve }));
+  game.burnT = 0; game.burnAcc = 0; game.frost = 0; game.frozenT = 0;
 }
 const aiming = () => heldObj() !== core && !game.busy && game.state === 'play' && !(game.dead > 0) && !(game.downed > 0) && !(game.swapT > 0) && (aimHeld || !!keys.KeyZ) && !game.reloading && !lowered();
 function reload() { const w = weapon(), a = ammo(); if (!(game.swapT > 0) && !(game.downed > 0) && game.state === 'play' && !(game.dead > 0) && !game.reloading && a.mag < w.mag && a.reserve > 0) { game.reloading = w.reload; game.burst = 0; game.pumping = false; game.tried = false; game.jam = 0; a.boost = false; } }
@@ -2397,7 +2562,7 @@ function energyTrigger(dt) {
   game.overShot = over; shoot(); game.overShot = false;
 }
 function shoot() {
-  if (heldObj() === core || game.busy) return;
+  if (heldObj() === core || game.busy || game.frozenT > 0) return;
   if (game.downed > 0 || game.cool > 0 || game.reloading || lowered()) return;
   const w = weapon(), a = ammo();
   if (a.mag <= 0) { reload(); return; }
@@ -2446,7 +2611,7 @@ function fireRound() {
     d.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), Math.cos(angle) * off)
      .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), Math.sin(angle) * off).normalize();
     const ray = new THREE.Ray(o, d), hit = new THREE.Vector3();
-    let best = rayWorld(o, d, 120), target = null, head = false;
+    let best = rayWorld(o, d, w.range || 120), target = null, head = false;
     for (const e of teamMode() ? enemies.concat(allies) : enemies) { /* team mates are in the way too, and take no harm */
       const p = e.pos;
       const k = e.tier.size, low = e.downed > 0 ? 0.3 : 1; /* someone downed is lying on the floor */
@@ -2455,7 +2620,8 @@ function fireRound() {
         if (ray.intersectBox(bb, hit) && o.distanceTo(hit) < best) { best = o.distanceTo(hit); target = e; head = isHead; }
       }
     }
-    if (w.plasma || w.xbow) plasmaBolt(muzzle, o.clone().addScaledVector(d, best), w.xbow); else tracer(muzzle, o.clone().addScaledVector(d, best), over ? 0x7dff4d : w.charge ? 0x9dff7a : w.pellets ? 0xffd23d : 0x5ef2ff);
+    if (w.flame || w.frost || w.chain) shotLook(w, muzzle, o.clone().addScaledVector(d, best), !target, player, 0);
+    else if (w.plasma || w.xbow) plasmaBolt(muzzle, o.clone().addScaledVector(d, best), w.xbow); else tracer(muzzle, o.clone().addScaledVector(d, best), over ? 0x7dff4d : w.charge ? 0x9dff7a : w.pellets ? 0xffd23d : 0x5ef2ff);
     trapShot(o, d, best, w.damage * (a.boost ? ACTIVE.boost : 1));
     if (!target || (teamMode() && !target.side)) continue; /* stopped by a team mate */
     const falloff = falloffAt(w, best);
@@ -2467,7 +2633,10 @@ function fireRound() {
     target.seen = Math.max(target.seen, 0.2); game.hit = 0.1;
     if (h.head) { game.headHit = 0.15; target.headAt = performance.now(); beep(1300, 0.06, 'triangle'); } else beep(1050, 0.03, 'triangle', 0.035); /* a soft tick for every body hit */
     if (!over) h.damage = versus(w, target, h.damage);
-    if (damageBot(target, h.damage, true, h.head)) {
+    if (w.frost && target.frozenT > 0) h.damage *= FROST.shatter; /* frozen: this one shatters the ice */
+    const killed = damageBot(target, h.damage, true, h.head);
+    statusHit(w, target, player, w.damage * (a.boost ? ACTIVE.boost : 1));
+    if (killed) {
       killNotice(target, h.head, game.weapon === SNIPER && !aiming()); /* from the hip with the sniper */
       game.score += Math.round(target.tier.score * (h.head ? 1.5 : 1)) * game.level; beep(900, 0.25, 'triangle', 0.08);
     }
@@ -2809,6 +2978,7 @@ function footsteps(moved) {
   if (player.pos.y > 0.1) burstNoise(0.04, 'bandpass', 1900, vol * 0.35); /* a tick of metal off the grass */
 }
 function updatePlayer(dt) {
+  if (game.frozenT > 0) { game.jumpPressed = false; game.crouchPressed = false; game.dashWanted = false; } /* frozen solid */
   const down = game.downed > 0; if (down) { keys.KeyC = false; game.jumpPressed = false; game.crouchPressed = false; game.dashWanted = false; } /* crawling: no jumps, thrusts or slides */
   const f = THREE.MathUtils.clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + pad.f, -1, 1);
   const r = THREE.MathUtils.clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + pad.r, -1, 1);
@@ -2822,7 +2992,7 @@ function updatePlayer(dt) {
   const len = Math.max(1, Math.hypot(f, r)), push = Math.hypot(f, r) || 1, shift = !carrying() && !(game.shieldUp = game.gear.type === 'shield' && !!keys.KeyC && !game.clamb) && !game.sprintSpent && (sprintMode === 'toggle' || game.sprintPad ? game.sprintOn : keys.ShiftLeft || keys.ShiftRight);
   const crouchPressed = game.crouchPressed; game.crouchPressed = false;
   const sprint = !down && shift && (f || r) && !wantsAim && game.sprintCool <= 0 && (!keys.KeyX || game.slideT > 0);
-  const speed = (down ? DOWN.crawl : keys.KeyX ? CFG.crouch : sprint ? CFG.sprint : CFG.walk) * (aiming() ? CFG.aimMove : 1) * (game.shieldUp ? SHIELD_SLOW : 1) * dt / len;
+  const speed = (down ? DOWN.crawl : keys.KeyX ? CFG.crouch : sprint ? CFG.sprint : CFG.walk) * (aiming() ? CFG.aimMove : 1) * (game.shieldUp ? SHIELD_SLOW : 1) * frostSlow(game) * dt / len;
   game.slideWait -= dt;
   /* six seconds of running, then a rest; shorter bursts recover while you are not sprinting */
   game.sprintCool = Math.max(0, game.sprintCool - dt);
@@ -3482,18 +3652,24 @@ function botRound(e, eye, to, target, range, over = false) {
   for (let n = 0; n < (w.pellets || 1); n++) {
     const angle = Math.random() * Math.PI * 2, off = Math.sqrt(Math.random()) * spread;
     const d = aim.clone().addScaledVector(side, Math.cos(angle) * off).addScaledVector(up, Math.sin(angle) * off).normalize();
-    let best = rayWorld(eye, d, 120), struck = null;
+    let best = rayWorld(eye, d, w.range || 120), struck = null;
     const ray = new THREE.Ray(eye, d);
     if (target && !target.trap) { const h = bodyHit(ray, eye, target, best); if (h) { best = h.dist; struck = h.head ? 'head' : 'body'; } }
     for (const m of mates) { const h = bodyHit(ray, eye, m, best); if (h) { best = h.dist; struck = null; } } /* a team mate in the way takes the shot, unharmed */
-    if (w.plasma || w.xbow) plasmaBolt(eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), w.xbow); else tracer(eye, eye.clone().addScaledVector(d, best), over ? 0x7dff4d : e.side ? 0xff4d6d : 0x4da6ff);
+    if (w.flame || w.frost || w.chain) shotLook(w, eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), !struck, e, e.side);
+    else if (w.plasma || w.xbow) plasmaBolt(eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), w.xbow); else tracer(eye, eye.clone().addScaledVector(d, best), over ? 0x7dff4d : e.side ? 0xff4d6d : 0x4da6ff);
     if (!struck) { trapShot(eye, d, best, w.damage); continue; }
     damage += over ? shieldOf(target) + w.overBonus : w.damage * falloffAt(w, best) * (struck === 'head' ? 2 : 1); head = head || struck === 'head';
   }
   if (w.kick) { e.recoil = Math.min(w.kickMax, e.recoil + w.kick); e.settle = 0.2; }
   beep(w.tone, 0.08, e.weapon === SIDEARM ? 'triangle' : 'square', (e.weapon === SIDEARM ? 0.04 : 0.025) * loud);
   if (damage > 0 && !over) damage = versus(w, target, damage);
-  if (damage > 0) { damage = Math.round(damage); if (target !== player) damageBot(target, damage, false, head); else if (!shieldStops(eye, damage)) hurt(damage, eye, head); }
+  if (damage > 0 && w.frost && (target === player ? game : target).frozenT > 0) damage *= FROST.shatter; /* frozen: this one shatters the ice */
+  if (damage > 0) {
+    damage = Math.round(damage);
+    if (target !== player) { damageBot(target, damage, false, head); statusHit(w, target, e, w.damage); }
+    else if (!shieldStops(eye, damage)) { hurt(damage, eye, head); statusHit(w, target, e, w.damage); }
+  }
 }
 /* flankers swing wide of the target until they are close, so they come at it from the side */
 function flankGoal(e, t) {
@@ -3566,11 +3742,14 @@ function updateEnemies(dt) {
   for (const e of allies.concat(enemies)) {
     if (game.state !== 'play') break;
     if (e.dead) continue;
+    tickStatus(e, dt); statusLook(e);
+    if (e.dead || game.state !== 'play') continue;
     if (team) { e.calm -= dt; e.shielded -= dt; if (e.calm <= 0) { e.marked = false; e.hitBy = null; if (e.shield < 100) e.shield = Math.min(100, e.shield + 35 * (e.zapped ? ZAP.recharge : 1) * dt); } }
     if (e.downed > 0) { downedBot(e, dt); continue; }
     if (e.draining) { e.shield = Math.max(0, e.shield - ZAP.drain * dt); if (!e.shield) e.draining = false; }
     if (e.zapped && e.shield >= 100) e.zapped = false;
     if (botsFrozen) { physics(e, 0, 0, dt); e.seen = 0; continue; } /* seen reset: they need to react afresh */
+    if (e.frozenT > 0) { physics(e, 0, 0, dt); e.seen = Math.min(e.seen, 0.2); continue; } /* frozen solid: no moving, no shooting */
     const eye = e.pos.clone(); eye.y += 1.6 * e.tier.size;
     let target = pickTarget(e, eye);
     for (const t of traps) { /* each bot gets one chance to spot each trap */
@@ -3643,8 +3822,8 @@ function updateEnemies(dt) {
       if (best && !e.guns.length && !e.objective && (!sees || range > 20)) { e.goal = new THREE.Vector3(best.x, best.y, best.z); [mx, mz] = steer(e); }
     }
     if (team) { /* hold the best gun for the moment; a flag carrier is down to the pistol, and a launcher is no use point-blank */
-      const order = range < 10 ? [3, ROCKET, XBOW, SNIPER, BURST, PULSE, ENERGY] : [ROCKET, SNIPER, XBOW, BURST, PULSE, ENERGY, 3]; /* the shotgun only up close */
-      const best = order.find(t => (t !== ROCKET || range > ROCKET_RADIUS + 1) && (t !== 3 || range < 22) && e.guns.some(g => g.type === t && g.mag + g.reserve > 0));
+      const order = range < 10 ? [3, CINDER, ROCKET, XBOW, VOLT, SNIPER, BURST, CRYO, PULSE, ENERGY] : [ROCKET, SNIPER, XBOW, VOLT, BURST, CRYO, PULSE, ENERGY, CINDER, 3]; /* the shotgun and flamer only up close */
+      const best = order.find(t => (t !== ROCKET || range > ROCKET_RADIUS + 1) && (t !== 3 || range < 22) && (t !== CINDER || range < 12) && e.guns.some(g => g.type === t && g.mag + g.reserve > 0));
       const held = flagger || best === undefined ? SIDEARM : best;
       if (held !== e.weapon) { e.weapon = held; e.reload = 0; e.burst = 0; e.overT = 0; e.drawT = 0; e.cool = Math.max(e.cool, SWAP.down + SWAP.up(held)); /* the same swap time as yours */ showBotGun(e); }
       botGunTick(e, dt, sees, eye, to, target, range);
@@ -3654,7 +3833,7 @@ function updateEnemies(dt) {
     const helping = team && !flagger ? botRevives(e, sees, range) : null; /* a downed team mate comes before the objective, unless there is a fight on */
     if (helping === 'kneel') { mx = 0; mz = 0; } else if (helping) { e.goal = helping.pos; [mx, mz] = steer(e); }
     const l = Math.hypot(mx, mz) || 1, pace = team ? (sees || flagger || helping === 'kneel' ? TEAM_BOT.speed : TEAM_BOT.sprint) : S.speed * e.tier.speed; /* team bots sprint when no one is in sight */
-    const pace2 = pace * sk.speed;
+    const pace2 = pace * sk.speed * frostSlow(e);
     const bx = e.pos.x, bz = e.pos.z;
     if (botTraverse(e, dt)) { animateBot(e, bx, bz, dt); continue; } /* busy climbing or flying */
     botMove(e, mx / l * pace2 * dt, mz / l * pace2 * dt, dt);
@@ -3755,7 +3934,8 @@ function update(dt) {
   updatePulse(dt);
   updateWaves(dt);
   updateRockets(dt); updateOrbs(dt); updatePowerups(dt); updateEmps(dt);
-  updateFrags(dt);
+  updateFrags(dt); updateFlames(dt); updateFires(dt);
+  if (!(game.dead > 0)) tickStatus(player, dt);
   if (game.state !== 'play') return;
   if (!(game.dead > 0)) updateLunge(dt);
   if (game.state !== 'play') return;
@@ -3835,7 +4015,10 @@ const RETICLES = [
   r => spokes([0, 90, 180, 270], r, r + 16) + [45, 135, 225, 315].map(a => arc(r, a - 8, a + 8)).join('') + dot(1), /* sniper, unscoped */
   r => '<path d="M0 ' + -(r + 7) + 'L' + (r + 7) + ' 0L0 ' + (r + 7) + 'L' + -(r + 7) + ' 0Z"/>' + [1, 2, 3].map(i => '<path d="M' + -(8 - i * 2) + ' ' + (r + 7 + i * 6) + 'H' + (8 - i * 2) + '"/>').join('') + dot(2.5) /* rocket: diamond and range marks */,
   r => '<circle r="' + r + '" stroke-dasharray="4 3"/>' + spokes([90, 270], r - 3, r + 5) + dot(1.5) /* energy pistol: a dashed ring with side ticks */,
-  r => arc(r, 200, 340) + arc(r, 20, 160) + spokes([180], r - 2, r + 10) + dot(1.5) /* crossbow, unscoped: two brackets and a drop line */
+  r => arc(r, 200, 340) + arc(r, 20, 160) + spokes([180], r - 2, r + 10) + dot(1.5), /* crossbow, unscoped: two brackets and a drop line */
+  r => '<circle r="' + (r + 6) + '" stroke-dasharray="2 5"/>' + arc(r, 300, 420) + dot(2), /* cinder: a wide dotted ring */
+  r => spokes([0, 60, 120, 180, 240, 300], r - 2, r + 7) + dot(1.5), /* cryo: a snowflake */
+  r => arc(r, 30, 150) + arc(r, 210, 330) + '<path d="M-2 ' + -(r + 9) + 'L3 -3L-3 3L2 ' + (r + 9) + '"/>' /* volt: a bolt between two brackets */
 ];
 let reticleKey = '';
 function drawReticle() {
@@ -3930,6 +4113,8 @@ function updateHud() {
   $('cross').classList.toggle('hit', game.hit > 0); $('cross').classList.toggle('head', game.headHit > 0); $('cross').classList.toggle('kill', game.killMark > 0);
   $('kill').style.opacity = game.state === 'play' && game.killT > 0 ? Math.min(1, game.killT * 3) : 0;
   $('hurt').style.opacity = Math.max(0, game.hurt); drawHits();
+  $('burnfx').style.opacity = game.burnT > 0 && !(game.dead > 0) ? 0.45 + 0.25 * Math.sin(performance.now() / 70) : 0;
+  $('frostfx').style.opacity = game.dead > 0 ? 0 : game.frozenT > 0 ? 0.95 : (game.frost || 0) / FROST.max * 0.7;
   $('msg').hidden = !(game.msg > 0);
   $('ctf').hidden = !teamMode();
   if (mode === 'slayer' && game.kills) $('ctf').innerHTML = '<span style="color:#6fb4ff">BLUE ' + game.kills[0] + '</span> : <span style="color:#ff7a7a">' + game.kills[1] + ' RED</span><br><small>First to ' + KILL_TARGET + ' kills</small>';
@@ -3987,6 +4172,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit6') swap(5);
   if (e.code === 'Digit7') swap(6);
   if (e.code === 'Digit8') swap(7);
+  if (e.code === 'Digit9') swap(CINDER);
+  if (e.code === 'Digit0') swap(CRYO);
+  if (e.code === 'Minus') swap(VOLT);
   if (e.code === 'KeyQ' && !e.repeat) cycle(1);
   if (e.code === 'KeyF' && !e.repeat) game.pull = 0.15;
   e.preventDefault();
