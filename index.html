@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.25';
+const VERSION = 'Beta v0.4.26';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.3, react: 1.25, sight: 44, hear: 8, call: 0.15, speed: 0.93, jump: 0.12, strafe: 0.6, flank: 0.15, cover: 0.3, nade: 0.6 },
@@ -1013,7 +1013,7 @@ function useGear() {
   else if (g.type === 'grapple') grapple();
 }
 /* the grapple hook: aimed at a weapon or equipment, it reels it in to your feet; aimed at a surface, it pulls you there */
-const GRAPPLE = { range: 35, speed: 24, cone: 0.996, wait: 0.6, time: 1.6 };
+const GRAPPLE = { range: 35, speed: 24, cone: 0.996, wait: 0.6, time: 4, reel: 12, minLen: 2.5, pull: 11, steer: 15, look: 7, drag: 0.12, max: 30 };
 const grapLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x3dffd0 }));
 grapLine.frustumCulled = false; grapLine.visible = false; scene.add(grapLine);
 function cable(to, time) { game.cable = { to: to.clone(), t: time }; }
@@ -1043,7 +1043,8 @@ function grapple() {
   } else {
     const dist = rayWorld(o, d, GRAPPLE.range);
     if (dist >= GRAPPLE.range - 0.01) { beep(160, 0.1, 'square', 0.05); return; } /* nothing in reach */
-    game.grap = { to: o.clone().addScaledVector(d, dist - 0.3), t: 0, still: 0 };
+    const to = o.clone().addScaledVector(d, dist - 0.3);
+    game.grap = { to, t: 0, still: 0, len: to.distanceTo(player.pos.clone().setY(player.pos.y + 1.2)), v: new THREE.Vector3(game.vx || 0, Math.max(player.vy || 0, player.grounded ? 6 : 0), game.vz || 0) }; game.fling = null; /* a hop off the ground as the line goes taut */
     game.dashT = 0; game.kickT = 0; game.charging = false; game.ladder = null; if (game.slideT > 0) stopSlide();
     tone(200, 700, 0.2, 0.08, 0, 'sawtooth'); burstNoise(0.2, 'bandpass', 1800, 0.12);
   }
@@ -1051,23 +1052,40 @@ function grapple() {
   if (game.gear.charges <= 0 && !game.grap) useUp();
 }
 /* being reeled toward the hook point; jump lets go, and you clamber up if a ledge is in reach at the end */
-function updateGrapple(dt, pressed) {
+function updateGrapple(dt, pressed, mx = 0, mz = 0) {
   const g = game.grap, p = player.pos;
   g.t += dt;
   const to = g.to.clone().sub(p); to.y -= 1.2;
   const dist = to.length(), bx = p.x, by = p.y, bz = p.z;
   /* a ledge within arm's reach in the direction of the hook: clamber straight over it */
   const flat = Math.hypot(to.x, to.z), toward = flat > 0.05 ? new THREE.Vector3(to.x / flat, 0, to.z / flat) : null;
-  const overTop = () => { const ledge = findLedge(toward, 1.5) || findLedge(null, 1.5); if (!ledge) return false; game.grap = null; if (game.gear.type === 'grapple' && game.gear.charges <= 0) useUp(); game.clamb = { t: 0, from: p.clone(), to: ledge }; player.vy = 0; beep(180, 0.15, 'triangle'); return true; };
-  if (g.to.y - p.y < CFG.clamberReach + 0.6 && overTop()) return;
-  const done = () => { if (overTop()) return; game.grap = null; if (game.gear.type === 'grapple' && game.gear.charges <= 0) useUp(); };
+  const spent = () => { if (game.gear.type === 'grapple' && game.gear.charges <= 0) useUp(); };
+  const overTop = () => { const ledge = findLedge(toward, 1.5) || findLedge(null, 1.5); if (!ledge) return false; game.grap = null; spent(); game.clamb = { t: 0, from: p.clone(), to: ledge }; player.vy = 0; beep(180, 0.15, 'triangle'); return true; };
+  /* letting go keeps the swing's momentum: it carries you on through the air */
+  const fling = up => { game.grap = null; spent(); game.fling = { x: g.v.x, z: g.v.z }; player.vy = Math.max(g.v.y, 0) + up; };
+  if (dist < 3 && g.to.y - p.y < CFG.clamberReach + 0.6 && overTop()) return;
+  const done = () => { if (!overTop()) fling(0); };
   if (pressed && overTop()) return;
-  if (pressed) { game.grap = null; player.vy = CFG.jump * 0.8; game.jumped = true; if (game.gear.type === 'grapple' && game.gear.charges <= 0) useUp(); return; }
-  if (dist < 1.2 || g.t > GRAPPLE.time) { player.vy = Math.min(player.vy, 4); return done(); }
-  const v = to.multiplyScalar(GRAPPLE.speed / dist);
+  if (pressed) { fling(CFG.jump * 0.6); game.jumped = true; burstNoise(0.12, 'bandpass', 1400, 0.08); return; }
+  if (dist < 1.2 || g.t > GRAPPLE.time) return done();
+  /* a rope that slowly reels in: gravity swings you under the hook, and you pump the swing with the move keys and where you look */
+  const v = g.v, u = to.clone().divideScalar(dist || 1);
+  g.len = Math.max(GRAPPLE.minLen, g.len - GRAPPLE.reel * dt);
+  const ml = Math.hypot(mx, mz), look = camera.getWorldDirection(new THREE.Vector3());
+  v.y -= CFG.gravity * dt;
+  v.addScaledVector(u, GRAPPLE.pull * dt);
+  if (ml > 0.01) { v.x += mx / ml * GRAPPLE.steer * dt; v.z += mz / ml * GRAPPLE.steer * dt; }
+  v.addScaledVector(look, GRAPPLE.look * dt);
+  const out = v.dot(u); /* the rope is taut: no moving away from the hook, only round it */
+  if (dist >= g.len && out < 0) v.addScaledVector(u, -out);
+  if (dist > g.len) v.addScaledVector(u, (dist - g.len) * 25 * dt); /* pulled back onto the rope's length */
+  v.multiplyScalar(1 - GRAPPLE.drag * dt);
+  if (v.length() > GRAPPLE.max) v.setLength(GRAPPLE.max);
   player.vy = v.y + CFG.gravity * dt; physics(player, v.x * dt, v.z * dt, dt);
+  /* walls and floors soak up the part of the swing they block */
+  if (dt > 0) { if (Math.abs(p.x - bx) < Math.abs(v.x * dt) * 0.5) v.x = 0; if (Math.abs(p.z - bz) < Math.abs(v.z * dt) * 0.5) v.z = 0; if (player.grounded && v.y < 0) v.y = 0; }
   game.vx = v.x; game.vz = v.z;
-  if (Math.hypot(p.x - bx, p.y - by, p.z - bz) < GRAPPLE.speed * dt * 0.25) { if ((g.still += dt) > 0.15) { player.vy = Math.min(player.vy, 3); return done(); } } else g.still = 0;
+  if (Math.hypot(p.x - bx, p.y - by, p.z - bz) < 0.5 * dt) { if ((g.still += dt) > 0.4) return done(); } else g.still = 0;
 }
 function placeTrap() {
   if (!player.grounded) return;
@@ -2153,7 +2171,7 @@ function playMenu() {
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how" open><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills.</li><li><b>Energy pistols:</b> the open floor. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or pulls you to the wall or ledge you aim at. Jump to let go.</li></ul><h4>Grenades and movement</h4><ul><li>Walk over the frags someone drops when they die to take them. They vanish after 5 s.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how"><summary>Team Slayer</summary><p>3 v 3. First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>3 v 3. Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>3 v 3. A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>3 v 3. Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>Breach</summary><p>3 v 3 rounds with one life each. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and stand on the marked spot for 4 s.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details>' + speedTip + controls, [['Back', menu]]);
+  show('How to play', '<details class="how" open><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills.</li><li><b>Energy pistols:</b> the open floor. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades and movement</h4><ul><li>Walk over the frags someone drops when they die to take them. They vanish after 5 s.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how"><summary>Team Slayer</summary><p>3 v 3. First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>3 v 3. Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>3 v 3. A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>3 v 3. Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>Breach</summary><p>3 v 3 rounds with one life each. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and stand on the marked spot for 4 s.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details>' + speedTip + controls, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -3185,7 +3203,7 @@ function updatePlayer(dt) {
   /* world direction of the movement keys */
   const mx = -Math.sin(yaw) * f + Math.cos(yaw) * r, mz = -Math.cos(yaw) * f - Math.sin(yaw) * r;
   game.grapWait = (game.grapWait || 0) - dt;
-  if (game.grap) { if (down) game.grap = null; else { updateGrapple(dt, pressed); return; } }
+  if (game.grap) { if (down) game.grap = null; else { updateGrapple(dt, pressed, mx, mz); return; } }
   /* ladders: walk into one to climb. Forward climbs, back climbs down, jump lets go */
   const lad = !down && !carrying() && ladderAt(player.pos);
   if (lad) {
@@ -3276,7 +3294,9 @@ function updatePlayer(dt) {
     const v = CFG.slideEnd + (CFG.slideFast - CFG.slideEnd) * game.slideT / game.slideLen;
     physics(player, game.slideX * v * dt, game.slideZ * v * dt, dt);
     game.slideT -= dt; if (game.slideT <= 0) endSlide();
-  } else physics(player, ax * speed, az * speed, dt);
+  } else { const fl = game.fling; physics(player, ax * speed + (fl ? fl.x * dt : 0), az * speed + (fl ? fl.z * dt : 0), dt); }
+  /* momentum from a grapple swing: holds in the air, bleeds off fast on the ground */
+  if (game.fling) { const k = Math.exp(-(player.grounded ? 9 : 0.5) * dt); game.fling.x *= k; game.fling.z *= k; if (dashing || game.launch || game.ladder || game.kickT > 0 || Math.hypot(game.fling.x, game.fling.z) < 0.5) game.fling = null; }
 }
 /* ---------- capture the flag ---------- */
 let mode = 'firefight'; /* or 'slayer' (team), or 'ctf' */
@@ -3853,7 +3873,7 @@ function die() {
   if (!emptyGear(game.gear)) dropGear(game.gear, player.pos);
   loadout(); showWeapon(); stopSlide();
   game.streak = 0; game.multi = 0; game.lastKill = null;
-  Object.assign(game, { ochg: null, downed: 0, revive: 0, dead: RESPAWN_DELAY, hp: 0, shield: 0, reloading: 0, burst: 0, pull: 0, slideT: 0, dashT: 0, kickT: 0, launch: null, clamb: null, ladder: null, grap: null, charging: false, throwT: 0, lunge: null, meleeT: 0, sprintT: 0, sprintOn: false, bloom: 0, act: null });
+  Object.assign(game, { ochg: null, downed: 0, revive: 0, dead: RESPAWN_DELAY, hp: 0, shield: 0, reloading: 0, burst: 0, pull: 0, slideT: 0, dashT: 0, kickT: 0, launch: null, clamb: null, ladder: null, grap: null, fling: null, charging: false, throwT: 0, lunge: null, meleeT: 0, sprintT: 0, sprintOn: false, bloom: 0, act: null });
   firing = false; aimHeld = false;
 }
 function respawn() {
