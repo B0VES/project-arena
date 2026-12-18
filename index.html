@@ -43,7 +43,7 @@ button:hover{background:var(--c);color:var(--ink)}
 .bar{height:12px;border:2px solid #fff8;margin:2px 0 8px;transform:skewX(-20deg);background:#0006}
 .bar i{display:block;height:100%}
 #sh{background:var(--c)}#hp{background:var(--r)}#th{background:var(--y)}#sp{background:#5dff9b}
-#ammo{right:14px;bottom:14px;text-align:right}
+#ammo{right:14px;bottom:14px;text-align:right}#rounds{display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:2px;max-width:150px;margin:3px 0 3px auto}#rounds i{display:block;height:9px;background:#fff;border-radius:1px}#rounds i.b{background:#ffa23d;box-shadow:0 0 4px #ffa23d}#rounds i.e{background:rgba(255,255,255,.18)}
 /* what is in your equipment slot: a badge in the item's own colour, beside the bars */
 #gear{left:calc(14px + min(400px,45vw) * .72);bottom:10px;width:132px;display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2;text-align:center;white-space:nowrap}
 #gear .slot{width:52px;height:52px;display:flex;align-items:center;justify-content:center;background:#0b1020cc;border:3px solid currentColor;border-radius:10px;box-shadow:0 0 12px currentColor}
@@ -179,7 +179,7 @@ body.touch #ammo{bottom:auto;top:calc(6px + env(safe-area-inset-top,0px));right:
 @media (orientation:portrait){body.touch.playing #rotate{display:flex}}
 @media (max-height:430px){#touchpad{zoom:.84}#panel{padding:12px 16px;max-height:94vh;margin:6px}#panel h1{font-size:22px}#panel.title h1{font-size:28px}#panel.title button{padding-top:7px;padding-bottom:7px;margin:5px 0}#tm{font-size:20px}#msg{font-size:15px}#board{min-width:0;font-size:12px;padding:8px 12px}#carry{font-size:12px}}
 #countdown{left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;font-size:84px;font-weight:bold;color:var(--y);text-shadow:0 0 18px #000,0 2px 4px #000;line-height:1}
-#countdown small{display:block;font-size:16px;letter-spacing:4px;color:#fff;margin-bottom:6px}
+#countdown .lamps{display:flex;gap:14px;justify-content:center;margin-bottom:12px}#countdown .lamps i{width:34px;height:34px;border-radius:50%;background:#1b1f2a;border:3px solid #0a0c12;box-shadow:inset 0 0 8px #000}#countdown .lamps i.r.on{background:#ff3b3b;box-shadow:0 0 18px #ff3b3b}#countdown .lamps i.y.on{background:#ffd23d;box-shadow:0 0 18px #ffd23d}#countdown .lamps i.g.on{background:#3dff7a;box-shadow:0 0 22px #3dff7a}#countdown small{display:block;font-size:16px;letter-spacing:4px;color:#fff;margin-bottom:6px}
 #countdown.pop{animation:cpop .35s ease-out}@keyframes cpop{0%{transform:translate(-50%,-50%) scale(1.6);opacity:.3}100%{transform:translate(-50%,-50%) scale(1)}}
 #feed{top:52px;right:14px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;letter-spacing:.5px}
 #feed div{background:#0b1020b0;padding:3px 8px;border-radius:3px;white-space:nowrap;transition:opacity .6s}
@@ -236,7 +236,7 @@ body.touch #feed{top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px +
   <svg id="icon8" viewBox="0 0 120 44" aria-label="Cinder projector" style="display:none"><path fill="#fff" d="M4 16h22v-4h60v4h20l10-4v18l-10-4H84l-4 6H62l-6 12H44l4-12H26v4H4z"/><rect x="30" y="26" width="26" height="9" rx="4" fill="#ff6a1a"/><rect x="108" y="17" width="6" height="8" fill="#ffd23d"/></svg>
   <svg id="icon9" viewBox="0 0 120 44" aria-label="Cryo repeater" style="display:none"><path fill="#fff" d="M6 16h28v-6h50v6h30v8H84l-4 6H64l-6 12H46l4-12H34l-6 8H8z"/><g fill="#9fe8ff"><rect x="44" y="12" width="4" height="12"/><rect x="54" y="12" width="4" height="12"/><rect x="64" y="12" width="4" height="12"/></g></svg>
   <svg id="icon10" viewBox="0 0 120 44" aria-label="Volt caster" style="display:none"><path fill="#fff" d="M8 16h26v-6h46v6h14v8H80l-4 6H62l-6 12H44l4-12H34l-6 8H8z"/><path d="M96 10l10 4-6 3 12 5-14 2 6-5-10-2z" fill="#c39bff"/><rect x="40" y="13" width="34" height="5" fill="#c39bff"/></svg>
-  <span id="wname">PULSE RIFLE</span><br><b id="mag">32</b> / <span id="res">128</span>
+  <span id="wname">PULSE RIFLE</span><br><b id="mag">32</b> / <span id="res">128</span><div id="rounds"></div>
   <br><span id="gfrag">FRAG</span> <b id="frags" style="font-size:18px">2</b> <span id="gemp">EMP</span> <b id="emps" style="font-size:18px">0</b> <small>(V throw, T or D-pad switch)</small><br><small>1-0, - / Q / wheel: swap</small>
 </div>
 <div id="screen"><div id="panel"></div></div>
@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.26';
+const VERSION = 'Beta v0.4.27';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.3, react: 1.25, sight: 44, hear: 8, call: 0.15, speed: 0.93, jump: 0.12, strafe: 0.6, flank: 0.15, cover: 0.3, nade: 0.6 },
@@ -2678,14 +2678,14 @@ function loadout() {
   game.burnT = 0; game.burnAcc = 0; game.frost = 0; game.frozenT = 0;
 }
 const aiming = () => heldObj() !== core && !game.busy && game.state === 'play' && !(game.dead > 0) && !(game.downed > 0) && !(game.swapT > 0) && (aimHeld || !!keys.KeyZ) && !game.reloading && !lowered();
-function reload() { const w = weapon(), a = ammo(); if (!(game.swapT > 0) && !(game.downed > 0) && game.state === 'play' && !(game.dead > 0) && !game.reloading && a.mag < w.mag && a.reserve > 0) { game.reloading = w.reload; game.burst = 0; game.pumping = false; game.tried = false; game.jam = 0; a.boost = false; } }
+function reload() { const w = weapon(), a = ammo(); if (!(game.swapT > 0) && !(game.downed > 0) && game.state === 'play' && !(game.dead > 0) && !game.reloading && a.mag < w.mag && a.reserve > 0) { game.reloading = w.reload; game.burst = 0; game.pumping = false; game.tried = false; game.jam = 0; } }
 /* the reload fills the magazine; timed well, that magazine hits harder */
 /* a missed active reload jams for the weapon's own jam time: the stronger the gun, the longer the stall */
 const ACTIVE = { from: 0.48, to: 0.66, boost: 1.25 };
 const reloadAt = () => 1 - Math.max(game.reloading, 0) / weapon().reload;
 function finishReload(boost) {
   const a = ammo(), n = Math.min(weapon().mag - a.mag, a.reserve);
-  a.mag += n; a.reserve -= n; a.boost = boost; game.reloading = 0; game.jam = 0;
+  a.mag += n; a.reserve -= n; a.boost = Math.min(a.mag, (a.boost || 0) + (boost ? n : 0)); game.reloading = 0; game.jam = 0; /* a.boost counts boosted rounds: only the ones this active reload loaded, and they fire first */
 }
 /* a good active reload: one crisp click-clack as the magazine catches */
 function ammoClicks() {
@@ -2766,12 +2766,14 @@ function spreadNow() {
 }
 function fireRound() {
   const w = weapon(), a = ammo();
+  const used = w.charge && !w.mustCharge && game.overShot ? w.overCost : 1;
+  game.shotBoost = (a.boost || 0) > 0 ? ACTIVE.boost : 1; a.boost = Math.max(0, (a.boost || 0) - used);
   game.firedT = 1; /* firing gives your position away for a moment, even in camo */
   if (w.rocket) {
     a.mag--; gun.position.z += 0.2; GUN_SOUNDS[game.weapon]();
     const d = camera.getWorldDirection(new THREE.Vector3());
     for (const k of ['x', 'y', 'z']) d[k] += (Math.random() - 0.5) * spreadNow();
-    fireRocket(camera.position.clone(), d.normalize(), 0, true, a.boost ? ACTIVE.boost : 1);
+    fireRocket(camera.position.clone(), d.normalize(), 0, true, game.shotBoost || 1);
     return;
   }
   const over = !!game.overShot && !!w.charge && !w.mustCharge; /* an overcharged energy bolt */
@@ -2802,11 +2804,11 @@ function fireRound() {
     }
     if (w.flame || w.frost || w.chain) shotLook(w, muzzle, o.clone().addScaledVector(d, best), !target, player, 0);
     else if (w.plasma || w.xbow) plasmaBolt(muzzle, o.clone().addScaledVector(d, best), w.xbow); else tracer(muzzle, o.clone().addScaledVector(d, best), over ? 0x7dff4d : w.charge ? 0x9dff7a : w.pellets ? 0xffd23d : 0x5ef2ff);
-    trapShot(o, d, best, w.damage * (a.boost ? ACTIVE.boost : 1));
+    trapShot(o, d, best, w.damage * (game.shotBoost || 1));
     if (!target || (teamMode() && !target.side)) continue; /* stopped by a team mate */
     const falloff = falloffAt(w, best);
     const h = hits.get(target) || { damage: 0, head: false };
-    h.damage += over ? shieldOf(target) + w.overBonus : w.damage * falloff * (head ? 2 : 1) * (a.boost ? ACTIVE.boost : 1); /* overcharged: the whole shield, and a little more */ h.head = h.head || head; hits.set(target, h);
+    h.damage += over ? shieldOf(target) + w.overBonus : w.damage * falloff * (head ? 2 : 1) * (game.shotBoost || 1); /* overcharged: the whole shield, and a little more */ h.head = h.head || head; hits.set(target, h);
   }
   if (w.kick) { game.recoil = Math.min(w.kickMax, (game.recoil || 0) + w.kick); game.settle = 0.2; } /* the next shot feels this one */
   for (const [target, h] of hits) {
@@ -2815,7 +2817,7 @@ function fireRound() {
     if (!over) h.damage = versus(w, target, h.damage);
     if (w.frost && target.frozenT > 0) h.damage *= FROST.shatter; /* frozen: this one shatters the ice */
     const killed = damageBot(target, h.damage, true, h.head);
-    statusHit(w, target, player, w.damage * (a.boost ? ACTIVE.boost : 1));
+    statusHit(w, target, player, w.damage * (game.shotBoost || 1));
     if (killed) {
       killNotice(target, h.head, game.weapon === SNIPER && !aiming()); /* from the hip with the sniper */
       game.score += Math.round(target.tier.score * (h.head ? 1.5 : 1)) * game.level; beep(900, 0.25, 'triangle', 0.08);
@@ -4203,8 +4205,21 @@ function updateEnemies(dt) {
 const COUNTDOWN = 5; /* seconds of standing still before a match starts */
 function countdown(dt) {
   game.countdown -= dt; const n = Math.ceil(game.countdown), el = $('countdown');
-  if (n !== game.countBeep) { game.countBeep = n; if (n > 0) beep(n === 1 ? 880 : 620, 0.15, 'square', 0.07); else { beep(1180, 0.4, 'square', 0.09); say('Begin!'); } el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
-  el.hidden = game.countdown <= -0.6; el.innerHTML = n > 0 ? '<small>MATCH STARTS IN</small>' + n : 'GO!';
+  if (n !== game.countBeep) { game.countBeep = n; if (n > 0 && n <= 3) startBeep(false); else if (n <= 0) { startBeep(true); say('Begin!'); } el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  /* race-start lights: red, yellow, green one per second for the last three, then all green for GO */
+  const lit = n <= 0 ? 3 : Math.max(0, 4 - n), lamps = '<div class="lamps">' + ['r', 'y', 'g'].map((c, i) => '<i class="' + (n <= 0 ? 'g on' : i < lit ? c + ' on' : '') + '"></i>').join('') + '</div>';
+  el.hidden = game.countdown <= -0.6; el.innerHTML = lamps + (n > 0 ? '<small>MATCH STARTS IN</small>' + n : 'GO!');
+}
+/* a race start: a flat, steady beep for each light, and a longer, octave-higher tone for GO */
+function startBeep(go) {
+  if (!audio) return;
+  const t = audio.currentTime, len = go ? 0.85 : 0.32, f = go ? 880 : 440, g = audio.createGain(), lp = audio.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = 3200; g.connect(lp); lp.connect(audio.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(go ? 0.11 : 0.09, t + 0.008); g.gain.setValueAtTime(go ? 0.11 : 0.09, t + len - 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  for (const [type, mul, v] of [['square', 1, 0.5], ['sine', 2, 0.35], ['sine', 0.5, 0.3]]) {
+    const o = audio.createOscillator(), og = audio.createGain(); o.type = type; o.frequency.value = f * mul; og.gain.value = v;
+    o.connect(og); og.connect(g); o.start(t); o.stop(t + len + 0.02);
+  }
 }
 function update(dt) {
   if (game.countdown > -0.6) countdown(dt);
@@ -4359,6 +4374,15 @@ function drawReticle() {
   const shape = RETICLES[game.weapon](r) + fill, kick = spokes([45, 135, 225, 315], 6, 13);
   $('cross').innerHTML = '<svg viewBox="-150 -150 300 300"' + (lockedOn ? ' style="color:#ff4d4d"' : '') + '><g class="edge">' + shape + '</g><g>' + shape + '</g><g class="mark">' + kick + '</g></svg>';
 }
+/* every round in the magazine: white loaded, orange boosted by an active reload (these fire first), dim spent */
+let shownRounds = '';
+function drawRounds() {
+  const w = weapon(), a = ammo(), size = w.mag, mag = a.mag, b = Math.min(a.boost || 0, mag), key = size + ',' + mag + ',' + b;
+  if (key === shownRounds) return; shownRounds = key;
+  const wd = Math.max(2, Math.min(8, Math.floor((size > 25 ? 300 : 150) / size) - 2)), rows = size > 25 ? 2 : 1;
+  let h = ''; for (let i = 0; i < size; i++) h += '<i class="' + (i >= mag ? 'e' : i >= mag - b ? 'b' : '') + '" style="width:' + wd + 'px' + (rows > 1 ? ';height:6px' : '') + '"></i>';
+  $('rounds').innerHTML = h;
+}
 let shownGear = '';
 function drawGear(kit) {
   const type = kit.type, box = $('gear');
@@ -4443,7 +4467,7 @@ function updateHud() {
   drawGear(kit);
   barrier.visible = game.shieldUp && game.state === 'play'; if (barrier.visible) barrier.material.opacity = 0.12 + 0.22 * kit.hp / GEAR.shield.hp;
   $('mag').textContent = game.reloading ? '--' : ammo().mag;
-  const boosted = !game.reloading && ammo().boost && ammo().mag > 0;
+  const boosted = !game.reloading && ammo().boost > 0 && ammo().mag > 0; drawRounds();
   $('mag').style.color = boosted ? '#ffa23d' : ''; $('wname').textContent = weapon().name + (boosted ? ' \u00b7 BOOSTED' : '');
   $('ar').hidden = !(game.state === 'play' && game.reloading > 0);
   if (game.reloading > 0) {
