@@ -136,6 +136,9 @@ body.title .hud,body.over .hud,body.title #bRestart,body.over #bRestart{visibili
 #panel.wide{max-width:820px}.armrow{display:flex;gap:18px;align-items:flex-start}.armrow .armory{flex:1;min-width:0}.armrow .armoryview{position:sticky;top:0;flex:none;margin:12px 0 0}
 @media (max-width:760px){.armrow{flex-direction:column-reverse;align-items:center}}
 .armoryview{display:block;margin:6px auto 0;width:220px;height:260px;border:2px solid #fff3;background:radial-gradient(ellipse at 50% 40%,#2a3a5e,#0b1020 75%)}
+#cash{font-size:16px;color:#7dff9b;margin-top:4px;font-family:'Orbitron',monospace;font-weight:700}
+.buyinfo{font-family:'Orbitron',monospace;letter-spacing:1px}.buyinfo b{color:#7dff9b}.buys{display:flex;flex-wrap:wrap;gap:6px}
+#panel .buy{margin:0;padding:6px 8px;min-width:128px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}#panel .buy small{color:#7dff9b;font-size:11px}#panel .buy.own{background:var(--c);color:var(--ink)}#panel .buy.own small{color:var(--ink)}#panel .buy.poor{opacity:.45}.buy .bi svg{width:70px;height:26px;display:block}
 .armory h3{margin:12px 0 4px;color:var(--y);letter-spacing:2px;font-size:15px}.swatches{display:flex;flex-wrap:wrap;gap:6px}
 #panel .swatch{margin:0;padding:6px 8px;min-width:84px;font-size:11px;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:4px}
 .swatch i{display:block;width:44px;height:14px;border:1px solid #fff8;transform:skewX(-20deg)}#panel .swatch.on{background:var(--c);color:var(--ink)}#panel .swatch.locked{opacity:.45;cursor:default;border-color:#667}
@@ -220,7 +223,7 @@ body.touch #feed{top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px +
 <div class="hud" id="scope" hidden><i></i><b></b><u></u></div>
 <div class="hud" id="hurt"></div><div class="hud" id="burnfx"></div><div class="hud" id="frostfx"></div>
 <div id="dmg"><i></i><i></i><i></i><i></i></div>
-<div class="hud" id="tl">SCORE <b id="score">0</b></div>
+<div class="hud" id="tl">SCORE <b id="score">0</b><div id="cash" hidden></div></div>
 <canvas class="hud" id="radar" width="110" height="110"></canvas>
 <div class="hud" id="tm"><span id="time">10:00</span><small id="foes"></small><small id="ctf" style="font-size:16px;color:#fff"></small></div>
 <div id="tr" class="hud"><button id="bRestart">Restart</button></div>
@@ -320,7 +323,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.68';
+const VERSION = 'Beta v0.4.69';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -873,7 +876,7 @@ function resetPowerups() {
 const CAMO_SEEN = 5; /* camouflage gives you away only this close, or for a second after you fire */
 const hiddenBy = (t, range) => (t === player ? game.camo > 0 && !(game.firedT > 0) : t.camo > 0 && !(t.firedT > 0)) && range > CAMO_SEEN;
 function takePower(k, who) {
-  k.wait = POWER[k.type].respawn; k.g.visible = false;
+  k.wait = POWER[k.type].respawn; k.g.visible = false; /* also used by bought power-ups, which have no rack */
   if (k.type === 'camo') { if (who === player) game.camo = POWER.camo.time; else setBotCamo(who, POWER.camo.time); }
   else if (who === player) { game.shield = POWER.over.max; game.calm = 0; } else who.shield = POWER.over.max;
   if (who === player) say(k.type === 'camo' ? 'Active camo!' : 'Overshield!');
@@ -2190,7 +2193,7 @@ function startLevel(level) {
   showWeapon(); setupFlags();
   $('msg').textContent = 'LEVEL ' + level + { ctf: ': CAPTURE THE RED FLAG 3 TIMES', slayer: ': FIRST TEAM TO ' + KILL_TARGET + ' KILLS', koth: ': HOLD THE HILL. FIRST TO ' + HILL.win, ball: ': CARRY THE ORB. FIRST TO ' + CORE_WIN + ' WINS THE ROUND, BEST 2 OF 3', breach: ': WIN ' + ROUND.wins + ' ROUNDS', firefight: ': ELIMINATE THE ENEMY SQUAD' }[mode];
   game.state = 'play'; game.countdown = COUNTDOWN; game.countBeep = COUNTDOWN + 1;
-  if (mode === 'breach') { game.roundN = 0; startRound(); }
+  if (mode === 'breach') { game.roundN = 0; game.cash = {}; game.lossRun = [0, 0]; startRound(); }
   if (mode === 'ball') { game.roundN = 1; game.roundOver = 0; }
 }
 
@@ -2236,12 +2239,12 @@ function menu() {
 function playMenu() {
   settingsBack = menu;
   const begin = m => () => { settingsBack = null; mode = m; game.score = 0; startLevel(1); play(); };
-  show('Choose a mode', '<p><b>Team Slayer:</b> first team to 25 kills.<br><b>Capture the Flag:</b> first to 3 captures.<br><b>King of the Hill:</b> stand in the hill (it moves every 60 s), first to 200.<br><b>Carrier:</b> grab the orb and keep it, first to 100 wins a round, best 2 of 3.<br><b>Breach:</b> rounds of attack and defence with 3 lives each, first to 4.<br><b>Firefight:</b> you alone against enemy squads.</p>',
+  show('Choose a mode', '<p><b>Team Slayer:</b> first team to 25 kills.<br><b>Capture the Flag:</b> first to 3 captures.<br><b>King of the Hill:</b> stand in the hill (it moves every 60 s), first to 200.<br><b>Carrier:</b> grab the orb and keep it, first to 100 wins a round, best 2 of 3.<br><b>Breach:</b> rounds of attack and defence with 3 lives each and a buy phase, first to 4.<br><b>Firefight:</b> you alone against enemy squads.</p>',
     [['Team Slayer', begin('slayer')], ['Capture the Flag', begin('ctf')], ['King of the Hill', begin('koth')], ['Carrier', begin('ball')], ['Breach', begin('breach')], ['Firefight', begin('firefight')], ['Back', menu]]);
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how" open><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills.</li><li><b>Energy pistols:</b> the open floor. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li><li><b>Volt casters:</b> on top of two pillars. Climb the ladder on the back.</li><li><b>Cryo repeaters:</b> on two of the corner perches.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Shock trap</b> (2 per pickup): place it on the floor in front of you. An enemy who steps on it loses their shields.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades and movement</h4><ul><li>Walk over the frags someone drops when they die to take them. They vanish after 5 s.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how"><summary>Team Slayer</summary><p>First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>Breach</summary><p>Rounds with 3 lives each: after each of your first two deaths you respawn 10 s later. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and stand on the marked spot for 4 s.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side, with no lives left to come back on, also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details>' + speedTip + controls, [['Back', menu]]);
+  show('How to play', '<details class="how" open><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills.</li><li><b>Energy pistols:</b> the open floor. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li><li><b>Volt casters:</b> on top of two pillars. Climb the ladder on the back.</li><li><b>Cryo repeaters:</b> on two of the corner perches.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Shock trap</b> (2 per pickup): place it on the floor in front of you. An enemy who steps on it loses their shields.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades and movement</h4><ul><li>Walk over the frags someone drops when they die to take them. They vanish after 5 s.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how"><summary>Team Slayer</summary><p>First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>Breach</summary><p>Rounds with 3 lives each: after each of your first two deaths you respawn 10 s later. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Buying:</b> no weapons, equipment or power-ups lie on the map. Each round starts with 10 s behind a barrier: buy with B (or View on a controller). Credits: $800 to start, +$200 a kill, +$300 a plant or defuse, +$1,500 for a round win, +$900 (more on a losing streak) for a loss.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and plant it at site A or B by standing on the ring for 4 s.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side, with no lives left to come back on, also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details>' + speedTip + controls, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -2257,7 +2260,7 @@ let botsFrozen = false; /* practice switch: enemies neither move nor shoot */
 const KEY_ACTIONS = [['forward', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
   ['jump', 'Jump', 'Space'], ['crouch', 'Crouch / slide', 'KeyX'], ['sprint', 'Sprint', 'ShiftLeft'], ['fire', 'Shoot (with left click)', 'KeyF'], ['aim', 'Aim (with right click)', 'KeyZ'],
   ['reload', 'Reload / pick up', 'KeyR'], ['equip', 'Equipment / thrust', 'KeyC'], ['grenade', 'Throw grenade', 'KeyV'], ['nadeType', 'Switch grenade type', 'KeyT'], ['melee', 'Melee', 'KeyG'],
-  ['cycle', 'Next weapon', 'KeyQ'], ['board', 'Scoreboard', 'Tab'], ['view', 'First / third person', 'KeyH'],
+  ['cycle', 'Next weapon', 'KeyQ'], ['board', 'Scoreboard', 'Tab'], ['view', 'First / third person', 'KeyH'], ['buy', 'Buy menu (Breach)', 'KeyB'],
   ...['Pulse rifle', 'Sidearm', 'Burst rifle', 'Pump shotgun', 'Sniper rifle', 'Rocket launcher', 'Energy pistol', 'Arc crossbow', 'Cinder projector', 'Cryo repeater', 'Volt caster'].map((n, i) => ['w' + i, n, i < 9 ? 'Digit' + (i + 1) : i === 9 ? 'Digit0' : 'Minus'])];
 const KEY_DEFAULT = Object.fromEntries(KEY_ACTIONS.map(([id, , k]) => [id, k])), DEFAULT_CODES = new Set(Object.values(KEY_DEFAULT));
 let keyBinds = { ...KEY_DEFAULT }, keyRev = {}, keyListening = null, kbBack = null;
@@ -2821,7 +2824,7 @@ function credit(victim, killer, helpers) {
   feed(victim, killer);
   if (!teamMode() && victim !== player) { if (killer === player) statOf(player).k++; return; }
   const v = statOf(victim); if (v) v.d++;
-  if (killer && killer !== victim && sideOf(killer) !== sideOf(victim)) { const k = statOf(killer); if (k) k.k++; }
+  if (killer && killer !== victim && sideOf(killer) !== sideOf(victim)) { const k = statOf(killer); if (k) k.k++; addCash(cashName(killer), CASH.kill); }
   for (const h of helpers || []) if (h !== killer && h !== victim && sideOf(h) !== sideOf(victim)) { const a = statOf(h); if (a) a.a++; }
 }
 /* the score that decides each mode: kills, captures, points held, or rounds won */
@@ -3246,7 +3249,7 @@ function updateLunge(dt) {
 }
 function startThrow() {
   const left = game.nade === 'emp' ? game.emps || 0 : game.frags;
-  if (game.state !== 'play' || game.downed > 0 || left <= 0 || game.throwWait > 0 || game.clamb || carrying() || game.dead > 0 || game.shieldUp) return;
+  if (game.state !== 'play' || game.downed > 0 || left <= 0 || game.throwWait > 0 || game.clamb || carrying() || game.dead > 0 || game.shieldUp || game.barrier > 0) return;
   if (game.nade === 'emp') game.emps--; else game.frags--; game.throwing = game.nade || 'frag'; game.throwT = 0.1; game.lowerT = CFG.throwLower; game.throwWait = 0.8; game.reloading = 0; game.burst = 0;
 }
 /* a frag goes off a moment after it first hits something, so a long lob still lands before it blows; FUSE.max is a backstop */
@@ -3866,8 +3869,9 @@ function teamSpawn(side) {
 function spawnBot(kind, name) {
   const spot = teamSpawn(kind === 'red' ? 1 : 0), e = makeEnemy(spot.x, spot.z, kind);
   e.name = name || (kind === 'red' ? 'Red ' : 'Blue ') + (1 + (kind === 'red' ? enemies : allies).length);
-  e.frags = CFG.frags; e.thrown = 0; e.maxThrows = Math.random() < 0.35 ? 2 : 1; e.nadeWait = 5 + Math.random() * 10; /* most bots only ever throw one of their two */
+  e.frags = mode === 'breach' ? 0 : CFG.frags; e.thrown = 0; e.maxThrows = Math.random() < 0.35 ? 2 : 1; e.nadeWait = 5 + Math.random() * 10; /* most bots only ever throw one of their two */
   (e.side ? enemies : allies).push(e);
+  if (mode === 'breach') applyBotKit(e);
   return e;
 }
 function placePlayer() {
@@ -4004,7 +4008,11 @@ const bomb = (() => {
   return { name: 'BOMB', color: 0xff8a3d, g, light, home: new THREE.Vector3(), pos: new THREE.Vector3(), carrier: null, away: 0, planted: false, plantT: 0, defuseT: 0 };
 })();
 const siteOf = side => new THREE.Vector3(0, 0, side ? -M(34.5) : M(34.5)); /* inside each base */
-const siteRing = mesh(new THREE.TorusGeometry(2.6, 0.07, 6, 48), flat(0xffffff), 0, 0.05, 0); siteRing.rotation.x = Math.PI / 2; siteRing.visible = false;
+/* two bomb sites in each base, A and B, mirrored between the bases */
+const sitesOf = side => [-1, 1].map(s => new THREE.Vector3(M(17) * s * (side ? -1 : 1), 0, side ? -M(32) : M(32)));
+const SITE_NAMES = ['A', 'B'];
+const siteRings = [0, 1].map(() => { const m = mesh(new THREE.TorusGeometry(2.6, 0.07, 6, 48), flat(0xffffff), 0, 0.05, 0); m.rotation.x = Math.PI / 2; m.visible = false; return m; });
+const siteRing = { set visible(v) { siteRings.forEach(m => { m.visible = v; }); } }; /* both rings show and hide together */
 function dropObjects(who) {
   if (mode === 'ball' && core.carrier === who) { drop(core); announce('ORB DROPPED'); }
   if (mode === 'breach' && bomb.carrier === who) { drop(bomb); announce('BOMB DROPPED'); }
@@ -4093,6 +4101,104 @@ function updateBall(dt) {
 /* Breach: one life a round. The attackers plant the bomb in the defenders' base; the sides swap each round */
 /* Breach: everyone gets 3 lives a round, and comes back 10 s after each of the first two deaths */
 const BREACH = { lives: 3, respawn: 10 };
+/* round money: start with some, earn for kills, plants, defuses and rounds; losing streaks pay a little more */
+const CASH = { start: 800, kill: 200, plant: 300, defuse: 300, win: 1500, loss: 900, streak: 300, streakMax: 3, max: 9000, barrier: 10 };
+/* what you can buy: [kind, what, label, price]. Camo and overshield cost the most */
+const BUY = [
+  ['gun', ENERGY, 'Energy pistol', 500], ['gun', PULSE, 'Pulse rifle', 1200], ['gun', 3, 'Pump shotgun', 1200], ['gun', BURST, 'Burst rifle', 1500],
+  ['gun', CRYO, 'Cryo repeater', 1700], ['gun', CINDER, 'Cinder projector', 1900], ['gun', VOLT, 'Volt caster', 2300], ['gun', XBOW, 'Arc crossbow', 2800],
+  ['gun', SNIPER, 'Sniper rifle', 3300], ['gun', ROCKET, 'Rocket launcher', 3800],
+  ['nade', 'frag', 'Frag grenade', 200], ['nade', 'emp', 'EMP grenade', 250],
+  ['gear', 'trap', 'Shock trap x2', 400], ['gear', 'grapple', 'Grapple hook', 500], ['gear', 'shield', 'Energy shield', 600],
+  ['power', 'camo', 'Active camo', 4500], ['power', 'over', 'Overshield', 5000]];
+const NADE_MAX = { frag: 2, emp: 2 };
+const cashName = a => a === player ? 'you' : a && a.name;
+const cashOf = n => game.cash && game.cash[n] !== undefined ? game.cash[n] : CASH.start;
+function addCash(n, v) { if (mode !== 'breach' || !n || !game.cash) return; game.cash[n] = Math.max(0, Math.min(CASH.max, cashOf(n) + v)); }
+const emptyKit = () => ({ guns: [], frag: 0, emp: 0, gear: null, power: [] });
+/* what you bought comes back with you each time you respawn in the same round (power-ups only once) */
+function applyKit() {
+  const k = game.kit || emptyKit();
+  for (const t of k.guns) { game.has[t] = true; game.ammo[t] = { mag: WEAPONS[t].mag, reserve: WEAPONS[t].reserve }; }
+  if (k.guns.length) { game.weapon = k.guns[k.guns.length - 1]; showWeapon(); }
+  game.frags = k.frag; game.emps = k.emp; if (k.gear) game.gear = freshGear(k.gear);
+}
+function buyItem(i) {
+  const [kind, what, label, price] = BUY[i], k = game.kit, cash = cashOf('you');
+  const refuse = text => { beep(180, 0.15, 'square', 0.05); $('msg').textContent = text; game.msg = 1.2; };
+  if (kind === 'gun') {
+    if (k.guns.includes(what)) { k.guns.splice(k.guns.indexOf(what), 1); game.has[what] = false; if (game.weapon === what) game.weapon = k.guns[k.guns.length - 1] ?? SIDEARM; showWeapon(); addCash('you', price); return; }
+    if (k.guns.length >= MAX_GUNS) return refuse('YOU CAN CARRY ' + MAX_GUNS + ' GUNS. SELL ONE FIRST');
+    if (cash < price) return refuse('NOT ENOUGH CREDITS');
+    for (const g of gunsHeld()) if (!k.guns.includes(g)) game.has[g] = false; /* anything picked up off the floor makes way */
+    k.guns.push(what); addCash('you', -price); applyKit(); game.weapon = what; showWeapon();
+  } else if (kind === 'nade') {
+    if (k[what] >= NADE_MAX[what]) { addCash('you', price * k[what]); k[what] = 0; }
+    else { if (cash < price) return refuse('NOT ENOUGH CREDITS'); k[what]++; addCash('you', -price); }
+    game.frags = k.frag; game.emps = k.emp; if (what === 'emp' && k.emp && !k.frag) game.nade = 'emp';
+  } else if (kind === 'gear') {
+    if (k.gear === what) { k.gear = null; game.gear = freshGear('thrust'); addCash('you', price); return; }
+    const had = k.gear ? BUY.find(b => b[1] === k.gear)[3] : 0;
+    if (cash + had < price) return refuse('NOT ENOUGH CREDITS');
+    addCash('you', had - price); k.gear = what; game.gear = freshGear(what);
+  } else {
+    if (k.power.includes(what)) { k.power.splice(k.power.indexOf(what), 1); addCash('you', price); return; }
+    if (cash < price) return refuse('NOT ENOUGH CREDITS');
+    k.power.push(what); addCash('you', -price);
+  }
+  beep(880, 0.06, 'triangle', 0.05);
+}
+function buyMenu() {
+  if (mode !== 'breach' || !(game.barrier > 0) || game.dead > 0) return;
+  game.buyShown = true;
+  if (game.state === 'play') { game.state = 'buy'; firing = false; aimHeld = false; keys = {}; try { document.exitPointerLock(); } catch (e) {} }
+  if (game.state !== 'buy') return;
+  const k = game.kit, cash = cashOf('you');
+  const owned = ([kind, what]) => kind === 'gun' ? k.guns.includes(what) : kind === 'nade' ? k[what] > 0 : kind === 'gear' ? k.gear === what : k.power.includes(what);
+  const icon = ([kind, what]) => { if (kind !== 'gun') return ''; const svg = $('icon' + what); return svg ? '<span class="bi">' + svg.outerHTML.replace(/ id="[^"]*"/, '').replace(/ style="[^"]*"/, '') + '</span>' : ''; };
+  const row = (kind, title) => '<h3>' + title + '</h3><div class="buys">' + BUY.map((b, i) => b[0] !== kind ? '' :
+    '<button class="buy' + (owned(b) ? ' own' : cash < b[3] ? ' poor' : '') + '" data-i="' + i + '">' + icon(b) + '<b>' + b[2].toUpperCase() + (kind === 'nade' && k[b[1]] ? ' \u00d7' + k[b[1]] : '') + '</b><small>' +
+    (owned(b) && (kind !== 'nade' || k[b[1]] >= NADE_MAX[b[1]]) ? 'SELL +$' + (kind === 'nade' ? b[3] * k[b[1]] : b[3]) : '$' + b[3]) + '</small></button>').join('') + '</div>';
+  show('Buy', '<p class="buyinfo">CREDITS <b>$' + cash.toLocaleString() + '</b> \u00b7 BARRIER DROPS IN <b id="buyt">' + Math.ceil(game.barrier) + '</b>s</p><div class="armory">' +
+    row('gun', 'WEAPONS') + row('nade', 'GRENADES') + row('gear', 'EQUIPMENT') + row('power', 'POWER-UPS (WHEN THE BARRIER DROPS)') + '</div><p><small>The sidearm is free. You can carry ' + MAX_GUNS + ' guns. Click something you own to sell it back. What you buy comes back each time you respawn this round.</small></p>',
+    [['Done (' + kn('buy') + ')', closeBuy]]);
+  $('panel').classList.add('wide');
+  document.querySelectorAll('.buy').forEach(b => b.onclick = () => { buyItem(+b.dataset.i); buyMenu(); });
+  if (!$('panel').contains(document.activeElement)) focusButton(0);
+}
+function closeBuy() { if (game.state === 'buy') play(); }
+/* bots shop too: the best gun they can afford (now and then one step down), then grenades, sometimes a trap, and when rich a power-up */
+function botShop(e) {
+  const n = e.name, kit = emptyKit(); let cash = cashOf(n);
+  const guns = BUY.filter(b => b[0] === 'gun' && b[3] <= cash).sort((a, b) => b[3] - a[3]);
+  if (guns.length) { const pick = guns[Math.random() < 0.35 && guns.length > 1 ? 1 : 0]; kit.guns.push(pick[1]); cash -= pick[3]; }
+  if (cash >= 200) { kit.frag++; cash -= 200; } if (cash >= 2500 && Math.random() < 0.5) { kit.frag++; cash -= 200; }
+  if (cash >= 900 && Math.random() < 0.3) { kit.gear = 'trap'; cash -= 400; }
+  if (cash >= 5000 && Math.random() < 0.35) { const pw = Math.random() < 0.5 ? 'over' : 'camo'; const pr = BUY.find(b => b[1] === pw)[3]; if (cash >= pr) { kit.power.push(pw); cash -= pr; } }
+  game.cash[n] = cash; game.botKit[n] = kit; applyBotKit(e);
+}
+function applyBotKit(e) {
+  const kit = game.botKit && game.botKit[e.name]; if (!kit) return;
+  e.guns = kit.guns.map(t => ({ type: t, mag: WEAPONS[t].mag, reserve: WEAPONS[t].reserve })); e.frags = kit.frag;
+}
+/* the barrier drops: power-ups bought this round come on, and the round begins */
+function dropBarrier() {
+  game.barrier = 0; barriers.forEach(b => { b.visible = false; });
+  if (game.state === 'buy') play();
+  for (const pw of (game.kit && game.kit.power) || []) givePower(pw, player);
+  for (const e of allies.concat(enemies)) for (const pw of (game.botKit[e.name] || {}).power || []) givePower(pw, e);
+  announce('BARRIER DOWN \u00b7 GO'); tone(500, 1000, 0.3, 0.1, 0, 'triangle');
+}
+function givePower(type, who) { takePower({ type, g: { visible: true } }, who); }
+/* walls of light across the map that hold both teams in their own end until the barrier drops */
+const BARRIER_Z = M(26);
+const barriers = [1, -1].map(s => { const m = mesh(new THREE.PlaneGeometry(M(92), 8), new THREE.MeshBasicMaterial({ color: s > 0 ? 0x4da6ff : 0xff4d6d, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }), 0, 4, s * BARRIER_Z); m.visible = false; return m; });
+function tickBarrier(dt) {
+  if (!(game.barrier > 0)) return;
+  game.barrier -= dt; barriers.forEach(b => { b.material.opacity = 0.16 + 0.08 * Math.sin(performance.now() / 200); });
+  const t = $('buyt'); if (t) t.textContent = Math.max(0, Math.ceil(game.barrier));
+  if (game.barrier <= 0) dropBarrier();
+}
 const livesLeft = name => BREACH.lives - (game.deaths && game.deaths[name] || 0);
 function startRound() {
   game.defusing = false; game.deaths = {}; game.breachBack = false;
@@ -4103,16 +4209,28 @@ function startRound() {
   allies.concat(enemies).forEach(e => { scene.remove(e.g); clearDownMarker(e); }); allies = []; enemies = []; game.waiting = [];
   clearCorpses(); clearFragDrops(); resetPickups(); [...drops].forEach(removeDrop); resetGear();
   grenades.concat(blasts).forEach(g => scene.remove(g.m)); grenades = []; blasts = []; rockets.forEach(k => scene.remove(k.m)); rockets = [];
+  if (!game.cash) game.cash = {}; game.kit = emptyKit(); game.botKit = {};
   respawn(); game.shieldedFor = 0;
   for (const kind of ['blue', 'blue', 'red', 'red', 'red']) spawnBot(kind);
+  /* Breach is bought, not found: no guns, equipment, power-ups or EMPs lie on the map; ammo and health packs stay */
+  pickups.forEach(k => { k.wait = 1e9; k.show.visible = false; }); gearItems.forEach(k => { k.wait = 1e9; k.show.visible = false; });
+  powerups.forEach(k => { k.wait = 1e9; k.g.visible = false; }); empPickups.forEach(k => { k.wait = 1e9; k.g.visible = false; });
+  allies.concat(enemies).forEach(botShop);
+  game.barrier = CASH.barrier; game.buyShown = false; barriers.forEach(b => { b.visible = true; });
   bomb.home.copy(siteOf(game.attack)); bomb.home.x = M(2); sendHome(bomb); Object.assign(bomb, { planted: false, plantT: 0, defuseT: 0, taken: false }); game.nearBomb = false;
-  siteRing.position.copy(siteOf(1 - game.attack)); siteRing.position.y = 0.05; siteRing.visible = true;
+  sitesOf(1 - game.attack).forEach((p, i) => { siteRings[i].position.set(p.x, groundAt(p.x, 1, p.z, 0.3) + 0.05, p.z); siteRings[i].visible = true; });
+  game.attackSite = Math.random() < 0.5 ? 0 : 1; bomb.at = null; /* the attacking bots' plan for this round */
   announce('ROUND ' + game.roundN + (game.attack ? ': DEFEND YOUR BASE' : ': ATTACK. PLANT THE BOMB IN THEIR BASE'));
 }
 function roundEnd(winner, why) {
   if (game.roundOver > 0 || game.state !== 'play') return;
   game.wins[winner]++; game.roundOver = 4;
   if (winner === 0) game.score += 300 * game.level;
+  game.lossRun = game.lossRun || [0, 0]; game.lossRun[winner] = 0; game.lossRun[1 - winner]++;
+  for (const n of ['you', ...allies.concat(enemies).map(e => e.name), ...game.waiting.map(w => w.name), ...Object.keys(game.cash || {})].filter((v, i, a) => a.indexOf(v) === i)) {
+    const side = n === 'you' || n.startsWith('Blue') ? 0 : 1;
+    addCash(n, side === winner ? CASH.win : CASH.loss + CASH.streak * Math.min(CASH.streakMax, game.lossRun[side] - 1));
+  }
   const result = winner ? 'Round lost!' : 'Round won!';
   if (why === 'BOMB DEFUSED' || why === 'THE BOMB WENT OFF') { say(why === 'BOMB DEFUSED' ? 'Bomb defused!' : 'Bomb detonated!'); setTimeout(() => say(result), 1300); } else say(result); announce((winner ? 'ROUND LOST: ' : 'ROUND WON: ') + why);
   if (game.wins[winner] >= ROUND.wins) end(winner === 0, 'The red team won ' + ROUND.wins + ' rounds.');
@@ -4127,20 +4245,22 @@ function busy(a, what) { if (a === player) game.busy = what; else a.busy = what;
 function updateBreach(dt) {
   game.busy = null; for (const e of allies.concat(enemies)) e.busy = null;
   if (game.roundOver > 0) { if ((game.roundOver -= dt) <= 0 && game.state === 'play') startRound(); return; }
-  const att = game.attack, def = 1 - att, site = siteOf(def);
+  const att = game.attack, def = 1 - att, sites = sitesOf(def);
+  let site = sites[bomb.at ?? game.attackSite];
   if (!(bomb.plantT > 0)) carryAlong(bomb, dt); else { bomb.g.visible = true; bomb.g.position.copy(bomb.pos); }
   if (!bomb.planted) {
     const taker = pickUp(bomb, a => sideOf(a) === att);
     if (taker) { if (!bomb.taken) say(att ? 'Enemy has the bomb!' : 'We have the bomb!'); bomb.taken = true; bomb.carrier = taker; announce(taker === player ? 'YOU HAVE THE BOMB' : att ? 'THEY HAVE THE BOMB' : 'A TEAM MATE HAS THE BOMB'); }
-    const c = bomb.carrier;
-    if (c && within(c, site, 2.6, 1.5)) {
+    const c = bomb.carrier, at = c ? sites.findIndex(p => within(c, p, 2.6, 1.5)) : -1;
+    if (at >= 0) { bomb.at = at; site = sites[at]; }
+    if (c && at >= 0) {
       busy(c, 'plant'); bomb.pos.set(c.pos.x - Math.sin(c === player ? yaw : c.g.rotation.y + Math.PI) * 0.6, c.pos.y, c.pos.z - Math.cos(c === player ? yaw : c.g.rotation.y + Math.PI) * 0.6); /* set down in front of them */
       bomb.plantT += dt; if ((bomb.plantT * 4 | 0) !== ((bomb.plantT - dt) * 4 | 0)) beep(900, 0.05, 'square', 0.04);
       if (bomb.plantT >= ROUND.plant) {
-        statOf(c).o++; bomb.planted = true; bomb.carrier = null; bomb.vel = null; bomb.pos.set(site.x, groundAt(site.x, 1, site.z, 0.3), site.z); game.time = ROUND.fuse;
-        say('Bomb planted!'); announce(att ? 'THE BOMB HAS BEEN PLANTED. DEFUSE IT' : 'BOMB PLANTED. DEFEND IT'); tone(400, 800, 0.4, 0.1, 0, 'square');
+        statOf(c).o++; addCash(cashName(c), CASH.plant); bomb.planted = true; bomb.carrier = null; bomb.vel = null; bomb.pos.set(site.x, groundAt(site.x, 1, site.z, 0.3), site.z); game.time = ROUND.fuse;
+        say('Bomb planted!'); announce((att ? 'THE BOMB HAS BEEN PLANTED AT ' : 'BOMB PLANTED AT ') + SITE_NAMES[bomb.at] + (att ? '. DEFUSE IT' : '. DEFEND IT')); tone(400, 800, 0.4, 0.1, 0, 'square');
       }
-    } else bomb.plantT = 0;
+    } else { bomb.plantT = 0; if (!bomb.planted) bomb.at = null; }
   } else {
     bomb.light.visible = Math.sin(performance.now() / (game.time < 10 || bomb.defuseT > 0 ? 50 : 160)) > 0;
     /* bots defuse by standing on it; you have to hold the action button */
@@ -4148,7 +4268,7 @@ function updateBreach(dt) {
     game.nearBomb = def === 0 && aliveIn(0).includes(player) && within(player, bomb.pos, 2.2, 1.5);
     const fixers = aliveIn(def).filter(a => within(a, bomb.pos, 2.2, 1.5) && (a !== player || holdingAct));
     fixers.forEach(a => busy(a, 'defuse')); game.defusing = fixers.length > 0; /* the bomb clock stops while someone works on it */
-    if (fixers.length) { bomb.defuseT += dt; if (bomb.defuseT >= ROUND.defuse) { statOf(fixers[0]).o++; bomb.planted = false; bomb.g.visible = false; return roundEnd(def, 'BOMB DEFUSED'); } }
+    if (fixers.length) { bomb.defuseT += dt; if (bomb.defuseT >= ROUND.defuse) { statOf(fixers[0]).o++; addCash(cashName(fixers[0]), CASH.defuse); bomb.planted = false; bomb.g.visible = false; return roundEnd(def, 'BOMB DEFUSED'); } }
     else bomb.defuseT = 0; /* let go and it starts again from nothing */
   }
   const standing = side => aliveIn(side).length + game.waiting.filter(w => (w.kind === 'red' ? 1 : 0) === side).length + (side === 0 && game.dead > 0 && game.breachBack ? 1 : 0);
@@ -4203,6 +4323,7 @@ function respawn() {
   placePlayer();
   Object.assign(game, { crouchOn: false, downed: 0, revive: 0, hp: 100, shield: 100, shieldedFor: mode === 'breach' ? 0 : SPAWN_SAFE, strafe: 0, lowerT: 0, airSprint: false, slideBuf: 0, landT: 0, dashT: 0, kickT: 0, launch: null, lean: 0, slideT: 0, clamb: null, ladder: null, grap: null, reloading: 0, burst: 0 });
   loadout(); showWeapon();
+  if (mode === 'breach') applyKit();
   announce('RESPAWNED');
 }
 const cleared = () => { if (mode === 'firefight' && !enemies.length && game.state === 'play') end(true); };
@@ -4391,7 +4512,7 @@ function updateEnemies(dt) {
     if (e.downed > 0) { downedBot(e, dt); continue; }
     if (e.draining) { e.shield = Math.max(0, e.shield - ZAP.drain * dt); if (!e.shield) e.draining = false; }
     if (e.zapped && e.shield >= 100) e.zapped = false;
-    if (botsFrozen) { physics(e, 0, 0, dt); e.seen = 0; continue; } /* seen reset: they need to react afresh */
+    if (botsFrozen || (mode === 'breach' && game.barrier > 0)) { physics(e, 0, 0, dt); e.seen = 0; continue; } /* seen reset: they need to react afresh */
     if (e.frozenT > 0) { physics(e, 0, 0, dt); e.seen = Math.min(e.seen, 0.2); continue; } /* frozen solid: no moving, no shooting */
     const eye = e.pos.clone(); eye.y += 1.6 * e.tier.size;
     let target = pickTarget(e, eye);
@@ -4544,7 +4665,11 @@ function startBeep(go) {
 function update(dt) {
   if (game.countdown > -0.6) countdown(dt);
   if (game.countdown > 0) { firing = false; game.pull = 0; game.jumpPressed = false; game.crouchPressed = false; return; } /* everyone frozen, you can only look around */
-  if (!(mode === 'breach' && bomb.planted && game.defusing)) game.time -= dt;
+  if (mode === 'breach' && game.barrier > 0) {
+    if (!game.buyShown && !(game.dead > 0)) { game.buyShown = true; buyMenu(); return; }
+    tickBarrier(dt); firing = false; game.pull = 0;
+  }
+  if (!(mode === 'breach' && ((bomb.planted && game.defusing) || game.barrier > 0))) game.time -= dt;
   if (mode !== 'breach' && game.time <= 60 && game.time + dt > 60) say('One minute remaining!');
   if (game.time <= 0 && mode === 'breach') { game.time = 0; breachClock(); }
   else if (game.time <= 0) { game.time = 0; const tally = mode === 'ball' ? [0, 1].map(i => game.wins[i] * 1000 + game.pts[i]) : tallyNow() || [0, 0]; end(teamMode() && tally[0] > tally[1], teamMode() ? 'Time is up and your team is not ahead.' : 'The clock ran out.'); return; }
@@ -4583,6 +4708,7 @@ function update(dt) {
   }
   if (mode === 'breach' && game.dead > 0 && game.jumpPressed) { game.jumpPressed = false; game.specAt = (game.specAt || 0) + 1; }
   if (!(game.dead > 0)) { const x = player.pos.x, z = player.pos.z; updatePlayer(dt); footsteps(Math.hypot(player.pos.x - x, player.pos.z - z)); if (dt > 0) { game.vx = (player.pos.x - x) / dt; game.vz = (player.pos.z - z) / dt; } }
+  if (mode === 'breach' && game.barrier > 0 && player.pos.z < BARRIER_Z + 0.5) { player.pos.z = BARRIER_Z + 0.5; } /* the barrier holds you in your end */
   game.eye += ((game.dead > 0 ? 0.35 : game.downed > 0 ? 0.5 : game.crouched ? 1.0 : 1.65) - game.eye) * Math.min(1, dt * 14);
   for (const c of crates) {
     c.m.rotation.y += dt;
@@ -4839,7 +4965,10 @@ function objectives() {
   if (mode === 'koth') list.push([hill.pos.clone().setY(hill.pos.y + 3.2), 'HILL', game.hillOwner === 0 ? '#5ea8ff' : game.hillOwner === 1 ? '#ff6b6b' : '#ffc93d']);
   if (mode === 'ctf') { list.push([at(red), 'ENEMY FLAG', '#ff6b6b']); if (!atHome(blue)) list.push([at(blue), 'YOUR FLAG', '#5ea8ff']); }
   if (mode === 'ball') list.push([at(core, 1.8), 'ORB', core.carrier ? (core.carrier.side ? '#ff9ad0' : '#a0d8ff') : '#d9a0ff']);
-  if (mode === 'breach' && !(game.roundOver > 0)) list.push([at(bomb, 1), bomb.planted ? 'BOMB ⚠' : 'BOMB', '#ff8a3d']);
+  if (mode === 'breach' && !(game.roundOver > 0)) {
+    list.push([at(bomb, 1), bomb.planted ? 'BOMB ⚠' : 'BOMB', '#ff8a3d']);
+    sitesOf(1 - game.attack).forEach((p, i) => { if (!(bomb.planted && bomb.at === i)) list.push([p.clone().setY(groundAt(p.x, 1, p.z, 0.3) + 3), 'SITE ' + SITE_NAMES[i], '#ffffff']); });
+  }
   return list.filter(o => o[0]);
 }
 function updateObjMarks() {
@@ -4856,6 +4985,7 @@ function updateObjMarks() {
   });
 }
 function updateHud() {
+  $('cash').hidden = mode !== 'breach' || game.state === 'menu'; if (!$('cash').hidden) $('cash').textContent = '$' + cashOf('you').toLocaleString() + (game.barrier > 0 ? ' · ' + kn('buy') + ' TO BUY · ' + Math.ceil(game.barrier) + 's' : '');
   $('orbmark').hidden = true; updateObjMarks(); updateKit(); updateBombHud();
   const board = game.state === 'play' && !!game.board; $('board').hidden = !board; if (board) drawBoard();
   const t = Math.ceil(game.time || 0);
@@ -4935,6 +5065,7 @@ function updateHud() {
 /* ---------- input ---------- */
 addEventListener('keydown', e => {
   if (keyListening) { e.preventDefault(); if (!e.repeat) assignKey(e.code); return; }
+  if (game.state === 'buy' && (e.code === 'Escape' || kc(e.code) === 'KeyB')) { e.preventDefault(); closeBuy(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') { if (game.state === 'play') pause(); else if (game.state === 'pause' && e.code === 'KeyP') play(); return; }
   if (game.state !== 'play') return;
   const c = kc(e.code); if (!c) { e.preventDefault(); return; }
@@ -4946,6 +5077,7 @@ addEventListener('keydown', e => {
   if (c === 'KeyV' && !e.repeat) startThrow();
   if (c === 'KeyT' && !e.repeat) pickNade(game.nade === 'emp' ? 'frag' : 'emp');
   if (c === 'KeyG' && !e.repeat) melee();
+  if (c === 'KeyB' && !e.repeat) buyMenu();
   if (c === 'KeyH' && !e.repeat) { thirdPerson = !thirdPerson; try { localStorage.setItem('view2', thirdPerson ? 'third' : 'first'); } catch (err) {} }
   if (c === 'Space' && !e.repeat) game.jumpPressed = true;
   if (c === 'KeyC' && !e.repeat) useGear();
@@ -5018,6 +5150,8 @@ function autoNade() {
   if (!nadesOf(game.nade) && nadesOf(other)) game.nade = other;
 }
 function pressPad(b) {
+  if (b === 8 && !actionFor(b) && game.state === 'buy') { closeBuy(); return; }
+  if (b === 8 && !actionFor(b) && game.state === 'play' && mode === 'breach' && game.barrier > 0) { buyMenu(); return; }
   if (b === 8 && !actionFor(b) && game.state === 'play') { game.board = true; return; }
   if (listening) { assign(b); return; }
   if (b === BTN.START) { if (game.state === 'play') pause(); else if (game.state === 'pause') play(); return; }
@@ -5054,6 +5188,7 @@ const holdSprint = b => sprintMode === 'hold' && b !== BTN.LS && b !== BTN.RS;
 function menuPad(b) {
   if (b === BTN.B && settingsBack) { const back = settingsBack; settingsBack = null; back(); focusButton(0); return; }
   if (b === BTN.B && game.state === 'pause') { play(); return; }
+  if (b === BTN.B && game.state === 'buy') { closeBuy(); return; }
   const buttons = [...document.querySelectorAll('#panel button, #panel input[type=range]')];
   let i = buttons.indexOf(document.activeElement);
   const slider = buttons[i] && buttons[i].type === 'range';
@@ -5242,7 +5377,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now;
   pollPad(dt); pollTouch(dt);
-  if (game.state === 'play') update(dt);
+  if (game.state === 'play') update(dt); else if (game.state === 'buy') tickBarrier(dt);
   if (game.state === 'menu') clearCorpses(); else if (game.state !== 'pause') updateCorpses(dt);
   updateBolts(dt);
   tracers = tracers.filter(t => { t.life -= dt; if (t.life > 0) return true; scene.remove(t.line); t.line.geometry.dispose(); t.line.material.dispose(); return false; });
