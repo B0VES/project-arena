@@ -23,6 +23,8 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
 #board{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;background:rgba(8,14,30,.88);border:1px solid #5ef2ff55;padding:14px 20px;min-width:420px;font-weight:bold;letter-spacing:1px;color:#dfe8ff}
 .endstats table{width:100%;border-collapse:collapse;margin:6px 0 10px}.endstats th{font-size:12px;color:#9fb0d0;text-align:right;padding:2px 8px}.endstats th:first-child,.endstats td:first-child{text-align:left}.endstats td{text-align:right;padding:3px 8px;border-top:1px solid #ffffff14}.endstats tr.blue td:first-child{color:#6fb4ff}.endstats tr.red td:first-child{color:#ff7a7a}.endstats tr.me td{background:#ffffff12}.endstats tr.gap td{border:0;height:6px;padding:0}
 #orbmark{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-100%);color:#d9a0ff;font-weight:bold;font-size:13px;letter-spacing:2px;text-align:center;text-shadow:0 0 6px #c36bff,0 1px 2px #000;line-height:1.1}
+.objmark{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-100%);font-weight:bold;font-size:13px;letter-spacing:2px;text-align:center;text-shadow:0 0 6px currentColor,0 1px 2px #000;line-height:1.1;white-space:nowrap}
+.objmark small{display:block;font-size:12px;color:#fff;letter-spacing:1px}
 #bombtimer{position:fixed;top:186px;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;font-weight:bold;font-size:26px;letter-spacing:3px;color:#ff5d3d;text-shadow:0 0 10px #ff3d1d,0 1px 2px #000}
 #bombtimer.hot{animation:bombhot .5s steps(2) infinite}@keyframes bombhot{50%{color:#fff}}
 #defuse{position:fixed;top:62%;left:50%;transform:translateX(-50%);width:300px;z-index:3;pointer-events:none;text-align:center;font-weight:bold;letter-spacing:2px;color:#fff;text-shadow:0 1px 2px #000}
@@ -194,7 +196,7 @@ body.touch #feed{top:calc(84px + env(safe-area-inset-top,0px));right:calc(10px +
 <div id="tr" class="hud"><button id="bRestart">Restart</button></div>
 <div class="hud" id="cross"></div><div class="hud" id="feed"></div><div class="hud" id="countdown" hidden></div>
 <div id="touchpad"><div id="stick"><i></i></div></div><div id="rotate">Turn your phone sideways to play</div>
-<div class="hud" id="kill"></div><div id="board" hidden></div><div id="bombtimer" hidden></div><div id="defuse" hidden><em></em><i></i></div><div id="orbmark" hidden>&#9660;<br>ORB</div>
+<div class="hud" id="kill"></div><div id="board" hidden></div><div id="bombtimer" hidden></div><div id="defuse" hidden><em></em><i></i></div><div id="orbmark" hidden>&#9660;<br>ORB</div><div id="objmarks"></div>
 <div class="hud" id="ar" hidden><i></i><b></b></div>
 <div class="hud" id="medals"></div>
 <div class="hud" id="tray"></div>
@@ -3171,8 +3173,8 @@ function rackTimer(k, x, y, z, color) {
   if (!k.timer) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 64;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    k.timer = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-    k.timer.scale.set(2.2, 1.1, 1); k.timer.renderOrder = 10; k.timer.position.set(x, y, z); k.timer.userData = { c, tex, last: -1 }; scene.add(k.timer);
+    k.timer = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+    k.timer.scale.set(0.11, 0.055, 1); k.timer.renderOrder = 10; k.timer.position.set(x, y, z); k.timer.userData = { c, tex, last: -1 }; scene.add(k.timer);
   }
   const t = k.timer, left = Math.ceil(k.wait), on = k.wait > 0 && k.wait <= RACK_SHOW && game.state !== 'menu';
   t.visible = on;
@@ -3183,17 +3185,26 @@ function rackTimer(k, x, y, z, color) {
   g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.strokeText(text, 64, 34);
   g.fillStyle = '#' + color.toString(16).padStart(6, '0'); g.fillText(text, 64, 34); t.userData.tex.needsUpdate = true;
 }
-/* a power weapon waiting on its rack: an orange marker floats over it, seen through walls, until someone takes it */
-const markerTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  g.lineJoin = 'round'; g.beginPath(); g.moveTo(10, 14); g.lineTo(54, 14); g.lineTo(32, 50); g.closePath();
-  g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.stroke(); g.fillStyle = '#ffa23d'; g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-})();
+/* a power weapon waiting on its rack: an orange marker floats over it, seen through walls, with how far away it is, until someone takes it */
 function rackMarker(k) {
-  if (!k.marker) { k.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTex, depthTest: false, transparent: true })); k.marker.scale.set(0.7, 0.7, 1); k.marker.renderOrder = 10; scene.add(k.marker); }
-  k.marker.visible = !(k.wait > 0) && k.show.visible && game.state !== 'menu';
-  k.marker.position.set(k.x, k.y + 2 + 0.12 * Math.sin(performance.now() / 300), k.z);
+  if (!k.marker) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    k.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+    k.marker.scale.set(0.11, 0.11, 1); /* the same size on screen however far away */ k.marker.renderOrder = 10; k.marker.userData = { c, tex, last: -1 }; scene.add(k.marker);
+  }
+  const m = k.marker; m.visible = !(k.wait > 0) && k.show.visible && game.state !== 'menu';
+  m.position.set(k.x, k.y + 2.1 + 0.12 * Math.sin(performance.now() / 300), k.z);
+  if (!m.visible) return;
+  const metres = Math.round(Math.hypot(player.pos.x - k.x, player.pos.y - k.y, player.pos.z - k.z));
+  if (m.userData.last === metres) return;
+  m.userData.last = metres;
+  const g = m.userData.c.getContext('2d'); g.clearRect(0, 0, 128, 128);
+  g.lineJoin = 'round'; g.beginPath(); g.moveTo(42, 20); g.lineTo(86, 20); g.lineTo(64, 54); g.closePath();
+  g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.stroke(); g.fillStyle = '#ffa23d'; g.fill();
+  g.font = 'bold 34px ui-monospace,Menlo,Consolas,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 7; g.strokeText(metres + 'm', 64, 88); g.fillText(metres + 'm', 64, 88);
+  m.userData.tex.needsUpdate = true;
 }
 /* it's back: a call-out, the announcer, and a beam of light over the spot for a few seconds */
 let beams = [];
@@ -4127,8 +4138,33 @@ function updateBombHud() {
   $('bombtimer').textContent = '\u26a0 BOMB DETONATES IN ' + Math.max(0, game.time).toFixed(1) + 's'; $('bombtimer').classList.toggle('hot', game.time < 10);
   if (!$('defuse').hidden) { $('defuse').querySelector('em').textContent = bomb.defuseT > 0 ? 'DEFUSING ' + Math.round(100 * bomb.defuseT / ROUND.defuse) + '%' : 'HOLD R OR ' + BUTTON_NAMES[padMap.reload].toUpperCase() + ' TO DEFUSE'; $('defuse').querySelector('i').style.width = (100 * bomb.defuseT / ROUND.defuse) + '%'; }
 }
+/* objective markers, seen through walls, each with how far away it is: the hill, the bomb, the orb,
+   the enemy flag, and your own flag once it has left its stand */
+function objectives() {
+  if (game.state !== 'play' || game.dead > 0) return [];
+  const at = (o, lift = 2.8) => o.carrier ? (o.carrier === player ? null : o.carrier.pos.clone().setY(o.carrier.pos.y + 2.6 * o.carrier.tier.size)) : o.pos.clone().setY(o.pos.y + lift);
+  const list = [];
+  if (mode === 'koth') list.push([hill.pos.clone().setY(hill.pos.y + 3.2), 'HILL', game.hillOwner === 0 ? '#5ea8ff' : game.hillOwner === 1 ? '#ff6b6b' : '#ffc93d']);
+  if (mode === 'ctf') { list.push([at(red), 'ENEMY FLAG', '#ff6b6b']); if (!atHome(blue)) list.push([at(blue), 'YOUR FLAG', '#5ea8ff']); }
+  if (mode === 'ball') list.push([at(core, 1.8), 'ORB', core.carrier ? (core.carrier.side ? '#ff9ad0' : '#a0d8ff') : '#d9a0ff']);
+  if (mode === 'breach' && !(game.roundOver > 0)) list.push([at(bomb, 1), bomb.planted ? 'BOMB ⚠' : 'BOMB', '#ff8a3d']);
+  return list.filter(o => o[0]);
+}
+function updateObjMarks() {
+  const box = $('objmarks'), list = objectives();
+  while (box.children.length < list.length) { const d = document.createElement('div'); d.className = 'objmark'; box.appendChild(d); }
+  [...box.children].forEach((el, i) => {
+    const o = list[i]; if (!o) { el.hidden = true; return; }
+    const [p, label, color] = o, metres = Math.round(p.clone().setY(p.y - 2).distanceTo(player.pos)), s = p.clone().project(camera);
+    el.hidden = s.z > 1 || Math.abs(s.x) > 1.2 || Math.abs(s.y) > 1.2;
+    if (el.hidden) return;
+    el.style.left = ((s.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - s.y) / 2 * innerHeight) + 'px'; el.style.color = color;
+    const html = '\u25bc<br>' + label + '<small>' + metres + 'm</small>';
+    if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = '&#9660;<br>' + label + '<small>' + metres + 'm</small>'; }
+  });
+}
 function updateHud() {
-  updateOrbMark(); updateKit(); updateBombHud();
+  $('orbmark').hidden = true; updateObjMarks(); updateKit(); updateBombHud();
   const board = game.state === 'play' && !!game.board; $('board').hidden = !board; if (board) drawBoard();
   const t = Math.ceil(game.time || 0);
   $('time').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
