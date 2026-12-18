@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.41';
+const VERSION = 'Beta v0.4.42';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -1955,7 +1955,7 @@ const BOLT_TINTS = [0x7cc8ff, 0x9fe0ff, 0xffe680, 0xfff2b0].map(c => new THREE.M
 let bolts = [];
 const XBOW_GLOW = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
 /* the crossbow bolt drops a little as it flies: traced in short steps against walls and bodies */
-const XBOW_ARC = { speed: 75, grav: 9, step: 0.02, max: 140 };
+const XBOW_ARC = { speed: 60, grav: 14, step: 0.02, max: 140 };
 function arcTrace(o, d, bodies) {
   const p = o.clone(), v = d.clone().multiplyScalar(XBOW_ARC.speed), pts = [o.clone()];
   let travelled = 0;
@@ -4471,7 +4471,7 @@ const RETICLES = [
 ];
 function xbowDrops() {
   const px = m => { const t = m / XBOW_ARC.speed, drop = 0.5 * XBOW_ARC.grav * t * t; return Math.atan(drop / m) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * innerHeight / 2; };
-  return [25, 50, 75].map((m, i) => { const y = Math.max(4 + i * 7, px(m)).toFixed(1), w = 9 - i * 2; return '<path d="M' + -w + ' ' + y + 'H' + w + '"/><text x="' + (w + 4) + '" y="' + (+y + 3) + '" font-size="8" fill="currentColor" stroke="none">' + m + '</text>'; }).join('');
+  return [25, 50, 75].map((m, i) => { const y = Math.max(4 + i * 7, px(m)).toFixed(1), w = 9 - i * 2; return '<path d="M' + -w + ' ' + y + 'H' + w + '"/>'; }).join('');
 }
 let reticleKey = '';
 function drawReticle() {
