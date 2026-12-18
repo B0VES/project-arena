@@ -297,7 +297,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.50';
+const VERSION = 'Beta v0.4.51';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -1255,7 +1255,7 @@ function updatePickups(dt) {
   for (const k of pickups) {
     k.show.rotation.y += dt * 1.5;
     const big = POWER_GUNS.includes(k.type);
-    if (big) { rackTimer(k, k.x, k.y + 2.2, k.z, 0xffa23d); rackMarker(k); }
+    if (big) { rackTimer(k, k.x, k.y + 2.1, k.z, 0xffa23d, true); rackMarker(k); }
     if (k.wait > 0) { k.wait -= dt; if (k.wait <= 0) k.show.visible = true; } /* power weapons come back quietly: the marker and countdown say it all */
   }
   scavenge();
@@ -3561,21 +3561,25 @@ function say(text, always = false) { /* always: also once the match is over (vic
 /* power weapons and power-ups: the last 30 seconds count down above the rack, and everyone hears when one comes back.
    Only racks: a gun someone dropped gets neither */
 const POWER_GUNS = [SNIPER, ROCKET, XBOW], RACK_SHOW = 30;
-function rackTimer(k, x, y, z, color) {
+function rackTimer(k, x, y, z, color, icon = false) { /* icon: a power weapon keeps its HUD icon over the countdown, laid out like its marker */
   if (!k.timer) {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const c = document.createElement('canvas'); c.width = icon ? 256 : 128; c.height = icon ? 104 : 64;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     k.timer = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
-    k.timer.scale.set(0.11, 0.055, 1); k.timer.renderOrder = 10; k.timer.position.set(x, y, z); k.timer.userData = { c, tex, last: -1 }; scene.add(k.timer);
+    if (icon) k.timer.scale.set(0.16, 0.065, 1); else k.timer.scale.set(0.11, 0.055, 1);
+    k.timer.renderOrder = 10; k.timer.position.set(x, y, z); k.timer.userData = { c, tex, last: -1 }; scene.add(k.timer);
   }
   const t = k.timer, left = Math.ceil(k.wait), on = k.wait > 0 && k.wait <= RACK_SHOW && game.state !== 'menu';
   t.visible = on;
-  if (!on || t.userData.last === left) return;
-  t.userData.last = left;
-  const g = t.userData.c.getContext('2d'), text = ':' + String(left).padStart(2, '0');
-  g.clearRect(0, 0, 128, 64); g.font = 'bold 46px ui-monospace,Menlo,Consolas,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.strokeText(text, 64, 34);
-  g.fillStyle = '#' + color.toString(16).padStart(6, '0'); g.fillText(text, 64, 34); t.userData.tex.needsUpdate = true;
+  const img = icon ? iconImg(k.type) : null, ready = !!img && img.complete && img.naturalWidth > 0;
+  if (!on || (t.userData.last === left && t.userData.ready === ready)) return;
+  t.userData.last = left; t.userData.ready = ready;
+  const g = t.userData.c.getContext('2d'), text = ':' + String(left).padStart(2, '0'), W = t.userData.c.width, H = t.userData.c.height;
+  g.clearRect(0, 0, W, H);
+  if (ready) { g.save(); g.shadowColor = '#0b1020'; g.shadowBlur = 0; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { g.shadowOffsetX = dx; g.shadowOffsetY = dy; g.drawImage(img, 88, 4, 80, 29); } g.restore(); g.drawImage(img, 88, 4, 80, 29); }
+  g.font = 'bold ' + (icon ? 40 : 46) + 'px ui-monospace,Menlo,Consolas,monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#0b1020'; g.strokeText(text, W / 2, icon ? 70 : 34);
+  g.fillStyle = '#' + color.toString(16).padStart(6, '0'); g.fillText(text, W / 2, icon ? 70 : 34); t.userData.tex.needsUpdate = true;
 }
 /* a power weapon waiting on its rack: its HUD icon floats over it, seen through walls, with how far away it is, until someone takes it */
 const iconImgs = {};
