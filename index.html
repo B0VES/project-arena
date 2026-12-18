@@ -324,7 +324,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.70';
+const VERSION = 'Beta v0.4.72';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -1044,7 +1044,7 @@ function useGear() {
   else if (g.type === 'grapple') grapple();
 }
 /* the grapple hook: aimed at a weapon or equipment, it reels it in to your feet; aimed at a surface, it pulls you there */
-const GRAPPLE = { range: 35, speed: 24, cone: 0.996, wait: 0.6, time: 4, reel: 12, minLen: 2.5, pull: 11, steer: 15, look: 7, drag: 0.12, max: 30 };
+const GRAPPLE = { range: 35, speed: 24, cone: 0.996, wait: 0.6, time: 6, reel: 14, minLen: 2.5, pull: 24, grav: 0.7, steer: 18, look: 9, drag: 0.03, max: 40, stuck: 0.9, carry: 1.2, airDrag: 0.25 }; /* carry: how much of the swing's speed you keep when you let go */
 const grapLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x3dffd0 }));
 grapLine.frustumCulled = false; grapLine.visible = false; scene.add(grapLine);
 function cable(to, time) { game.cable = { to: to.clone(), t: time }; }
@@ -1093,7 +1093,7 @@ function updateGrapple(dt, pressed, mx = 0, mz = 0) {
   const spent = () => { if (game.gear.type === 'grapple' && game.gear.charges <= 0) useUp(); };
   const overTop = () => { const ledge = findLedge(toward, 1.5) || findLedge(null, 1.5); if (!ledge) return false; game.grap = null; spent(); game.clamb = { t: 0, from: p.clone(), to: ledge }; player.vy = 0; beep(180, 0.15, 'triangle'); return true; };
   /* letting go keeps the swing's momentum: it carries you on through the air */
-  const fling = up => { game.grap = null; spent(); game.fling = { x: g.v.x, z: g.v.z }; player.vy = Math.max(g.v.y, 0) + up; };
+  const fling = up => { game.grap = null; spent(); game.fling = { x: g.v.x * GRAPPLE.carry, z: g.v.z * GRAPPLE.carry }; player.vy = Math.max(g.v.y * GRAPPLE.carry, 0) + up; };
   if (dist < 3 && g.to.y - p.y < CFG.clamberReach + 0.6 && overTop()) return;
   const done = () => { if (!overTop()) fling(0); };
   if (pressed && overTop()) return;
@@ -1103,8 +1103,8 @@ function updateGrapple(dt, pressed, mx = 0, mz = 0) {
   const v = g.v, u = to.clone().divideScalar(dist || 1);
   g.len = Math.max(GRAPPLE.minLen, g.len - GRAPPLE.reel * dt);
   const ml = Math.hypot(mx, mz), look = camera.getWorldDirection(new THREE.Vector3());
-  v.y -= CFG.gravity * dt;
-  v.addScaledVector(u, GRAPPLE.pull * dt);
+  v.y -= CFG.gravity * GRAPPLE.grav * dt; /* the rope carries some of your weight */
+  v.addScaledVector(u, GRAPPLE.pull * dt); /* a strong, steady pull toward the hook */
   if (ml > 0.01) { v.x += mx / ml * GRAPPLE.steer * dt; v.z += mz / ml * GRAPPLE.steer * dt; }
   v.addScaledVector(look, GRAPPLE.look * dt);
   const out = v.dot(u); /* the rope is taut: no moving away from the hook, only round it */
@@ -1114,9 +1114,13 @@ function updateGrapple(dt, pressed, mx = 0, mz = 0) {
   if (v.length() > GRAPPLE.max) v.setLength(GRAPPLE.max);
   player.vy = v.y + CFG.gravity * dt; physics(player, v.x * dt, v.z * dt, dt);
   /* walls and floors soak up the part of the swing they block */
-  if (dt > 0) { if (Math.abs(p.x - bx) < Math.abs(v.x * dt) * 0.5) v.x = 0; if (Math.abs(p.z - bz) < Math.abs(v.z * dt) * 0.5) v.z = 0; if (player.grounded && v.y < 0) v.y = 0; }
+  if (dt > 0) { /* a corner or wall in the way: lose only the blocked part, and turn some of it toward the hook so you carry on round */
+    const keep = v.length();
+    if (Math.abs(p.x - bx) < Math.abs(v.x * dt) * 0.5) v.x = 0; if (Math.abs(p.z - bz) < Math.abs(v.z * dt) * 0.5) v.z = 0; if (player.grounded && v.y < 0) v.y = 0;
+    const lost = keep - v.length(); if (lost > 0.5) v.addScaledVector(u, lost * 0.5);
+  }
   game.vx = v.x; game.vz = v.z;
-  if (Math.hypot(p.x - bx, p.y - by, p.z - bz) < 0.5 * dt) { if ((g.still += dt) > 0.4) return done(); } else g.still = 0;
+  if (Math.hypot(p.x - bx, p.y - by, p.z - bz) < 0.5 * dt) { if ((g.still += dt) > GRAPPLE.stuck) return done(); } else g.still = 0;
 }
 let covers = [];
 function placeCover() {
@@ -3637,7 +3641,7 @@ function updatePlayer(dt) {
     game.slideT -= dt; if (game.slideT <= 0) endSlide();
   } else { const fl = game.fling; physics(player, ax * speed + (fl ? fl.x * dt : 0), az * speed + (fl ? fl.z * dt : 0), dt); }
   /* momentum from a grapple swing: holds in the air, bleeds off fast on the ground */
-  if (game.fling) { const k = Math.exp(-(player.grounded ? 9 : 0.5) * dt); game.fling.x *= k; game.fling.z *= k; if (dashing || game.launch || game.ladder || game.kickT > 0 || Math.hypot(game.fling.x, game.fling.z) < 0.5) game.fling = null; }
+  if (game.fling) { const k = Math.exp(-(player.grounded ? 9 : GRAPPLE.airDrag) * dt); /* swing speed carries a long way through the air */ game.fling.x *= k; game.fling.z *= k; if (dashing || game.launch || game.ladder || game.kickT > 0 || Math.hypot(game.fling.x, game.fling.z) < 0.5) game.fling = null; }
 }
 /* ---------- capture the flag ---------- */
 let mode = 'firefight'; /* or 'slayer' (team), or 'ctf' */
