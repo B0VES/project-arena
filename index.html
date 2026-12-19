@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.5.9';
+const VERSION = 'Beta v0.6.0';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -857,7 +857,7 @@ function buildHighgate() {
   }
   /* scaffolding: narrow plank walks high up the sides, with only a few boards to hide behind. Quick routes, but you're out in the open */
   {
-    const PLANK = 0x8a6a45, BOARD = 0x9a7b50, poleMat = mat(0x5a5f66), railMat = mat(0x8c9198);
+    const PLANK = 0x8a6a45, BOARD = 0x9a7b50, E = 0.58, runs = [], poleMat = mat(0x5a5f66), railMat = mat(0x8c9198);
     const walk = (x0, z0, x1, z1, y, covers = []) => { /* map units; a straight run along x or z, 1.2 wide */
       const alongX = z0 === z1, len = Math.abs(alongX ? x1 - x0 : z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       overhead(solid(cx, cz, alongX ? len : 1.2, alongX ? 1.2 : len, 0.15, PLANK, y - 0.15));
@@ -865,7 +865,7 @@ function buildHighgate() {
       for (let i = 0; i <= n; i++) {
         const t = i / n, px = M(x0 + (x1 - x0) * t), pz = M(z0 + (z1 - z0) * t);
         for (const sd of [-1, 1]) {
-          const ox = alongX ? 0 : sd * M(0.55), oz = alongX ? sd * M(0.55) : 0;
+          const ox = alongX ? 0 : sd * M(E), oz = alongX ? sd * M(E) : 0;
           mesh(new THREE.CylinderGeometry(0.05, 0.05, y + 1, 6), poleMat, px + ox, (y + 1) / 2, pz + oz);
           if (i < n && i % 2 === 0) { /* a diagonal brace in every other bay */
             const b = mesh(boxGeo(0.05, Math.hypot(M(len / n), y - 0.2), 0.05), poleMat, px + ox + (alongX ? M(len / n) / 2 * Math.sign(x1 - x0) : 0), (y - 0.2) / 2, pz + oz + (alongX ? 0 : M(len / n) / 2 * Math.sign(z1 - z0)));
@@ -874,10 +874,12 @@ function buildHighgate() {
           }
         }
       }
-      for (const sd of [-1, 1]) for (const hy of [y + 1, y * 0.5]) /* hand rail, and a ledger halfway down */
-        mesh(boxGeo(alongX ? M(len) : 0.05, 0.05, alongX ? 0.05 : M(len)), railMat, M(cx) + (alongX ? 0 : sd * M(0.55)), hy, M(cz) + (alongX ? sd * M(0.55) : 0));
+      for (const sd of [-1, 1]) /* a ledger halfway down */
+        mesh(boxGeo(alongX ? M(len) : 0.05, 0.05, alongX ? 0.05 : M(len)), railMat, M(cx) + (alongX ? 0 : sd * M(E)), y * 0.5, M(cz) + (alongX ? sd * M(E) : 0));
+      runs.push({ alongX, y, cx, cz, a0: Math.min(alongX ? x0 : z0, alongX ? x1 : z1), a1: Math.max(alongX ? x0 : z0, alongX ? x1 : z1),
+        x0: alongX ? Math.min(x0, x1) : cx - 0.6, x1: alongX ? Math.max(x0, x1) : cx + 0.6, z0: alongX ? cz - 0.6 : Math.min(z0, z1), z1: alongX ? cz + 0.6 : Math.max(z0, z1) });
       for (const [a, b, sd] of covers) { /* boards along one side: the only cover up there */
-        const ca = alongX ? cx : cx + sd * 0.55, cb = alongX ? cz + sd * 0.55 : cz;
+        const ca = alongX ? cx : cx + sd * E, cb = alongX ? cz + sd * E : cz;
         overhead(solid(alongX ? (a + b) / 2 : ca, alongX ? cb : (a + b) / 2, alongX ? Math.abs(b - a) : 0.12, alongX ? 0.12 : Math.abs(b - a), 1.0, BOARD, y));
       }
     };
@@ -889,6 +891,25 @@ function buildHighgate() {
     /* east: off the station roof, round the alley, and onto the east end of the curtain wall */
     walk(23, -7, 37.8, -7, 3.5, [[27, 29, -1]]);
     walk(37.2, -7.6, 37.2, -16.9, 3.5, [[-13, -11, -1]]);
+    /* hand rails you can't walk through, with gaps where one walk meets another */
+    for (const run of runs) for (const sd of [-1, 1]) {
+      const line = (run.alongX ? run.cz : run.cx) + sd * E;
+      let spans = [[run.a0, run.a1]];
+      for (const o of runs) {
+        if (o === run) continue;
+        const [p0, p1, q0, q1] = run.alongX ? [o.z0, o.z1, o.x0, o.x1] : [o.x0, o.x1, o.z0, o.z1];
+        if (line < p0 - 0.05 || line > p1 + 0.05) continue;
+        spans = spans.flatMap(([a, b]) => [[a, Math.min(b, q0 - 0.05)], [Math.max(a, q1 + 0.05), b]]).filter(([a, b]) => b - a > 0.2);
+      }
+      for (const [a, b] of spans) {
+        const m = (a + b) / 2, L = b - a;
+        overhead(solids[solids.push(run.alongX
+          ? { x0: M(a), x1: M(b), y0: run.y, y1: run.y + 1.05, z0: M(line) - 0.04, z1: M(line) + 0.04 }
+          : { x0: M(line) - 0.04, x1: M(line) + 0.04, y0: run.y, y1: run.y + 1.05, z0: M(a), z1: M(b) }) - 1]);
+        mesh(boxGeo(run.alongX ? M(L) : 0.06, 0.06, run.alongX ? 0.06 : M(L)), railMat, run.alongX ? M(m) : M(line), run.y + 1, run.alongX ? M(line) : M(m));
+        mesh(boxGeo(run.alongX ? M(L) : 0.04, 0.04, run.alongX ? 0.04 : M(L)), railMat, run.alongX ? M(m) : M(line), run.y + 0.5, run.alongX ? M(line) : M(m)); /* mid rail */
+      }
+    }
   }
   /* the train stop: a raised platform beside the line, with a bulletproof glass shelter you can see through but not shoot through */
   {
