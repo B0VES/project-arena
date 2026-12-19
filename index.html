@@ -339,7 +339,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.6.9';
+const VERSION = 'Beta v0.7.0';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2640,7 +2640,7 @@ function goFull() { /* phones: fill the screen and stay sideways, where the brow
 const speedTip = '<p class="tip"><b>Running slow?</b> Turn on graphics acceleration in your browser, then restart it.<br>Brave: <code>brave://settings/system</code> &middot; Chrome: <code>chrome://settings/system</code> &middot; Edge: <code>edge://settings/system</code></p>';
 function menu() {
   game.state = 'menu'; settingsBack = null; if (document.pointerLockElement) document.exitPointerLock();
-  show('Project Arena', '<p>Sci-fi arena combat.</p>' + rankBox(career.xp), [['Play', playMenu], ['Career', careerMenu], ['Armory', armoryMenu], ['How to play', howToMenu], ['Settings', () => settingsMenu(menu)]]);
+  show('Project Arena', '<p>Sci-fi inspired, 3v3 arena shooter.</p>' + rankBox(career.xp), [['Play', playMenu], ['Career', careerMenu], ['Armory', armoryMenu], ['How to play', howToMenu], ['Settings', () => settingsMenu(menu)]]);
   $('panel').className = 'title';
   $('panel').insertAdjacentHTML('beforeend', speedTip);
   $('panel').insertAdjacentHTML('beforeend', '<div class="credit">Work in progress by Masi Boves \u00b7 ' + VERSION + '</div>');
