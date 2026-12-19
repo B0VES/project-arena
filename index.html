@@ -25,6 +25,8 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
 #orbmark{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-100%);color:#d9a0ff;font-weight:bold;font-size:13px;letter-spacing:2px;text-align:center;text-shadow:0 0 6px #c36bff,0 1px 2px #000;line-height:1.1}
 .objmark{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-100%);font-weight:bold;font-size:13px;letter-spacing:2px;text-align:center;text-shadow:0 0 6px currentColor,0 1px 2px #000;line-height:1.1;white-space:nowrap}
 .objmark small{display:block;font-size:12px;color:#fff;letter-spacing:1px}
+.nametag{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-100%);font-weight:bold;font-size:13px;letter-spacing:1px;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000}
+.netteams{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.netteam{min-width:9em;padding:4px 12px;border-radius:6px;background:rgba(255,255,255,.05)}.netteam h3{margin:4px 0}.netteam.b h3{color:#6fb4ff}.netteam.r h3{color:#ff7a7a}.netteam ul{list-style:none;padding:0;margin:4px 0}.netteam li.me{font-weight:bold}.netteam li.bot{opacity:.5;font-style:italic}.netteam small{opacity:.7}
 #bombtimer{position:fixed;top:186px;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;font-weight:bold;font-size:26px;letter-spacing:3px;color:#ff5d3d;text-shadow:0 0 10px #ff3d1d,0 1px 2px #000}
 #bombtimer.hot{animation:bombhot .5s steps(2) infinite}@keyframes bombhot{50%{color:#fff}}
 #defuse{position:fixed;top:62%;left:50%;transform:translateX(-50%);width:300px;z-index:3;pointer-events:none;text-align:center;font-weight:bold;letter-spacing:2px;color:#fff;text-shadow:0 1px 2px #000}
@@ -244,7 +246,7 @@ body.touch #bars{transform:scale(.36)}
 <div id="tr" class="hud"><button id="bRestart">Restart</button></div>
 <div class="hud" id="cross"></div><div class="hud" id="feed"></div><div class="hud" id="countdown" hidden></div>
 <div id="touchpad"><div id="stick"><i></i></div></div><div id="rotate">Turn your phone sideways to play</div>
-<div class="hud" id="kill"></div><div id="board" hidden></div><div id="bombtimer" hidden></div><div id="defuse" hidden><em></em><i></i></div><div id="plant" hidden><em></em><span><i></i><b></b></span></div><div id="orbmark" hidden>&#9660;<br>ORB</div><div id="objmarks"></div>
+<div class="hud" id="kill"></div><div id="board" hidden></div><div id="bombtimer" hidden></div><div id="defuse" hidden><em></em><i></i></div><div id="plant" hidden><em></em><span><i></i><b></b></span></div><div id="orbmark" hidden>&#9660;<br>ORB</div><div id="objmarks"></div><div id="nametags"></div>
 <div class="hud" id="ar" hidden><i></i><b></b></div>
 <div class="hud" id="medals"></div>
 <div class="hud" id="tray"></div>
@@ -339,7 +341,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.2';
+const VERSION = 'Beta v0.7.3';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -5343,8 +5345,8 @@ function update(dt) {
     else { game.burst--; game.burstT = 0.07; fireRound(); }
   }
   if (game.state === 'play' && teamMode()) updateTeams(dt);
-  if (game.state === 'play' && ctfLike()) updateCTF(dt);
-  if (game.state === 'play' && mode === 'koth') updateKOTH(dt);
+  if (game.state === 'play' && ctfLike()) { if (NET.client) netCTFClient(); else updateCTF(dt); } /* online, the host runs the objective */
+  if (game.state === 'play' && mode === 'koth' && !NET.client) updateKOTH(dt);
   if (game.state === 'play' && mode === 'ball') updateBall(dt);
   if (game.state === 'play' && mode === 'breach') updateBreach(dt);
   if (game.state === 'play') updateEnemies(dt);
@@ -5591,9 +5593,34 @@ function updateObjMarks() {
     if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = '&#9660;<br>' + label + '<small>' + metres + 'm</small>'; }
   });
 }
+/* online: each real player's name floats over their head. Team mates always (out to 80 m), enemies only while you can see them */
+function updateNameTags() {
+  const box = $('nametags'), list = [];
+  if (NET.on && game.state === 'play') {
+    const eye = camera.getWorldPosition(new THREE.Vector3()), now = performance.now();
+    for (const e of allies.concat(enemies)) {
+      if (!e.human || e.dead || !e.g.visible) continue;
+      const head = e.pos.clone().setY(e.pos.y + 2.25 * ((e.tier && e.tier.size) || 1)), d = head.distanceTo(eye);
+      if (d > (e.side ? 45 : 80)) continue;
+      if (e.side) { /* enemies: only with a clear line to their head, checked a few times a second */
+        if (!(now - (e.tagT || 0) < 150)) { e.tagT = now; const to = head.clone().sub(eye).normalize(); e.tagSeen = rayWorld(eye, to, d) >= d - 0.3; }
+        if (!e.tagSeen) continue;
+      }
+      list.push([head, e.name || 'Player', e.side ? '#ff8a8a' : '#8cc4ff']);
+    }
+  }
+  while (box.children.length < list.length) { const d = document.createElement('div'); d.className = 'nametag'; box.appendChild(d); }
+  [...box.children].forEach((el, i) => {
+    const o = list[i]; if (!o) { el.hidden = true; return; }
+    const s = o[0].clone().project(camera);
+    el.hidden = s.z > 1 || Math.abs(s.x) > 1.1 || Math.abs(s.y) > 1.1; if (el.hidden) return;
+    el.style.left = ((s.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - s.y) / 2 * innerHeight) + 'px'; el.style.color = o[2];
+    if (el.textContent !== o[1]) el.textContent = o[1];
+  });
+}
 function updateHud() {
   $('cash').hidden = mode !== 'breach' || game.state === 'menu'; if (!$('cash').hidden) $('cash').textContent = '$' + cashOf('you').toLocaleString() + (game.barrier > 0 || (game.buyT > 0 && inBase()) ? ' · ' + kn('buy') + ' TO BUY · ' + buyLeft() + 's' : game.buyT > 0 ? ' · BUY IN YOUR END · ' + buyLeft() + 's' : '');
-  $('orbmark').hidden = true; updateObjMarks(); updateKit(); updateBombHud();
+  $('orbmark').hidden = true; updateObjMarks(); updateNameTags(); updateKit(); updateBombHud();
   const board = game.state === 'play' && !!game.board; $('board').hidden = !board; if (board) drawBoard();
   const t = Math.ceil(game.time || 0);
   $('time').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
@@ -6069,7 +6096,7 @@ startLevel(1); game.state = 'menu'; keyHints(); menu();
    PeerJS only introduces the browsers; after that they talk to each other directly over WebRTC.
    The host runs the match: bots, score, clock and the end. Each player moves and aims for themselves and
    tells the host where they are; whoever fires decides what they hit, and the owner of whoever was hit
-   takes the damage (the host for bots and itself, each player for themselves). Team Slayer only, for now. */
+   takes the damage (the host for bots and itself, each player for themselves). Team Slayer, King of the Hill and Capture the Flag; the host runs the objective and sends its state in each snapshot. */
 const NET_PREFIX = 'project-arena-', NET_RATE = 50, NET_MAX = 6;
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const netSideView = s => NET.mirror ? 1 - s : s; /* a side as this player sees it: your own team is always blue */
@@ -6095,22 +6122,41 @@ function netLeave(note) {
 }
 const netNameField = () => '<p><label>Your name <input id="netname" maxlength="14" value="' + esc(netName() || 'Player') + '" style="font:inherit;padding:4px 8px;width:12em"></label></p>';
 const readName = () => { const v = (($('netname') || {}).value || '').trim().slice(0, 14) || 'Player'; try { localStorage.setItem('netName', v); } catch (e) {} return v; };
-const teamList = () => '<ul>' + NET.players.map(p => '<li><b style="color:' + (p.team ? '#ff7a7a' : '#6fb4ff') + '">' + (p.team ? 'RED' : 'BLUE') + '</b> \u00b7 ' + esc(p.name) + (p.cid === NET.cid ? ' (you)' : '') + '</li>').join('') + '</ul><p><small>Empty places on each team are filled with bots, up to 3 a side.</small></p>';
+/* the modes that work online: the host runs the objective and tells everyone where it stands */
+const NET_MODES = [['slayer', 'Team Slayer'], ['koth', 'King of the Hill'], ['ctf', 'Capture the Flag']], NET_TEAM_MAX = 3;
+const netModeName = m => (NET_MODES.find(x => x[0] === m) || NET_MODES[0])[1];
+const teamCount = t => NET.players.filter(p => p.team === t).length;
+const teamList = () => '<div class="netteams">' + [0, 1].map(t => '<div class="netteam ' + (t ? 'r' : 'b') + '"><h3>' + (t ? 'RED' : 'BLUE') + ' <small>' + teamCount(t) + '/' + NET_TEAM_MAX + '</small></h3><ul>' +
+  (NET.players.filter(p => p.team === t).map(p => '<li' + (p.cid === NET.cid ? ' class="me"' : '') + '>' + esc(p.name) + (p.cid === 'H' ? ' <small>host</small>' : '') + (p.cid === NET.cid ? ' <small>you</small>' : '') + '</li>').join('') || '<li class="bot">bots only</li>') + '</ul></div>').join('') +
+  '</div><p><small>Empty places on each team are filled with bots, up to 3 a side.</small></p>';
+/* Join Blue / Join Red, for whichever team you are not on yet */
+const teamButtons = pick => { const mine = (NET.players.find(p => p.cid === NET.cid) || {}).team; return [0, 1].filter(t => t !== mine).map(t => [teamCount(t) >= NET_TEAM_MAX ? (t ? 'Red' : 'Blue') + ' is full' : 'Join ' + (t ? 'Red' : 'Blue'), () => { if (teamCount(t) < NET_TEAM_MAX) pick(t); }]); };
+/* the host's map and mode pickers, as rows of toggle buttons; everyone else just sees the choice */
+const roomSetup = () => NET.host
+  ? '<h2>Map</h2><div class="maps">' + MAPS.map((n, i) => '<button class="mapbtn netmap' + (i === MAP_ID ? ' on' : '') + '" data-map="' + i + '">' + n + '</button>').join('') + '</div><h2>Mode</h2><div class="maps">' + NET_MODES.map(([m, n]) => '<button class="mapbtn netmode' + (m === NET.mode ? ' on' : '') + '" data-mode="' + m + '">' + n + '</button>').join('') + '</div>'
+  : '<p class="mapname"><b>' + esc(netModeName(NET.mode)).toUpperCase() + '</b> \u00b7 ' + esc(MAP_NAME) + '</p>';
 
 /* ---------- the host's side ---------- */
 function onlineMenu() {
   settingsBack = playMenu;
-  show('Play online', '<p>Play Team Slayer on <b>' + esc(MAP_NAME) + '</b> with friends. One of you hosts and shares the code; the others join with it. Up to 6 players, 3 a side.</p>' + netNameField() +
+  show('Play online', '<p>Play with friends. One of you hosts and shares the code; the others join with it. In the room the host picks the map and mode (Team Slayer, King of the Hill or Capture the Flag), and everyone picks a team. Up to 6 players, 3 a side.</p>' + netNameField() +
     '<p><label>Room code <input id="netcode" maxlength="4" style="font:inherit;padding:4px 8px;width:5em;text-transform:uppercase"></label></p>',
     [['Host a match', () => hostMatch(readName())], ['Join with code', () => joinMatch((($('netcode') || {}).value || '').trim().toUpperCase(), readName())], ['Back', playMenu]]);
 }
-async function hostMatch(name) {
+/* again: coming back after a map switch, keep the same code, mode and team so friends can follow */
+async function hostMatch(name, again) {
   show('Hosting\u2026', '<p>Setting up your room\u2026</p>', [['Cancel', () => netLeave() || onlineMenu()]]);
   let Peer; try { Peer = await loadPeer(); } catch (e) { show('Play online', '<p class="why">' + esc(e.message) + '</p>', [['Back', onlineMenu]]); return; }
-  const code = netCode(), peer = new Peer(NET_PREFIX + code, peerOpts());
-  Object.assign(NET, { on: true, host: true, client: false, peer, code, name, cid: 'H', team: 0, conns: [], players: [{ cid: 'H', name, team: 0 }], seq2: 0 });
+  const code = again && again.code || netCode(), peer = new Peer(NET_PREFIX + code, peerOpts());
+  const mode0 = again && NET_MODES.some(x => x[0] === again.mode) ? again.mode : NET.mode && NET_MODES.some(x => x[0] === NET.mode) ? NET.mode : 'slayer';
+  Object.assign(NET, { on: true, host: true, client: false, peer, code, name, cid: 'H', team: 0, mode: mode0, conns: [], players: [{ cid: 'H', name, team: again && again.team ? 1 : 0 }], seq2: 0 });
   peer.on('open', () => hostLobby());
-  peer.on('error', err => { if (err.type === 'unavailable-id') { peer.destroy(); hostMatch(name); } else { netLeave(); show('Play online', '<p class="why">Could not host: ' + esc(err.type || err.message) + '</p>', [['Back', onlineMenu]]); } });
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id') { /* the old room may take a moment to close after a reload: keep trying for the same code, then take a new one */
+      peer.destroy(); const tries = (again && again.tries || 0) + 1;
+      if (again && again.code && tries < 10) setTimeout(() => hostMatch(name, Object.assign({}, again, { tries })), 1000); else hostMatch(name, again ? Object.assign({}, again, { code: null }) : null);
+    } else { netLeave(); show('Play online', '<p class="why">Could not host: ' + esc(err.type || err.message) + '</p>', [['Back', onlineMenu]]); }
+  });
   peer.on('connection', conn => {
     conn.on('open', () => {
       if (NET.players.length >= NET_MAX || game.state === 'play') { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); return; }
@@ -6123,19 +6169,34 @@ async function hostMatch(name) {
 function hostLobby() {
   if (!NET.host) return;
   game.state = 'menu';
-  show('Your room', '<p class="final" style="letter-spacing:8px">' + NET.code + '</p><p>Friends choose Play, then Play online, and join with this code.</p><h2>Players</h2>' + teamList() + '<p>Team Slayer \u00b7 ' + esc(MAP_NAME) + '</p>',
-    [['Start match', hostStart], ['Leave', () => { netSend({ t: 'bye' }); netLeave(); onlineMenu(); }]]);
+  show('Your room', '<p class="final" style="letter-spacing:8px">' + NET.code + '</p><p>Friends choose Play, then Play online, and join with this code.</p>' + roomSetup() + '<h2>Teams</h2>' + teamList(),
+    [['Start match', hostStart], ...teamButtons(t => hostSetTeam('H', t)), ['Leave', () => { netSend({ t: 'bye' }); netLeave(); onlineMenu(); }]]);
+  $('panel').querySelectorAll('.netmap').forEach(b => { b.onclick = () => { if (+b.dataset.map !== MAP_ID) hostSwitchMap(+b.dataset.map); }; });
+  $('panel').querySelectorAll('.netmode').forEach(b => { b.onclick = () => { NET.mode = b.dataset.mode; netLobby(); hostLobby(); }; });
+}
+const netLobby = () => netSend({ t: 'lobby', players: NET.players, mode: NET.mode, map: MAP_ID });
+function hostSetTeam(cid, t) { /* anyone can switch to a team with a free place */
+  const p = NET.players.find(q => q.cid === cid); if (!p || (t !== 0 && t !== 1) || p.team === t || teamCount(t) >= NET_TEAM_MAX || game.state === 'play') return;
+  p.team = t; netLobby(); if (game.state !== 'play') hostLobby();
+}
+function hostSwitchMap(next) { /* the map is built when the page loads: tell everyone to follow, then reload and reopen the room with the same code */
+  netSend({ t: 'map', map: next });
+  try { localStorage.setItem('mapId', next); sessionStorage.setItem('nethost', JSON.stringify({ code: NET.code, name: NET.name, mode: NET.mode, team: (NET.players.find(p => p.cid === 'H') || {}).team || 0 })); } catch (e) {}
+  show('Loading ' + MAPS[next], '<p>Building the map. Everyone in the room follows you there.</p>', []);
+  setTimeout(() => { try { NET.peer.destroy(); } catch (e) {} location.reload(); }, 400);
 }
 function hostData(conn, m) {
   if (m.t === 'join') {
     const p = { cid: conn.cid, name: String(m.name || 'Player').slice(0, 14), team: null };
-    NET.players.push(p); const count = t => NET.players.filter(q => q.team === t).length; p.team = count(1) < count(0) ? 1 : 0;
+    p.team = (m.team === 0 || m.team === 1) && teamCount(m.team) < NET_TEAM_MAX ? m.team : teamCount(1) < teamCount(0) ? 1 : 0; /* their pick if it has room, else the smaller team */
+    NET.players.push(p);
     conn.send({ t: 'hello', cid: conn.cid, map: MAP_ID });
-    netSend({ t: 'lobby', players: NET.players });
+    netLobby();
     if (game.state === 'menu') hostLobby();
     return;
   }
   const p = NET.players.find(q => q.cid === conn.cid); if (!p) return;
+  if (m.t === 'team') return hostSetTeam(p.cid, m.team);
   if (m.t === 'me') return hostMe(p, m);
   if (m.t === 'hit') return hostHit(p, m);
   if (m.t === 'died') return hostDied(p, m);
@@ -6147,20 +6208,24 @@ function hostDrop(conn) {
   NET.players = NET.players.filter(q => q !== p);
   const e = NET.ents.get(p.cid);
   if (e) { NET.ents.delete(p.cid); const list = e.side ? enemies : allies; if (list.includes(e)) { list.splice(list.indexOf(e), 1); scene.remove(e.g); } }
-  if (game.state === 'play' && mode === 'slayer') { game.waiting.push({ kind: p.team ? 'red' : 'blue', t: 2 }); announce(p.name.toUpperCase() + ' LEFT'); } /* a bot takes their place */
-  netSend({ t: 'lobby', players: NET.players });
+  if (e) for (const f of flags) if (f.carrier === e) drop(f);
+  if (game.state === 'play' && teamMode()) { game.waiting.push({ kind: p.side ? 'red' : 'blue', t: 2 }); announce(p.name.toUpperCase() + ' LEFT'); } /* a bot takes their place */
+  netLobby();
   if (game.state === 'menu' && NET.host) hostLobby();
 }
 const netBotKinds = () => {
   if (NET.client) return [];
   if (!NET.host) return ['blue', 'blue', 'red', 'red', 'red'];
-  const n = t => NET.players.filter(p => p.team === t).length;
+  const n = t => NET.players.filter(p => p.side === t).length;
   return [...Array(Math.max(0, 3 - n(0))).fill('blue'), ...Array(Math.max(0, 3 - n(1))).fill('red')];
 };
 function hostStart() {
-  for (const c of NET.conns) { const p = NET.players.find(q => q.cid === c.cid); if (p) c.send({ t: 'start', team: p.team, map: MAP_ID, players: NET.players }); }
-  mode = 'slayer'; settingsBack = null; game.score = 0; startLevel(1);
-  for (const p of NET.players) if (p.cid !== 'H') netPuppet(p.cid, { side: p.team, name: p.name, x: 0, y: 0, z: 0 }, true);
+  /* inside the match the host's own team is always side 0, whichever colour it picked in the room; everyone sees their own team as blue anyway */
+  const mine = (NET.players.find(p => p.cid === 'H') || {}).team || 0;
+  for (const p of NET.players) p.side = p.team === mine ? 0 : 1;
+  for (const c of NET.conns) { const p = NET.players.find(q => q.cid === c.cid); if (p) c.send({ t: 'start', team: p.side, mode: NET.mode, map: MAP_ID, players: NET.players }); }
+  mode = NET.mode || 'slayer'; settingsBack = null; game.score = 0; startLevel(1);
+  for (const p of NET.players) if (p.cid !== 'H') netPuppet(p.cid, { side: p.side, name: p.name, x: 0, y: 0, z: 0 }, true);
   play();
   clearInterval(NET.timer); NET.timer = setInterval(hostTick, NET_RATE);
 }
@@ -6170,7 +6235,7 @@ function netPuppet(nid, s, spawn) {
   if (!e) {
     const side = NET.host ? s.side : netSideView(s.side), at = spawn ? teamSpawn(side) : { x: s.x, z: s.z };
     e = makeEnemy(at.x, at.z, side ? 'red' : 'blue'); e.pos.y = spawn ? 0 : s.y;
-    Object.assign(e, { net: NET.host ? nid : true, nid, name: s.name || 'Player', to: { x: at.x, y: e.pos.y, z: at.z, ry: s.ry || 0 } });
+    Object.assign(e, { net: NET.host ? nid : true, nid, human: NET.host || !!s.human, name: s.name || 'Player', to: { x: at.x, y: e.pos.y, z: at.z, ry: s.ry || 0 } });
     e.g.rotation.y = s.ry || 0;
     (side ? enemies : allies).push(e); NET.ents.set(nid, e);
   }
@@ -6181,6 +6246,7 @@ function netPuppet(nid, s, spawn) {
 }
 function netPuppetGone(e) { /* they died (or left): the body drops where it stood */
   NET.ents.delete(e.nid);
+  if (NET.host) for (const f of flags) if (f.carrier === e) drop(f); /* the host runs the flags: a carrier who dies drops it */
   const list = e.side ? enemies : allies; if (list.includes(e)) list.splice(list.indexOf(e), 1);
   e.dead = true; topple(e, false);
 }
@@ -6195,7 +6261,7 @@ function hostMe(p, m) {
   if (game.state !== 'play') return;
   const e = NET.ents.get(p.cid);
   if (m.dead) return;
-  netPuppet(p.cid, { side: p.team, name: p.name, x: m.p[0], y: m.p[1], z: m.p[2], ry: m.ry, w: m.w });
+  netPuppet(p.cid, { side: p.side, name: p.name, x: m.p[0], y: m.p[1], z: m.p[2], ry: m.ry, w: m.w });
   if (!e) NET.ents.get(p.cid).shielded = SPAWN_SAFE;
 }
 function hostHit(p, m) { /* a joined player says they hit someone */
@@ -6214,14 +6280,17 @@ function hostDied(p, m) { /* a joined player went down: credit whoever did it, a
   credit(e, killer, null);
   if (killer === player && e.side) { killNotice(e, !!m.head, false); game.score += e.tier.score * game.level; }
   netPuppetGone(e);
-  scoreKill(1 - p.team);
+  scoreKill(1 - p.side);
 }
 function hostTick() { /* everyone's position, the score and the clock, twenty times a second */
   if (!NET.host || game.state === 'menu') return;
   const r = v => Math.round(v * 100) / 100, ents = [];
-  for (const e of allies.concat(enemies)) if (!e.dead) ents.push([e.nid, e.side, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.g.rotation.y), e.weapon, e.name]);
-  if (!(game.dead > 0)) ents.push(['H', 0, r(player.pos.x), r(player.pos.y), r(player.pos.z), r(yaw + Math.PI), game.weapon, NET.name]);
-  netSend({ t: 'snap', ents, kills: game.kills, time: Math.round(game.time * 10) / 10, cd: game.countdown });
+  for (const e of allies.concat(enemies)) if (!e.dead) ents.push([e.nid, e.side, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.g.rotation.y), e.weapon, e.name, e.net ? 1 : 0]);
+  if (!(game.dead > 0)) ents.push(['H', 0, r(player.pos.x), r(player.pos.y), r(player.pos.z), r(yaw + Math.PI), game.weapon, NET.name, 1]);
+  const snap = { t: 'snap', ents, kills: game.kills, time: Math.round(game.time * 10) / 10, cd: game.countdown };
+  if (mode === 'koth') snap.hill = [game.hillAt, r(game.hillT), r(game.pts[0]), r(game.pts[1]), game.hillOwner, game.hillState === 'CONTESTED' ? 1 : 0];
+  if (mode === 'ctf') { snap.caps = game.caps; snap.flags = flags.map(f => [!f.carrier ? null : f.carrier === player ? 'H' : f.carrier.nid, r(f.pos.x), r(f.pos.y), r(f.pos.z), f.ret > 0 ? 1 : 0]); }
+  netSend(snap);
   if ((NET.boardT = (NET.boardT || 0) + 1) % 20 === 0) netSend({ t: 'board', rows: [...stats.values()].map(s => [s.name, s.side, s.k, s.a, s.d, s.o]) });
 }
 /* damage to someone this machine doesn't own goes to whoever does */
@@ -6244,43 +6313,55 @@ function netKilled(victim, killer) { /* tell a joined player they got a kill, so
 }
 
 /* ---------- a joined player's side ---------- */
-async function joinMatch(code, name, quiet) {
+/* again: following the host after a map switch, which reloads both pages; the room takes a moment to come back, so keep trying */
+async function joinMatch(code, name, again) {
   if (!/^[A-Z]{4}$/.test(code)) { show('Play online', '<p class="why">Type the 4-letter code from the host.</p>', [['Back', onlineMenu]]); return; }
-  show('Joining\u2026', '<p>Connecting to room ' + code + '\u2026</p>', [['Cancel', () => { netLeave(); onlineMenu(); }]]);
+  show('Joining\u2026', '<p>Connecting to room ' + code + '\u2026</p>', [['Cancel', () => { NET.tok = 0; netLeave(); onlineMenu(); }]]);
   let Peer; try { Peer = await loadPeer(); } catch (e) { show('Play online', '<p class="why">' + esc(e.message) + '</p>', [['Back', onlineMenu]]); return; }
-  const peer = new Peer(undefined, peerOpts());
-  Object.assign(NET, { on: true, host: false, client: true, peer, code, name, cid: '', conns: [], players: [] });
-  const fail = why => { if (!NET.client) return; netLeave(); show('Play online', '<p class="why">' + esc(why) + '</p>', [['Back', onlineMenu]]); };
-  const giveUp = setTimeout(() => { if (!NET.cid) fail('No room ' + code + ' answered. Check the code, and that the host is still in their room.'); }, 15000);
+  const peer = new Peer(undefined, peerOpts()), tok = NET.tok = (NET.tok || 0) + 1, pref = again && (again.team === 0 || again.team === 1) ? again.team : null;
+  Object.assign(NET, { on: true, host: false, client: true, peer, code, name, cid: '', conns: [], players: [], pref });
+  const fail = why => {
+    if (!NET.client || NET.tok !== tok || NET.cid) return;
+    const tries = (again && again.tries || 0) + 1;
+    if (again && tries < 12) { netLeave(); NET.tok = tok; setTimeout(() => { if (NET.tok === tok) joinMatch(code, name, Object.assign({}, again, { tries })); }, 1500); return; }
+    netLeave(); show('Play online', '<p class="why">' + esc(why) + '</p>', [['Back', onlineMenu]]);
+  };
+  const giveUp = setTimeout(() => fail('No room ' + code + ' answered. Check the code, and that the host is still in their room.'), again ? 6000 : 15000);
   peer.on('error', err => fail(err.type === 'peer-unavailable' ? 'No room ' + code + ' answered. Check the code.' : 'Connection problem: ' + (err.type || err.message)));
   peer.on('open', () => {
     const conn = peer.connect(NET_PREFIX + code, { reliable: true, serialization: 'json' }); NET.conn = conn;
-    conn.on('open', () => conn.send({ t: 'join', name }));
+    conn.on('open', () => conn.send({ t: 'join', name, team: pref }));
     conn.on('data', m => { if (m.t === 'hello') clearTimeout(giveUp); clientData(m); });
-    conn.on('close', () => { if (NET.client) netLeave('The host closed the room.'); });
+    conn.on('close', () => { if (NET.client && NET.conn === conn && !NET.moving) netLeave('The host closed the room.'); });
   });
 }
 function clientWait() {
   game.state = 'menu';
-  show('Room ' + NET.code, '<p>You\u2019re in. Waiting for the host to start the match.</p><h2>Players</h2>' + teamList(), [['Leave', () => { netLeave(); onlineMenu(); }]]);
+  show('Room ' + NET.code, '<p>You\u2019re in. Waiting for the host to start the match.</p>' + roomSetup() + '<h2>Teams</h2>' + teamList(),
+    [...teamButtons(t => netSend({ t: 'team', team: t })), ['Leave', () => { netLeave(); onlineMenu(); }]]);
 }
 function clientData(m) {
   if (m.t === 'full') { netLeave(); show('Play online', '<p class="why">That room is full or already playing.</p>', [['Back', onlineMenu]]); return; }
   if (m.t === 'hello') {
     NET.cid = m.cid;
     if (m.map !== MAP_ID) { /* the host is on another map: switch to it, and come back into this room */
-      try { localStorage.setItem('mapId', m.map); sessionStorage.setItem('netjoin', JSON.stringify({ code: NET.code, name: NET.name })); } catch (e) {}
+      try { localStorage.setItem('mapId', m.map); sessionStorage.setItem('netjoin', JSON.stringify({ code: NET.code, name: NET.name, team: NET.pref })); } catch (e) {}
       netLeave(); show('Loading ' + MAPS[m.map], '<p>The host is playing on ' + esc(MAPS[m.map]) + '. Loading it\u2026</p>', []); setTimeout(() => location.reload(), 50); return;
     }
     clientWait(); return;
   }
-  if (m.t === 'lobby') { NET.players = m.players; if (game.state === 'menu' || game.state === 'won' || game.state === 'lost') { if ($('panel').querySelector('h1') && /^Room /.test($('panel').querySelector('h1').textContent)) clientWait(); } return; }
+  if (m.t === 'map') { /* the host switched maps: follow, and rejoin the room once it is back */
+    const me = NET.players.find(p => p.cid === NET.cid);
+    try { localStorage.setItem('mapId', m.map); sessionStorage.setItem('netjoin', JSON.stringify({ code: NET.code, name: NET.name, team: me ? me.team : NET.pref, follow: 1 })); } catch (e) {}
+    NET.moving = true; netLeave(); show('Loading ' + MAPS[m.map], '<p>The host picked ' + esc(MAPS[m.map]) + '. Loading it and rejoining the room\u2026</p>', []); setTimeout(() => location.reload(), 50); return;
+  }
+  if (m.t === 'lobby') { NET.players = m.players; if (m.mode) NET.mode = m.mode; { const me = m.players.find(p => p.cid === NET.cid); if (me) NET.pref = me.team; } if (game.state === 'menu' || game.state === 'won' || game.state === 'lost') { if ($('panel').querySelector('h1') && /^Room /.test($('panel').querySelector('h1').textContent)) clientWait(); } return; }
   if (m.t === 'bye') { netLeave('The host closed the room.'); return; }
   if (m.t === 'start') {
     NET.players = m.players; NET.team = m.team; NET.mirror = m.team === 1;
     for (const e of NET.ents.values()) if (e.g && e.g.parent) scene.remove(e.g);
     NET.ents = new Map();
-    mode = 'slayer'; settingsBack = null; game.score = 0; startLevel(1); play();
+    mode = NET_MODES.some(x => x[0] === m.mode) ? m.mode : 'slayer'; NET.mode = mode; NET.flags = null; settingsBack = null; game.score = 0; startLevel(1); play();
     clearInterval(NET.timer); NET.timer = setInterval(clientTick, NET_RATE);
     return;
   }
@@ -6301,13 +6382,39 @@ function clientData(m) {
 function clientSnap(m) {
   if (game.state === 'menu') return;
   const seen = new Set();
-  for (const [nid, side, x, y, z, ry, w, name] of m.ents) {
+  for (const [nid, side, x, y, z, ry, w, name, human] of m.ents) {
     if (nid === NET.cid) continue;
-    seen.add(nid); netPuppet(nid, { side, x, y, z, ry, w, name });
+    seen.add(nid); netPuppet(nid, { side, x, y, z, ry, w, name, human });
   }
   for (const [nid, e] of [...NET.ents]) if (!seen.has(nid)) netPuppetGone(e);
   game.kills = NET.mirror ? [m.kills[1], m.kills[0]] : m.kills.slice();
   game.time = m.time;
+  const mirror = a => NET.mirror ? [a[1], a[0]] : a.slice();
+  if (m.hill && mode === 'koth') { /* the hill as the host sees it, turned round to this player's side */
+    const [at, left, p0, p1, own, fought] = m.hill;
+    if (at !== game.hillAt) { const moved = game.hillAt !== undefined && at > game.hillAt; game.hillAt = at; placeHill(); if (moved) { say('The hill has moved!'); announce('THE HILL HAS MOVED'); } }
+    game.hillT = left; game.pts = mirror([p0, p1]);
+    const owner = own < 0 ? -1 : netSideView(own);
+    if (owner < 0 && game.hillOwner >= 0 && fought) say('Hill contested!');
+    game.hillOwner = owner; game.hillState = owner < 0 ? (fought ? 'CONTESTED' : 'EMPTY') : owner ? 'THEIRS' : 'YOURS';
+    hill.wall.material.color.setHex(owner < 0 ? (fought ? 0xffffff : 0xffc93d) : owner ? 0xff4d4d : 0x2f8fff);
+  }
+  if (m.flags && mode === 'ctf') {
+    const caps = mirror(m.caps);
+    if (game.caps && NET.flags) for (const t of [0, 1]) if (caps[t] > game.caps[t]) { say(t === 0 ? 'Flag captured!' : 'The enemy captured your flag!'); announce(t === 0 ? 'YOUR TEAM CAPTURED THE FLAG' : 'THE ENEMY CAPTURED YOUR FLAG'); }
+    game.caps = caps; NET.flags = m.flags;
+  }
+}
+/* a joined player's flags: where the host says they are, and who carries them */
+function netCTFClient() {
+  if (NET.flags) NET.flags.forEach(([who, x, y, z, ret], i) => {
+    const f = flags[netSideView(i)], c = who == null ? null : who === NET.cid ? (game.dead > 0 ? null : player) : NET.ents.get(who) || null, was = f.carrier;
+    f.carrier = c; f.ret = ret ? 1 : 0; f.vel = null;
+    if (c) { const p = c === player ? player.pos : c.pos; f.pos.set(p.x, p.y + (c === player ? 0 : 1), p.z); } else f.pos.set(x, y, z);
+    if (c !== was && c) { if (c === player) { say('Enemy flag taken!'); announce('YOU HAVE THE RED FLAG. BRING IT TO YOUR BASE'); } else if (f === blue) { say('Your flag has been taken!'); announce('THEY HAVE YOUR FLAG'); } else { say('Enemy flag taken!'); announce('A TEAM MATE HAS THEIR FLAG'); } }
+  });
+  stowWeapons();
+  for (const f of flags) { f.g.visible = f.carrier !== player; f.g.position.copy(f.pos); }
 }
 function clientTick() {
   if (!NET.client || game.state === 'menu') return;
@@ -6354,7 +6461,8 @@ function netReplay(f) {
   } finally { NET.replay = false; }
 }
 /* back from switching to the host's map: rejoin the room */
-try { const j = JSON.parse(sessionStorage.getItem('netjoin') || 'null'); if (j) { sessionStorage.removeItem('netjoin'); setTimeout(() => joinMatch(j.code, j.name, true), 0); } } catch (e) {}
+try { const j = JSON.parse(sessionStorage.getItem('netjoin') || 'null'); if (j) { sessionStorage.removeItem('netjoin'); setTimeout(() => joinMatch(j.code, j.name, { team: j.team, tries: 0 }), j.follow ? 800 : 0); } } catch (e) {}
+try { const h = JSON.parse(sessionStorage.getItem('nethost') || 'null'); if (h) { sessionStorage.removeItem('nethost'); setTimeout(() => hostMatch(h.name, h), 0); } } catch (e) {} /* back from switching the room's map */
 try { if (sessionStorage.getItem('reopen') === 'play') { sessionStorage.removeItem('reopen'); playMenu(); } } catch (e) {} /* back from switching maps */
 requestAnimationFrame(frame);
 </script>
