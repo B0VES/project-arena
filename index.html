@@ -300,11 +300,11 @@ const CFG = {
   sprintMax: 6, sprintRest: 4, heal: 50, bloom: 0.05
 };
 const WEAPONS = [
-  { name: 'PULSE RIFLE', auto: true, mag: 32, reserve: 128, damage: 24, vsShield: 1.3, vsHealth: 0.7, plasma: true, fireDelay: 0.11, reload: 1.4, jam: 0.6, spread: 0.004, tone: 440, zoom: 1.1,
+  { name: 'PULSE RIFLE', auto: true, mag: 32, reserve: 128, damage: 22, travel: 120 /* m/s: the bolts take time to land */, vsShield: 1.3, vsHealth: 0.7, plasma: true, fireDelay: 0.11, reload: 1.4, jam: 0.6, spread: 0.004, tone: 440, zoom: 1.1,
     near: 25, far: 50, floor: 0.6, /* full damage to 25 m, 60% from 50 m */ kick: 0.0015, kickMax: 0.007 /* a little scatter from holding the trigger */ },
   { name: 'SIDEARM', auto: true, mag: 12, reserve: 60, damage: 35, fireDelay: 0.3, reload: 1.0, jam: 0.5, spread: 0.001, tone: 340, zoom: 1.3,
     near: 20, far: 45, floor: 0.5, /* full damage to 20 m, half from 45 m */ kick: 0.004, kickMax: 0.009 /* scatter added by firing fast */ },
-  { name: 'BURST RIFLE', auto: true, burst: 3, mag: 36, reserve: 108, damage: 20, fireDelay: 0.45, reload: 1.6, jam: 0.7, spread: 0.002, tone: 430, zoom: 1.5 },
+  { name: 'BURST RIFLE', auto: true, burst: 3, mag: 36, reserve: 108, damage: 20, fireDelay: 0.48, reload: 1.6, jam: 0.7, spread: 0.002, tone: 430, zoom: 1.5 },
   /* damage is per pellet, full up to near metres, dropping to a quarter at far metres */
   { name: 'PUMP SHOTGUN', auto: false, mag: 2, reserve: 24, pellets: 8, damage: 16, near: 7, far: 22, fireDelay: 0.8, reload: 1.8, jam: 0.8, spread: 0.07, tone: 160, zoom: 1 },
   /* wild from the hip, exact through the scope */
@@ -343,7 +343,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.6';
+const VERSION = 'Beta v0.7.7';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2491,7 +2491,35 @@ function plasmaBolt(a, b, xbow = false) { /* xbow: a long thin bolt with an oran
   const core = new THREE.Mesh(boltGeo, boltCore); core.scale.set(...(xbow ? [0.02, 0.02, 0.35] : [0.06, 0.06, 0.12]));
   const glow = new THREE.Mesh(boltGeo, xbow ? XBOW_GLOW : BOLT_TINTS[(Math.random() * BOLT_TINTS.length) | 0]); glow.scale.set(...(xbow ? [0.06, 0.06, 0.45] : [0.13, 0.13, 0.26]));
   g.add(core, glow); g.position.copy(a); g.lookAt(b); scene.add(g);
-  bolts.push({ g, from: a.clone(), to: b.clone(), t: 0, time: Math.max(0.03, len / 140) });
+  const k = { g, from: a.clone(), to: b.clone(), t: 0, time: Math.max(0.03, len / (xbow ? 140 : WEAPONS[PULSE].travel)) };
+  bolts.push(k); return k;
+}
+/* pulse bolts in flight: each hits whoever is in its path when it gets there, not when it was fired */
+let flying = [];
+function updateFlying(dt) {
+  if (game.state !== 'play') { flying = []; return; }
+  flying = flying.filter(f => {
+    const s1 = Math.min(f.wall, f.s + f.w.travel * dt), ray = new THREE.Ray(f.o, f.d), you = game.dead > 0 ? [] : [player];
+    const foes = f.by === player ? (teamMode() ? enemies.concat(allies) : enemies) : f.by.side ? [...you, ...allies] : enemies;
+    const mates = f.by === player ? [] : (f.by.side ? enemies : [...you, ...allies]).filter(m => m !== f.by);
+    let best = s1 + 1e-6, who = null, head = false, mate = false;
+    for (const c of foes.concat(mates)) {
+      if (c === f.by || c.dead || c.trap) continue;
+      const h = bodyHit(ray, f.o, c, best);
+      if (h && h.dist >= f.s - 0.5) { best = h.dist; who = c; head = h.head; mate = mates.includes(c) || (f.by === player && teamMode() && !c.side); }
+    }
+    f.s = s1;
+    if (!who) return s1 < f.wall;
+    scene.remove(f.bolt.g); f.bolt.time = 0; /* the bolt stops where it hit */
+    if (mate) return false; /* a team mate in the way takes it, unharmed */
+    const fall = falloffAt(f.w, best);
+    if (f.by === player) { playerHits(f.w, f.wi, new Map([[who, { damage: f.w.damage * fall * (head ? 2 : 1) * f.boost, head, fall }]]), false); return false; }
+    dealer = f.by;
+    const dmg = Math.round(versus(f.w, who, f.w.damage * fall * (head ? 2 : 1)));
+    if (who !== player) { damageBot(who, dmg, false, head); statusHit(f.w, who, f.by, f.w.damage); }
+    else if (!shieldStops(f.o, dmg)) { hurt(dmg, f.o, head); statusHit(f.w, who, f.by, f.w.damage); }
+    return false;
+  });
 }
 /* a shield taking hits flickers round the body; one that breaks bursts in sparks with a crackle */
 let shimmers = [];
@@ -2510,6 +2538,7 @@ function shieldBreakFx(e) {
 }
 function updateBolts(dt) {
   shimmers = shimmers.filter(k => { k.t -= dt; if (k.t > 0) { k.m.material.opacity = 0.4 * k.t / k.life; return true; } scene.remove(k.m); return false; });
+  updateFlying(dt);
   bolts = bolts.filter(k => { k.t += dt; if (k.t < k.time) { k.g.position.lerpVectors(k.from, k.to, k.t / k.time); return true; } scene.remove(k.g); return false; });
 }
 /* ---------- burning, frost and lightning: the same rules for you and for bots ---------- */
@@ -2648,7 +2677,7 @@ function startLevel(level) {
   loadout(); clearFragDrops(); resetPickups(); [...drops].forEach(removeDrop); resetGear(); rockets.forEach(k => scene.remove(k.m)); rockets = [];
   player.pos.set(0, 0, M(36)); player.vy = 0; player.grounded = true; yaw = 0; pitch = 0; keys = {}; firing = false; aimHeld = false;
   clearCorpses(); resetMedals(); game.killT = 0;
-  enemies.forEach(e => { scene.remove(e.g); clearDownMarker(e); }); tracers.forEach(t => scene.remove(t.line)); tracers = []; bolts.forEach(k => scene.remove(k.g)); bolts = []; orbs.forEach(k => scene.remove(k.g)); orbs = [];
+  enemies.forEach(e => { scene.remove(e.g); clearDownMarker(e); }); tracers.forEach(t => scene.remove(t.line)); tracers = []; bolts.forEach(k => scene.remove(k.g)); bolts = []; flying = []; orbs.forEach(k => scene.remove(k.g)); orbs = [];
   const spawns = (ASYM ? HG.foes : [[0, -36], [-20, -34], [20, -34], [-36, -8], [36, -8], [-36, -36], [36, 8], [-14, -18], [14, -18]]).map(([x, z]) => [M(x), M(z)]);
   const kinds = squad(level, levelStats(level).count);
   allies.forEach(e => { scene.remove(e.g); clearDownMarker(e); }); allies = [];
@@ -3578,6 +3607,12 @@ function fireRound() {
       }
       continue;
     }
+    if (w.travel) { /* a slow bolt: what it hits is settled when it gets there */
+      const to = o.clone().addScaledVector(d, best);
+      flying.push({ o: o.clone(), d: d.clone(), wall: best, s: 0, w, wi: game.weapon, boost: game.shotBoost || 1, by: player, bolt: plasmaBolt(muzzle, to) });
+      netShot(game.weapon, muzzle, to); trapShot(o, d, best, w.damage * (game.shotBoost || 1));
+      continue;
+    }
     for (const e of teamMode() ? enemies.concat(allies) : enemies) { /* team mates are in the way too, and take no harm */
       const p = e.pos;
       const k = e.tier.size, low = e.downed > 0 ? 0.3 : 1; /* someone downed is lying on the floor */
@@ -3596,6 +3631,11 @@ function fireRound() {
     h.damage += over ? shieldOf(target) + w.overBonus : w.damage * falloff * (head ? 2 : 1) * (game.shotBoost || 1); /* overcharged: the whole shield, and a little more */ h.head = h.head || head; h.fall = falloff; hits.set(target, h);
   }
   if (w.kick) { game.recoil = Math.min(w.kickMax, (game.recoil || 0) + w.kick); game.settle = 0.2; } /* the next shot feels this one */
+  playerHits(w, game.weapon, hits, over);
+}
+
+/* your hits land: damage, hit ticks, kills and score */
+function playerHits(w, wi, hits, over) {
   for (const [target, h] of hits) {
     target.seen = Math.max(target.seen, 0.2); game.hit = 0.1;
     if (h.head) { game.headHit = 0.15; target.headAt = performance.now(); beep(1300, 0.06, 'triangle'); } else beep(1050, 0.03, 'triangle', 0.035); /* a soft tick for every body hit */
@@ -3604,13 +3644,12 @@ function fireRound() {
     const killed = damageBot(target, h.damage, true, h.head);
     statusHit(w, target, player, w.damage * (h.fall || 1) * (game.shotBoost || 1)); /* the chain carries the same drop-off */
     if (killed) {
-      killNotice(target, h.head, game.weapon === SNIPER && !aiming()); /* from the hip with the sniper */
+      killNotice(target, h.head, wi === SNIPER && !aiming()); /* from the hip with the sniper */
       game.score += Math.round(target.tier.score * (h.head ? 1.5 : 1)) * game.level; beep(900, 0.25, 'triangle', 0.08);
     }
   }
   if (hits.size) cleared();
 }
-
 /* ---------- update ---------- */
 /* a box top or ramp surface just ahead that is within arm's reach */
 function findLedge(dir, reach = 1.1) { /* dir: the way to look for it, if not the way you face */
@@ -5102,6 +5141,12 @@ function botRound(e, eye, to, target, range, over = false) {
     const d = aim.clone().addScaledVector(side, Math.cos(angle) * off).addScaledVector(up, Math.sin(angle) * off).normalize();
     let best = rayWorld(eye, d, w.range || 120), struck = null;
     const ray = new THREE.Ray(eye, d);
+    if (w.travel && !over) { /* a slow bolt: what it hits is settled when it gets there */
+      const from = eye.clone().addScaledVector(d, 0.8), to = eye.clone().addScaledVector(d, best);
+      flying.push({ o: eye.clone(), d: d.clone(), wall: best, s: 0, w, wi: e.weapon, boost: 1, by: e, bolt: plasmaBolt(from, to) });
+      netShot(e.weapon, from, to, e.side); trapShot(eye, d, best, w.damage);
+      continue;
+    }
     if (target && !target.trap) { const h = bodyHit(ray, eye, target, best); if (h) { best = h.dist; struck = h.head ? 'head' : 'body'; } }
     for (const m of mates) { const h = bodyHit(ray, eye, m, best); if (h) { best = h.dist; struck = null; } } /* a team mate in the way takes the shot, unharmed */
     if (w.flame || w.frost || w.chain) shotLook(w, eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), !struck, e, e.side);
