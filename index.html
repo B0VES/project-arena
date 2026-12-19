@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.98';
+const VERSION = 'Beta v0.4.99';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -3164,7 +3164,10 @@ const aiming = () => heldObj() !== core && !game.busy && game.state === 'play' &
 function reload() { const w = weapon(), a = ammo(); if (!(game.swapT > 0) && !(game.downed > 0) && game.state === 'play' && !(game.dead > 0) && !game.reloading && a.mag < w.mag && a.reserve > 0) { game.reloading = w.reload; game.burst = 0; game.pumping = false; game.tried = false; game.jam = 0; game.fast = null; } }
 /* the reload fills the magazine; timed well, that magazine hits harder */
 /* a missed active reload jams for the weapon's own jam time: the stronger the gun, the longer the stall */
-const ACTIVE = { from: 0.48, to: 0.66, boost: 1.25 };
+const ACTIVE = { span: 0.14, boost: 1.25 }; /* the window is 14% of the reload long */
+/* where the window starts, as a share of the reload, for each weapon, so each has its own timing to learn */
+const ACTIVE_AT = { [PULSE]: 0.52, [SIDEARM]: 0.40, [BURST]: 0.58, 3: 0.46, [SNIPER]: 0.64, [ROCKET]: 0.34, [ENERGY]: 0.55, [XBOW]: 0.44, [CINDER]: 0.68, [CRYO]: 0.49, [VOLT]: 0.37 };
+const activeFrom = () => ACTIVE_AT[game.weapon] ?? 0.48, activeTo = () => activeFrom() + ACTIVE.span;
 /* how far through the reload the hands and gun are: the real reload, or a sped-up finish after an active reload */
 function animP() { return game.reloading > 0 ? 1 - game.reloading / weapon().reload : game.fast && game.fast.id === game.weapon ? game.fast.p : 0; }
 const reloadAt = () => 1 - Math.max(game.reloading, 0) / weapon().reload;
@@ -3180,7 +3183,7 @@ function ammoClicks() {
 function activeReload(at) {
   if (!game.reloading || game.tried) return;
   game.tried = true;
-  if (at >= ACTIVE.from && at <= ACTIVE.to) {
+  if (at >= activeFrom() && at <= activeTo()) {
     game.fast = { id: game.weapon, p: at }; /* the rest of the reload plays out at four times speed */
     finishReload(true); game.cool = Math.max(game.cool, 0.15);
     ammoClicks();
@@ -5406,7 +5409,7 @@ function updateHud() {
   $('mag').style.color = boosted ? '#ffa23d' : ''; $('wname').textContent = weapon().name + (boosted ? ' \u00b7 BOOSTED' : '');
   $('ar').hidden = !(game.state === 'play' && game.reloading > 0);
   if (game.reloading > 0) {
-    Object.assign($('ar').firstElementChild.style, { left: 100 * ACTIVE.from + '%', width: 100 * (ACTIVE.to - ACTIVE.from) + '%' });
+    Object.assign($('ar').firstElementChild.style, { left: 100 * activeFrom() + '%', width: 100 * ACTIVE.span + '%' });
     $('ar').lastElementChild.style.left = 100 * reloadAt() + '%';
     $('ar').className = 'hud' + (game.jam > 0 ? ' jam' : game.tried ? ' spent' : '');
   } $('res').textContent = ammo().reserve; $('frags').textContent = game.frags; $('emps').textContent = game.emps || 0; $('smokes').textContent = game.smokes || 0; $('gfrag').style.color = game.nade === 'emp' || game.nade === 'smoke' ? '#889' : '#fff'; $('gemp').style.color = game.nade === 'emp' ? '#5ef2ff' : '#889'; $('gsmoke').style.color = game.nade === 'smoke' ? '#dfe6f0' : '#889';
