@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.5.5';
+const VERSION = 'Beta v0.5.6';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -572,7 +572,7 @@ const HG = {
     [CINDER, -39.5, 0, -30, 60, 'x'], [CINDER, 39.5, 0, 20, 60, 'x'], [CRYO, 32, 7, -2, 45], [VOLT, 8, 4.5, -34, 60], [VOLT, -22, 4, 30, 60]],
   gear: [['trap', -17, 0, -27], ['trap', 12, 0, 20], ['shield', -36, 0, 14], ['shield', 24, 0, -21], ['grapple', 0, 0, 28], ['grapple', 14, 0, -28], ['grapple', -33, 0, -15]],
   hills: [[0, 0, 2], [-20, 5, 2], [26, 0, -31], [0, 0, 27], [-34, 0, 4], [19, 3.5, -5], [-6, 0, -22]],
-  hides: [[-27, -6], [-14, 12.5], [14, -11.5], [24, 5], [29, -13.5], [-31, 14], [0, 17.5], [-8, 24.3], [8, 22.3], [-21.5, -24], [22, -23.5], [3, -23], [-36, 20], [36, 16], [-6, -9.5], [6, 11.5], [-12, 30], [12, 30]],
+  hides: [[-27, -6], [-14, 12.5], [14, -11.5], [24, 5], [29, -13.5], [-31, 14], [0, 17.5], [-8, 24.3], [8, 22.3], [-21.5, -24], [22, -23.5], [3, -23], [-36, 20], [36, 16], [-6, -9.5], [7, 7.6], [-12, 30], [12, 30]],
   foes: [[0, -30], [-27, -30], [26, -30], [-16, -27], [15, -27], [-34, -12], [34, -12], [-8, -12], [10, -15]],
   flags: [[0, 36], [0, -33]], /* the yards' stand, and the keep's hall */
   bomb: [3, 34], sites: [[-28, -32], [26, -31]], rally: [[-26, -12], [24, -13]], holds: [[-24, -27], [25, -27.5]],
@@ -667,6 +667,10 @@ function solid(x, z, w, d, h, color, y0 = 0) {
   x *= MAP; z *= MAP; w *= MAP; d *= MAP;
   const s = { x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2 };
   solids.push(s);
+  boxMesh(x, z, w, d, h, color, y0);
+  return s;
+}
+function boxMesh(x, z, w, d, h, color, y0 = 0) { /* world units */
   const wall = h === 9; /* the outer walls */
   const skin = CITY_SKINS[color] || (color === 0xb9c4dc ? 'pillar' : color === 0xd9653b || (color === 0x5b6fd6 && h === 2.2) ? 'crate' : 'plate');
   const geo = boxGeo(w, h, d);
@@ -674,7 +678,19 @@ function solid(x, z, w, d, h, color, y0 = 0) {
   else worldUV(geo, skin === 'pillar' ? w : wall ? 6 : 4, skin === 'pillar' ? 4 : wall ? 4.5 : Math.min(4, Math.max(h, 1)));
   const m = mesh(geo, skinned(color, skin), x, y0 + h / 2, z);
   m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x17213a })));
-  return s;
+  return m;
+}
+/* a box turned by yaw (radians), in map units. It is drawn turned, and blocked by a short run of upright boxes that follow it,
+   since collisions only know upright boxes. hidden: blocks only, for shapes drawn some other way */
+function turned(x, z, w, d, h, yaw, color, y0 = 0, hidden = false) {
+  if (!hidden) boxMesh(M(x), M(z), M(w), M(d), h, color, y0).rotation.y = yaw;
+  const c = Math.cos(yaw), sn = Math.sin(yaw), long = w >= d, L = M(long ? w : d), S = M(long ? d : w), n = Math.max(1, Math.round(L / 1.6)), seg = L / n;
+  for (let i = 0; i < n; i++) {
+    const o = -L / 2 + seg * (i + 0.5), lx = long ? o : 0, lz = long ? 0 : o;
+    const cx = M(x) + lx * c + lz * sn, cz = M(z) - lx * sn + lz * c, a = (long ? seg : S) / 2, b = (long ? S : seg) / 2;
+    const hx = (Math.abs(c) * a + Math.abs(sn) * b) * 0.95, hz = (Math.abs(sn) * a + Math.abs(c) * b) * 0.95;
+    solids.push({ x0: cx - hx, x1: cx + hx, y0, y1: y0 + h, z0: cz - hz, z1: cz + hz });
+  }
 }
 /* ramp rising toward +axis (dir=1) or -axis (dir=-1) */
 function ramp(x, z, w, d, h, axis, dir, color) {
@@ -754,7 +770,7 @@ function buildHighgate() {
   solid(-7, -36, 6, 4, 2.4, TALL, 4.5);
   for (const x of [-9.8, -4.2]) overhead(solid(x, -36, 0.4, 4, 1.1, RAIL, 6.9));
   mesh(boxGeo(M(8.1), 0.25, 0.1), flat(0xff4d4d), 0, 4.2, M(-25) + 0.06);
-  solid(0, -21.5, 4, 1, 1.3, CRATE);
+  turned(0, -21.5, 4, 1, 1.3, -0.14, CRATE);
   /* the curtain wall: three gates, a walk along the top reached from inside, and a crate outside to climb it */
   for (const [x, w] of [[-35, 10], [-14.5, 15], [13.5, 13], [34, 12]]) solid(x, -18, w, 1.5, 3, DARK);
   for (const [x, w] of [[-14.5, 15], [13.5, 13]]) solid(x, -17.4, w, 0.3, 0.9, RAIL, 3);
@@ -763,24 +779,24 @@ function buildHighgate() {
   /* site A: a walled yard in the west corner */
   solid(-20, -33, 1, 10, 3, DARK);
   solid(-31, -24, 10, 1, 2.2, STONE);
-  solid(-31, -30, 2, 2, 1.3, CRATE); solid(-25, -35, 2, 2, 1.3, CRATE);
+  turned(-31, -30, 2, 2, 1.3, 0.35, CRATE); turned(-25, -35, 2, 2, 1.3, -0.25, CRATE);
   /* site B: a roofed armoury in the east corner */
   solid(19, -33, 1, 8, 3.6, DARK); solid(33, -29, 1, 8, 3.6, DARK);
   overhead(solid(26, -31, 15, 12, 0.4, TALL, 3.6));
-  solid(26, -25.4, 6, 0.8, 1.2, CRATE); solid(23, -34, 2, 2, 1.3, CRATE); solid(29.5, -29, 2, 2, 1.3, CRATE);
+  turned(26, -25.4, 6, 0.8, 1.2, 0.1, CRATE); turned(23, -34, 2, 2, 1.3, 0.4, CRATE); turned(29.5, -29, 2, 2, 1.3, -0.3, CRATE);
   /* the streets: a tall tenement and a lower station joined by a sloped sky bridge over the main street */
   solid(-20, 2, 10, 14, 5, STONE);
-  solid(-20, -1, 3, 1, 1.2, CRATE, 5); solid(-20, -4.7, 10, 0.6, 1.1, RAIL, 5);
+  solid(-20, -1, 3, 1, 1.2, CRATE, 5); solid(-24.6, -4.7, 0.8, 0.6, 1.1, RAIL, 5); solid(-18.9, -4.7, 7.8, 0.6, 1.1, RAIL, 5);
   solid(19, -4, 8, 12, 3.5, CONC);
   ramp(19, 6, 4, 8, 3.5, 'z', -1, RAMP);
   solid(19, -9.7, 8, 0.6, 1.1, RAIL, 3.5);
   bridge(0, -1.5, 30, 2.5, 5, 3.5, 'x');
   solid(0, 6, 3, 3, 1.4, PILLAR);
-  solid(-4, -8, 3, 1, 1.3, CRATE); solid(5, 10, 3, 1, 1.3, CRATE); solid(-7, 17, 1, 3, 2.4, DARK); solid(8, -12, 1, 4, 2.4, DARK);
+  turned(-4, -8, 3, 1, 1.3, 0.3, CRATE); solid(-7, 17, 1, 3, 2.4, DARK); solid(8, -12, 1, 4, 2.4, DARK);
   /* the alleys down each side */
   solid(-33, -6, 4, 4, 2.4, CONC); solid(-30, 9, 1, 4, 3, DARK);
   solid(32, -2, 3, 3, 7, PILLAR); mesh(boxGeo(M(3.1), 0.4, M(3.1)), flat(0x5ef2ff), M(32), 5.2, M(-2));
-  solid(30, 6, 6, 1, 2.2, STONE); solid(34, -8, 2, 2, 1.3, CRATE); solid(28, -12, 4, 1, 1.3, CRATE);
+  solid(30, 6, 6, 1, 2.2, STONE); turned(34, -8, 2, 2, 1.3, 0.5, CRATE); turned(28, -12, 4, 1, 1.3, -0.2, CRATE);
   /* the yards: a warehouse with a roof to fight from, a crane tower for a sniper, and cover in front of the spawn */
   solid(-25, 28, 12, 10, 4, CONC);
   ramp(-25, 19, 4, 8, 4, 'z', 1, RAMP);
@@ -789,8 +805,8 @@ function buildHighgate() {
   solid(27, 30, 6, 6, 6, TALL); overhead(solid(27, 27.3, 6, 0.6, 1.1, RAIL, 6));
   mesh(boxGeo(M(6.1), 0.25, 0.1), flat(0x2f8fff), M(27), 5.7, M(27) - 0.06);
   solid(0, 20, 4, 4, 2.4, DARK);
-  solid(-8, 26, 6, 1, 1.3, CRATE); solid(8, 24, 6, 1, 1.3, CRATE); solid(35, 24, 4, 1, 1.3, CRATE);
-  solid(-36, 26, 2, 6, 2.2, STONE); solid(-16, 16, 6, 1, 1.3, CRATE); solid(16, 15, 6, 1, 1.3, CRATE);
+  turned(-8, 26, 6, 1, 1.3, 0.18, CRATE); turned(8, 24, 6, 1, 1.3, -0.15, CRATE); turned(35, 24, 4, 1, 1.3, 0.3, CRATE);
+  solid(-36, 26, 2, 6, 2.2, STONE); turned(-16, 16, 6, 1, 1.3, -0.12, CRATE); turned(16, 15, 6, 1, 1.3, 0.2, CRATE);
   /* buttresses standing out from the south wall behind the attackers' spawn, so the lane along it isn't one open run */
   for (const [x, w, d] of [[-26, 0.5, 1.5], [-10, 1, 5], [10, 1, 5], [27, 0.5, 1.5]]) solid(x, 40 - d / 2, w, d, 3, DARK); /* the outer two are thin and barely stick out */
   /* the railway: a line across the middle on a gravel bed, from tunnel to tunnel, with two parked wagons for cover */
@@ -810,13 +826,94 @@ function buildHighgate() {
   mesh(new THREE.CylinderGeometry(0.15, 0.15, HALF * 2, 8).rotateZ(Math.PI / 2), mat(0x5d4430), 0, 5.7, -HALF + 0.3);
   for (let x = -HALF + 4; x < HALF; x += 6) mesh(boxGeo(0.12, 0.7, 1.45), mat(0x2f3136), x, 6.25, -HALF + 0.72); /* brackets */
   overhead(solids[solids.push({ x0: -HALF, x1: HALF, y0: 6.37, y1: 6.83, z0: -HALF, z1: -HALF + 1.4 }) - 1]);
-  /* a burnt-out car in the attackers' yard: no glass, one wheel gone */
-  const CAR = 0x4f6d7a;
-  solid(17, 22, 4.6, 2.2, 0.9, CAR, 0.35); solid(16.6, 22, 2.4, 1.9, 0.7, CAR, 1.25);
-  for (const e of [-1, 1]) { mesh(boxGeo(0.06, 0.5, M(1.6)), flat(0x111214), M(16.6 + e * 1.22), 1.6, M(22)); mesh(boxGeo(M(1.9), 0.45, 0.06), flat(0x111214), M(16.6), 1.6, M(22 + e * 0.96)); }
-  for (const [ex, ez] of [[-1.5, -1], [-1.5, 1], [1.5, 1]]) mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.3, 12).rotateX(Math.PI / 2), mat(0x1c1c1e), M(17 + ex), 0.38, M(22 + ez * 1.05));
-  mesh(boxGeo(0.5, 0.12, 0.5), mat(0x2a2624), M(18.5), 0.06, M(21)); /* the bare hub resting on a brick */
-  for (const ez of [-0.7, 0.7]) mesh(boxGeo(0.05, 0.18, 0.3), flat(0x3a3530), M(19.3) + 0.02, 0.85, M(22 + ez)); /* smashed headlights */
+  /* a burnt-out car in the attackers' yard, parked askew: no glass, a buckled hood, the boot sprung, a door hanging open and one wheel gone */
+  {
+    const yaw = 0.32, CX = 17, CZ = 22, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    turned(CX, CZ, 3.8, 1.7, 1.0, yaw, 0, 0.3, true);
+    turned(CX - 0.3 * cy, CZ + 0.3 * sy, 1.9, 1.5, 0.75, yaw, 0, 1.3, true);
+    const g = new THREE.Group(); g.position.set(M(CX), 0, M(CZ)); g.rotation.set(-0.05, yaw, -0.035, 'YXZ'); scene.add(g);
+    const paint = mat(0x4f6d7a), rust = mat(0x7a4a2a), burnt = mat(0x1e1c1a), dark = mat(0x121214), chrome = mat(0x8a8f94);
+    const part = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = mesh(boxGeo(w, h, d), m, x, y, z, g); o.rotation.set(rx, ry, rz); return o; };
+    part(4.5, 0.42, 2.0, paint, 0, 0.62, 0);                       /* the body */
+    part(4.2, 0.1, 1.7, dark, 0, 0.36, 0);                         /* the floor pan, seen under the sills */
+    part(1.35, 0.09, 1.92, rust, 1.6, 0.95, 0.04, 0.06, 0, -0.2);  /* the hood, buckled up at the front */
+    part(0.5, 0.06, 1.0, paint, 1.25, 0.9, -0.45, 0, 0.2, 0.05);   /* a crumpled flap of it */
+    part(0.16, 0.22, 2.0, chrome, 2.3, 0.38, 0, 0.3, 0, 0.1);      /* the front bumper, hanging off one side */
+    part(0.95, 0.08, 1.9, paint, -1.8, 1.12, 0, 0, 0, 0.5);        /* the boot lid, sprung */
+    part(1.75, 0.08, 1.8, burnt, -0.25, 1.74, 0, 0.07, 0, 0.05);   /* the roof, caved in a little */
+    for (const z of [-0.86, 0.86]) {
+      part(0.08, 0.88, 0.08, burnt, 0.78, 1.3, z, 0, 0, 0.41);     /* windscreen pillars */
+      part(0.08, 0.85, 0.08, burnt, -1.22, 1.3, z, 0, 0, -0.41);   /* rear pillars */
+      part(0.08, 0.85, 0.08, burnt, -0.22, 1.3, z);                /* door pillars */
+    }
+    part(0.5, 0.55, 0.65, dark, 0.05, 1.05, -0.45); part(0.5, 0.35, 0.65, rust, 0.05, 0.95, 0.45, 0.2, 0, 0.3); /* seats, one torn loose */
+    part(0.45, 0.5, 1.7, dark, -0.85, 1.05, 0);
+    part(1.1, 0.55, 0.06, paint, 0.21, 0.75, 1.43, 0, 0.9, 0.08);  /* the driver's door, hanging open */
+    part(1.4, 0.3, 0.02, rust, -0.6, 0.7, -1.01); part(0.8, 0.25, 0.02, rust, 1.3, 0.7, 1.01);  /* rust down the sides */
+    part(1.0, 0.02, 0.8, burnt, -0.4, 1.79, 0.3);                   /* scorch on the roof */
+    for (const [x, z] of [[-1.45, -0.95], [-1.45, 0.95], [1.4, 0.95]]) mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 12).rotateX(Math.PI / 2), dark, x, 0.36, z, g);
+    part(0.45, 0.14, 0.45, mat(0xa65f4c), 1.4, 0.07, -0.9);         /* the bare hub resting on a brick */
+    part(0.05, 0.16, 0.28, burnt, 2.26, 0.75, -0.65); part(0.05, 0.16, 0.28, chrome, 2.26, 0.75, 0.65); /* headlights, one smashed */
+  }
+  /* scaffolding: narrow plank walks high up the sides, with only a few boards to hide behind. Quick routes, but you're out in the open */
+  {
+    const PLANK = 0x8a6a45, BOARD = 0x9a7b50, poleMat = mat(0x5a5f66), railMat = mat(0x8c9198);
+    const walk = (x0, z0, x1, z1, y, covers = []) => { /* map units; a straight run along x or z, 1.2 wide */
+      const alongX = z0 === z1, len = Math.abs(alongX ? x1 - x0 : z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+      overhead(solid(cx, cz, alongX ? len : 1.2, alongX ? 1.2 : len, 0.15, PLANK, y - 0.15));
+      const n = Math.max(1, Math.round(len / 2.5));
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, px = M(x0 + (x1 - x0) * t), pz = M(z0 + (z1 - z0) * t);
+        for (const sd of [-1, 1]) {
+          const ox = alongX ? 0 : sd * M(0.55), oz = alongX ? sd * M(0.55) : 0;
+          mesh(new THREE.CylinderGeometry(0.05, 0.05, y + 1, 6), poleMat, px + ox, (y + 1) / 2, pz + oz);
+          if (i < n && i % 2 === 0) { /* a diagonal brace in every other bay */
+            const b = mesh(boxGeo(0.05, Math.hypot(M(len / n), y - 0.2), 0.05), poleMat, px + ox + (alongX ? M(len / n) / 2 * Math.sign(x1 - x0) : 0), (y - 0.2) / 2, pz + oz + (alongX ? 0 : M(len / n) / 2 * Math.sign(z1 - z0)));
+            const ang = Math.atan2(M(len / n), y - 0.2);
+            if (alongX) b.rotation.z = -ang * Math.sign(x1 - x0); else b.rotation.x = ang * Math.sign(z1 - z0);
+          }
+        }
+      }
+      for (const sd of [-1, 1]) for (const hy of [y + 1, y * 0.5]) /* hand rail, and a ledger halfway down */
+        mesh(boxGeo(alongX ? M(len) : 0.05, 0.05, alongX ? 0.05 : M(len)), railMat, M(cx) + (alongX ? 0 : sd * M(0.55)), hy, M(cz) + (alongX ? sd * M(0.55) : 0));
+      for (const [a, b, sd] of covers) { /* boards along one side: the only cover up there */
+        const ca = alongX ? cx : cx + sd * 0.55, cb = alongX ? cz + sd * 0.55 : cz;
+        overhead(solid(alongX ? (a + b) / 2 : ca, alongX ? cb : (a + b) / 2, alongX ? Math.abs(b - a) : 0.12, alongX ? 0.12 : Math.abs(b - a), 1.0, BOARD, y));
+      }
+    };
+    /* west: off the warehouse roof, along the outer wall, and down onto the end of the curtain wall */
+    walk(-31, 30.5, -38.6, 30.5, 4);
+    walk(-38.6, 31.1, -38.6, -16.8, 4, [[18, 21, 1], [-1, 2, 1], [-10, -8, 1]]);
+    /* centre-west: off the north end of the tenement roof to the curtain wall */
+    walk(-23.5, -5, -23.5, -16.9, 4.4, [[-11, -9, -1]]);
+    /* east: off the station roof, round the alley, and onto the east end of the curtain wall */
+    walk(23, -7, 37.8, -7, 3.5, [[27, 29, -1]]);
+    walk(37.2, -7.6, 37.2, -16.9, 3.5, [[-13, -11, -1]]);
+  }
+  /* the train stop: a raised platform beside the line, with a bulletproof glass shelter you can see through but not shoot through */
+  {
+    const PY = 0.8;
+    solid(7, 10, 12, 2.6, PY, CONC); solid(0.4, 10, 1.2, 2.6, 0.4, CONC); solid(13.6, 10, 1.2, 2.6, 0.4, CONC); /* the platform, with a step at each end */
+    mesh(boxGeo(M(12), 0.02, 0.25), flat(0xf2c230), M(7), PY + 0.01, M(11.05));   /* the yellow line */
+    const glassMat = new THREE.MeshPhongMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.22, shininess: 90, specular: 0xffffff, depthWrite: false, side: THREE.DoubleSide });
+    const frameMat = mat(0x2f3136);
+    const pane = (x, z, w, d) => { /* map units: blocks bullets and bodies, but you can see through it */
+      solids.push({ x0: M(x - w / 2), x1: M(x + w / 2), y0: PY, y1: PY + 2.3, z0: M(z - d / 2), z1: M(z + d / 2), glass: true });
+      const m = mesh(boxGeo(M(w), 2.3, M(d)), glassMat, M(x), PY + 1.15, M(z)); m.renderOrder = 2;
+      m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x2f3136 })));
+    };
+    pane(7.5, 9.0, 5, 0.12); pane(5.06, 9.75, 0.12, 1.4); pane(9.94, 9.75, 0.12, 1.4);
+    for (const [x, z] of [[5, 8.95], [10, 8.95], [5, 10.5], [10, 10.5]]) mesh(boxGeo(0.12, 2.5, 0.12), frameMat, M(x), PY + 1.25, M(z));
+    overhead(solid(7.5, 9.6, 5.6, 2.2, 0.15, TALL, PY + 2.45));                   /* the shelter roof */
+    solid(7.5, 9.35, 3, 0.5, 0.45, RAIL, PY);                                      /* a bench */
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = '#1f3b57'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#f2c230'; x.fillRect(0, 54, 256, 10);
+    x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('HIGHGATE', 128, 42);
+    const signMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
+    mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 6), frameMat, M(12.2), PY + 1.5, M(9.4));
+    const sign = mesh(new THREE.PlaneGeometry(1.8, 0.45), signMat, M(12.2), PY + 2.7, M(9.4)); sign.rotation.y = Math.PI / 2;
+    mesh(new THREE.PlaneGeometry(1.8, 0.45), signMat, M(12.2), PY + 2.7, M(9.4)).rotation.y = -Math.PI / 2;
+  }
 }
 if (!ASYM) {
 /* centre platform with two ramps */
@@ -1056,7 +1153,7 @@ for (const p of PADS) {
   const a = Math.atan2(p.tx - p.x, p.tz - p.z), ca = Math.cos(a), sa = Math.sin(a);
   for (const i of [-1, 0, 1]) for (const side of [-1, 1]) { /* arrows pointing at where it throws you */
     const lx = side * 0.23, lz = i * 0.5;
-    mesh(boxGeo(0.6, 0.04, 0.14), flat(0x5ef2ff), p.x + lx * ca + lz * sa, 0.14, p.z - lx * sa + lz * ca).rotation.y = a - side * 0.6;
+    mesh(boxGeo(0.6, 0.04, 0.14), flat(0x5ef2ff), p.x + lx * ca + lz * sa, 0.14, p.z - lx * sa + lz * ca).rotation.y = a + side * 0.6;
   }
 }
 
