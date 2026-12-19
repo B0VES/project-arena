@@ -191,7 +191,9 @@ body.touch.playing #touchpad{display:block}
 .tb.on{background:#5ef2ff55;border-color:#fff}
 #t-fire{width:76px;height:76px;right:14px;bottom:82px;border-color:#ff4d6dcc;font-size:13px}
 #t-jump{width:60px;height:60px;right:22px;bottom:12px}
-#t-swap{width:44px;height:44px;right:30px;bottom:166px}
+#t-swap,#t-melee{display:none!important} /* touch: tap the weapon name to swap; FIRE up close melees */
+body.touch #wname::after{content:' \21c4';color:var(--c)}
+#t-reload.gone{display:none}
 #t-aim{width:50px;height:50px;right:98px;bottom:122px}#t-aim.lit{background:#e8ff3a44;border-color:var(--y)}
 #t-thrust{width:50px;height:50px;right:98px;bottom:66px;border-color:#e8ff3a99;font-size:9px}
 #t-melee{width:42px;height:42px;right:206px;bottom:10px;font-size:9px}
@@ -341,7 +343,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.4';
+const VERSION = 'Beta v0.7.5';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2723,24 +2725,28 @@ function assignKey(code) {
   keyboardMenu(kbBack, i);
 }
 /* settings, opened from the main menu or the pause menu; back returns to whichever it was */
-let invertY = false, settingsBack = null, sensX = 1, sensY = 1;
+let invertY = false, settingsBack = null, sensX = 1, sensY = 1, gyroMode = 'off', gyroSens = 1, lookAccel = true;
+try { gyroMode = ['off', 'on', 'ads'].includes(localStorage.getItem('gyroMode')) ? localStorage.getItem('gyroMode') : 'off'; gyroSens = +localStorage.getItem('gyroSens') || 1; lookAccel = localStorage.getItem('lookAccel') !== 'off'; } catch (e) {}
 try { sensX = +localStorage.getItem('sensX') || 1; sensY = +localStorage.getItem('sensY') || 1; } catch (e) {}
 try { invertY = localStorage.getItem('invertY') === 'on'; } catch (e) {}
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 function settingsMenu(back = settingsBack, focus = -1) {
   settingsBack = back;
   const redraw = i => settingsMenu(back, document.activeElement && document.activeElement.tagName === 'BUTTON' ? i : -1);
-  show('Settings', '<h2>Controls</h2><p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Bot level:</b> 1 (Recruit) to 5 (Elite). Higher levels aim better, react faster, spot and hear you from further away, call out where you are to their team, dodge more, flank, fall back to cover when hurt and throw more grenades. Health never changes, except in Firefight.<br><b>Invert look Y-axis:</b> pushing the mouse or right stick up looks down. Aim left and right is unchanged.</p><h2>Look sensitivity</h2><p class="sliders"><label><span>Horizontal (X)</span><input type="range" id="sensX" min="0.2" max="3" step="0.1"><b id="sensXv"></b></label><label><span>Vertical (Y)</span><input type="range" id="sensY" min="0.2" max="3" step="0.1"><b id="sensYv"></b></label><small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small></p><h2>Game</h2><p><b>Bots:</b> paused enemies stop moving and shooting.<br><b>Bot difficulty:</b> Easy, Normal, Hard or Elite. Harder bots aim truer, react sooner and, on Elite, hit harder.</p>', [
+  show('Settings', '<h2>Controls</h2><p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Bot level:</b> 1 (Recruit) to 5 (Elite). Higher levels aim better, react faster, spot and hear you from further away, call out where you are to their team, dodge more, flank, fall back to cover when hurt and throw more grenades. Health never changes, except in Firefight.<br><b>Invert look Y-axis:</b> pushing the mouse or right stick up looks down. Aim left and right is unchanged.<br><b>Gyro aim (phones):</b> turn and tilt the phone to fine-tune your aim, while your thumb still drags for big turns. Always, or only while aiming down sights. On iPhone, allow motion access when asked.<br><b>Touch look acceleration:</b> slow drags turn finely, quick flicks turn further.</p><h2>Look sensitivity</h2><p class="sliders"><label><span>Horizontal (X)</span><input type="range" id="sensX" min="0.2" max="3" step="0.1"><b id="sensXv"></b></label><label><span>Vertical (Y)</span><input type="range" id="sensY" min="0.2" max="3" step="0.1"><b id="sensYv"></b></label><small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small></p><h2>Game</h2><p><b>Bots:</b> paused enemies stop moving and shooting.<br><b>Bot difficulty:</b> Easy, Normal, Hard or Elite. Harder bots aim truer, react sooner and, on Elite, hit harder.</p>', [
     ['Sprint: ' + (sprintMode === 'hold' ? 'Hold' : 'Tap'), () => { sprintMode = sprintMode === 'hold' ? 'toggle' : 'hold'; game.sprintOn = false; save('sprintTap', sprintMode); redraw(0); }],
     ['Crouch: ' + (crouchMode === 'hold' ? 'Hold' : 'Tap'), () => { crouchMode = crouchMode === 'hold' ? 'toggle' : 'hold'; standUp(); keys.KeyX = false; save('crouchTap', crouchMode); redraw(1); }],
     ['Invert Y-axis: ' + (invertY ? 'On' : 'Off'), () => { invertY = !invertY; save('invertY', invertY ? 'on' : 'off'); redraw(2); }],
     ['Bots: ' + (botsFrozen ? 'Paused' : 'Active'), () => { botsFrozen = !botsFrozen; redraw(3); }],
     ['Bot level: ' + botLevel + ' \u00b7 ' + diff().name, () => { botLevel = botLevel % 5 + 1; save('botLevel', botLevel); redraw(4); }],
     ['View: ' + (thirdPerson ? 'Third person' : 'First person'), () => { thirdPerson = !thirdPerson; save('view2', thirdPerson ? 'third' : 'first'); redraw(5); }],
+    ['Gyro aim: ' + { off: 'Off', on: 'Always', ads: 'While aiming' }[gyroMode], () => { gyroMode = { off: 'on', on: 'ads', ads: 'off' }[gyroMode]; save('gyroMode', gyroMode); if (gyroMode !== 'off') gyroAsk(); redraw(6); }],
+    ['Touch look acceleration: ' + (lookAccel ? 'On' : 'Off'), () => { lookAccel = !lookAccel; save('lookAccel', lookAccel ? 'on' : 'off'); redraw(7); }],
     ['Keyboard', () => { keyboardMenu(back, 0); }],
     ['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }],
     ['Back', () => { settingsBack = null; back(); }]]);
-  for (const [id, get, set] of [['sensX', () => sensX, v => { sensX = v; }], ['sensY', () => sensY, v => { sensY = v; }]]) {
+  $('sensY').closest('label').insertAdjacentHTML('afterend', '<label><span>Gyro (phones)</span><input type="range" id="gyroSens" min="0.3" max="3" step="0.1"><b id="gyroSensv"></b></label>');
+  for (const [id, get, set] of [['sensX', () => sensX, v => { sensX = v; }], ['sensY', () => sensY, v => { sensY = v; }], ['gyroSens', () => gyroSens, v => { gyroSens = v; }]]) {
     const el = $(id), out = $(id + 'v'), show = () => { out.textContent = get().toFixed(1) + '\u00d7'; };
     el.value = get(); show(); el.oninput = () => { set(+el.value); save(id, el.value); show(); };
   }
@@ -5956,7 +5962,7 @@ function snapAim() { /* raising the sights near someone swings most of the way o
 }
 function touchDown(act, b) {
   b.classList.add('on');
-  if (isFire(act)) { firing = true; game.pull = 0.15; if (game.reloading > 0) activeReload(reloadAt()); } /* tapping fire mid-reload tries the active reload */
+  if (isFire(act)) { if (heldObj() !== core && meleeTarget(MELEE.reach + MELEE.lunge)) melee(); /* up close, FIRE swings instead */ firing = true; game.pull = 0.15; if (game.reloading > 0) activeReload(reloadAt()); } /* tapping fire mid-reload tries the active reload */
   else if (act === 'aim') { aimHeld = !aimHeld; if (aimHeld) snapAim(); }
   else if (act === 'jump') { keys.Space = true; game.jumpPressed = true; }
   else if (act === 'crouch') crouchDown();
@@ -5977,8 +5983,11 @@ function touchUp(act, b) {
   if (act === 'thrust') keys.KeyC = false;
   if (act === 'reload') releaseAct();
 }
-function touchLook(dx, dy) {
-  const ax = magAxis(), k = TOUCH_MAGNET.look / (aiming() ? weapon().zoom : 1);
+/* look acceleration: a slow drag turns finely, a quick flick turns further. v is the drag speed in px per ms */
+const LOOK_ACCEL = { slow: 0.8, fast: 2.1, from: 0.25, to: 2.2 };
+const lookGain = v => { if (!lookAccel) return 1; const t = THREE.MathUtils.clamp((v - LOOK_ACCEL.from) / (LOOK_ACCEL.to - LOOK_ACCEL.from), 0, 1); return LOOK_ACCEL.slow + (LOOK_ACCEL.fast - LOOK_ACCEL.slow) * t * t * (3 - 2 * t); };
+function touchLook(dx, dy, gain = 1) {
+  const ax = magAxis(), k = TOUCH_MAGNET.look * gain / (aiming() ? weapon().zoom : 1);
   yaw -= dx * k * axisSlow(touch.slow, ax.x) * sensX;
   pitch = THREE.MathUtils.clamp(pitch - dy * k * axisSlow(touch.slow, ax.y) * 0.85 * sensY * (invertY ? -1 : 1), -1.5, 1.5);
 }
@@ -5994,8 +6003,11 @@ function stickOff() { touch.move = null; touch.f = touch.r = 0; tstick.style.dis
 tpad.addEventListener('touchstart', e => {
   e.preventDefault(); inputMode = 'touch';
   if (game.state !== 'play') return;
+  if (gyroMode !== 'off' && !gyro.asked) gyroAsk(); /* iPhone: motion access has to be asked for from a tap */
   for (const t of e.changedTouches) {
     const b = t.target.closest && t.target.closest('.tb'), p = { x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, act: 'look' };
+    const wr = $('ammo').getBoundingClientRect(); /* the weapon name and ammo, top right: tap to swap */
+    if (!b && t.clientX >= wr.left - 8 && t.clientX <= wr.right + 8 && t.clientY >= wr.top - 8 && t.clientY <= wr.bottom + 8) { cycle(1); continue; }
     if (b) { p.act = b.dataset.act; p.b = b; touch.pts.set(t.identifier, p); touchDown(p.act, b); continue; }
     if (t.clientX < innerWidth * 0.45 && touch.move === null) { p.act = 'move'; touch.move = t.identifier; touch.base = [t.clientX, t.clientY]; stickTo(t.clientX, t.clientY); }
     touch.pts.set(t.identifier, p);
@@ -6007,7 +6019,7 @@ tpad.addEventListener('touchmove', e => {
     const p = touch.pts.get(t.identifier); if (!p) continue;
     if (p.act === 'crouch' && touch.move === null && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) > 10) { touch.move = t.identifier; touch.base = [p.x0, p.y0]; } /* slide the thumb off CROUCH to walk crouched */
     if (p.act === 'move' || (p.act === 'crouch' && touch.move === t.identifier)) stickTo(t.clientX, t.clientY);
-    else if (p.act === 'look' || isFire(p.act)) touchLook(t.clientX - p.x, t.clientY - p.y);
+    else if (p.act === 'look' || isFire(p.act)) { const now = performance.now(), d = Math.hypot(t.clientX - p.x, t.clientY - p.y), v = d / Math.max(4, now - (p.t || now - 16)); p.v = p.v === undefined ? v : p.v * 0.5 + v * 0.5; touchLook(t.clientX - p.x, t.clientY - p.y, lookGain(p.v)); p.t = now; }
     p.x = t.clientX; p.y = t.clientY;
   }
 }, { passive: false });
@@ -6040,14 +6052,49 @@ function pollTouch(dt) {
   label('thrust', { thrust: 'THRUST', trap: 'TRAP', grapple: 'GRAPPLE', shield: 'SHIELD', cover: 'COVER' }[game.gear.type] || 'GEAR');
   label('nade', NADE_NAMES[game.nade || 'frag'] + ' ' + nadesOf(game.nade));
   $('t-nadeType').style.display = game.emps > 0 && game.frags > 0 ? '' : 'none';
+  { /* RELOAD shows only when it would do something: reload, pick up, revive or defuse */
+    const o = offer(), a = ammo(), w = weapon(), need = !!a && !w.charge && a.mag < w.mag && a.reserve > 0;
+    $('t-reload').classList.toggle('gone', !(o || game.nearBomb || need || game.reloading > 0 || game.act));
+    label('reload', o ? (/^REVIVE/.test(o.name) ? 'REVIVE' : 'PICK UP') : game.nearBomb ? 'DEFUSE' : 'RELOAD');
+  }
   $('t-aim').classList.toggle('lit', aimHeld); $('t-crouch').classList.toggle('lit', !!game.crouchOn);
 }
+
+/* ---------- gyro aim (phones): turning the phone turns you, tilting it looks up and down ----------
+   The turn is measured around "up" (from gravity), so it works however far back the phone is tilted.
+   Some phones report gravity the other way round; holding the phone sideways tells us which. */
+const gyro = { asked: false, on: false, up: null, flip: 1, rate: null };
+function gyroAsk() {
+  gyro.asked = true;
+  const go = () => { if (gyro.on) return; gyro.on = true; addEventListener('devicemotion', gyroEvent); };
+  try { if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().then(r => { if (r === 'granted') go(); }).catch(() => {}); else if (window.DeviceMotionEvent) go(); } catch (e) {}
+}
+function gyroEvent(e) {
+  const g = e.accelerationIncludingGravity, r = e.rotationRate;
+  if (g && g.x != null) {
+    const angle = (screen.orientation ? screen.orientation.angle : window.orientation) || 0, side = angle === 90 ? 1 : angle === 270 || angle === -90 ? -1 : 0;
+    if (side && Math.abs(g.x) > 3) gyro.flip = Math.sign(g.x) === side ? 1 : -1; /* held sideways, up runs along the phone's short edge */
+    const u = [g.x * gyro.flip, g.y * gyro.flip, g.z * gyro.flip], n = Math.hypot(...u) || 1;
+    gyro.up = gyro.up ? gyro.up.map((v, i) => v * 0.8 + u[i] / n * 0.2) : u.map(v => v / n);
+    gyro.side = side;
+  }
+  if (r && r.alpha != null) { const k = Math.PI / 180, dt = Math.min(0.05, (e.interval > 1 ? e.interval / 1000 : e.interval) || 0.016); gyro.acc = gyro.acc || [0, 0]; const w = [r.beta * k, r.gamma * k, r.alpha * k];
+    if (gyro.up) { gyro.acc[0] += (w[0] * gyro.up[0] + w[1] * gyro.up[1] + w[2] * gyro.up[2]) * dt; gyro.acc[1] += -w[1] * (gyro.side || 1) * dt; } }
+}
+function pollGyro() { /* apply what the phone turned since the last frame */
+  const acc = gyro.acc; if (!acc) return; gyro.acc = [0, 0];
+  if (gyroMode === 'off' || game.state !== 'play' || inputMode !== 'touch' || game.dead > 0 || (gyroMode === 'ads' && !aiming())) return;
+  const ax = magAxis(), z = aiming() ? Math.sqrt(weapon().zoom) : 1;
+  yaw += acc[0] * gyroSens * axisSlow(touch.slow, ax.x) / z;
+  pitch = THREE.MathUtils.clamp(pitch + acc[1] * gyroSens * axisSlow(touch.slow, ax.y) * (invertY ? -1 : 1) / z, -1.5, 1.5);
+}
+if (gyroMode !== 'off' && !(window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function')) gyroAsk(); /* Android needs no tap */
 
 /* ---------- loop ---------- */
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now;
-  pollPad(dt); pollTouch(dt);
+  pollPad(dt); pollTouch(dt); pollGyro();
   if (game.state === 'play' || (game.state === 'buy' && !(game.barrier > 0))) { update(dt); updateClouds(dt); } else if (game.state === 'buy') tickBarrier(dt); /* after the barrier drops the round runs on while you shop */
   if (game.state === 'menu') clearCorpses(); else if (game.state !== 'pause') updateCorpses(dt);
   updateBolts(dt);
