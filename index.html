@@ -339,7 +339,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.1';
+const VERSION = 'Beta v0.7.2';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -366,6 +366,7 @@ const levelStats = L => ({
 const COARSE = matchMedia('(pointer: coarse)').matches; /* a phone or tablet: lighter graphics */
 /* ---------- maps: picked in the Play menu, built once when the page loads ---------- */
 const MAPS = ['Training Facility', 'Gridlock'];
+const NET = { on: false, host: false, client: false, mirror: false, replay: false, ending: false, ents: new Map(), seq: 0, conns: [], conn: null, players: [], peer: null, timer: null, name: '', cid: '', team: 0 }; /* online play: see the end of the script */
 const MAP_ID = (() => { try { const v = +localStorage.getItem('mapId'); return v > 0 && v < MAPS.length ? v : 0; } catch (e) { return 0; } })();
 const ASYM = MAP_ID === 1; /* Gridlock: attackers come in from the yards at +z, and the keep at -z is always the defenders' */
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !COARSE });
@@ -2378,7 +2379,7 @@ function makeEnemy(x, z, kind) {
   const S = levelStats(game.level);
   const lvl = team ? botLevel : THREE.MathUtils.clamp(botLevel - 1 + Math.floor((game.level - 1) / 2) + (Math.random() < 0.5 ? 0 : 1), 1, 5); /* Firefight: each bot's level climbs with the waves */
   const made = showBotGun({ weapon: SIDEARM, guns: [], pistol: { type: SIDEARM, mag: WEAPONS[SIDEARM].mag, reserve: Infinity }, reload: 0, burst: 0, recoil: 0, legs, g, gun, tier, kind, side: kind === 'blue' ? 0 : 1, shield: team ? 100 : 0, calm: 0, shielded: 0, pos: g.position.set(x, 0, z), vy: 0, grounded: true, hp: team ? 100 : Math.round(S.hp * tier.hp), seen: 0, cool: 0, strafe: 1, turn: 0 });
-  made.lvl = lvl; made.flank = Math.random() < skill(made).flank ? (Math.random() < 0.5 ? -1 : 1) : 0;
+  made.nid = 'b' + (++NET.seq); made.lvl = lvl; made.flank = Math.random() < skill(made).flank ? (Math.random() < 0.5 ? -1 : 1) : 0;
   if (!team) made.hp = Math.round(made.hp * (1 + 0.15 * (lvl - 1))); /* tougher Firefight bots carry more health */
   return made;
 }
@@ -2583,7 +2584,7 @@ const game = { state: 'menu', level: 1, score: 0, levelScore: 0 };
 let yaw = 0, pitch = 0, keys = {}, firing = false, aimHeld = false;
 
 function startLevel(level) {
-  flipEnds = false; game.level = level; game.levelScore = game.score; game.time = CFG.time; game.recoil = 0;
+  flipEnds = NET.client && NET.mirror; /* online, on the red team: your base is the far end */ game.level = level; game.levelScore = game.score; game.time = CFG.time; game.recoil = 0;
   Object.assign(game, { downed: 0, revive: 0, hp: 100, shield: 100, strafe: 0, sprintPad: false, stowed: null, lean: 0, hits: [], stride: 0, dead: 0, lunge: null, meleeT: 0, meleeWait: 0, lastGun: null, launch: null, leftFlag: false, lowerT: 0, airSprint: false, slideBuf: 0, landT: 0, sprintUsed: 0, sprintCool: 0, sprintSpent: false, sprintOn: false, wasMoving: false, eye: 1.65, crouched: false, crouchPressed: false, slideT: 0, slideWait: 0, slideX: 0, slideZ: 0, dashT: 0, dashCd: 0, dashX: 0, dashZ: 0, dashV: 0, charging: false, charge: 0, kickT: 0, kickX: 0, kickZ: 0, kicked: false, pull: 0, frags: CFG.frags, throwT: 0, throwWait: 0, clamb: null, ladder: null, grap: null, jumped: false, jumpPressed: false, burst: 0, burstT: 0, pumping: false, headHit: 0, bloom: 0, sprintT: 0, cool: 0, reloading: 0, calm: 0, navTick: 0, msg: 2.5, hurt: 0, hit: 0 });
   loadout(); clearFragDrops(); resetPickups(); [...drops].forEach(removeDrop); resetGear(); rockets.forEach(k => scene.remove(k.m)); rockets = [];
   player.pos.set(0, 0, M(36)); player.vy = 0; player.grounded = true; yaw = 0; pitch = 0; keys = {}; firing = false; aimHeld = false;
@@ -2596,7 +2597,7 @@ function startLevel(level) {
     enemies = [];
     placePlayer();
     stats = new Map();
-    for (const kind of ['blue', 'blue', 'red', 'red', 'red']) spawnBot(kind);
+    for (const kind of netBotKinds()) spawnBot(kind); /* online: bots fill the places players don't */
   } else { if (level === 1) stats = new Map(); enemies = spawns.slice(0, kinds.length).map(([x, z], i) => makeEnemy(x, z, kinds[i])); }
   crates.forEach(c => { c.wait = 0; c.m.visible = true; });
   packs.forEach(k => { k.m.visible = true; });
@@ -2639,6 +2640,7 @@ function goFull() { /* phones: fill the screen and stay sideways, where the brow
 /* shown on the title screen and in How to play: the fix that makes the biggest difference to frame rate */
 const speedTip = '<p class="tip"><b>Running slow?</b> Turn on graphics acceleration in your browser, then restart it.<br>Brave: <code>brave://settings/system</code> &middot; Chrome: <code>chrome://settings/system</code> &middot; Edge: <code>edge://settings/system</code></p>';
 function menu() {
+  if (NET.on) { netSend({ t: 'bye' }); netLeave(); }
   game.state = 'menu'; settingsBack = null; if (document.pointerLockElement) document.exitPointerLock();
   show('Project Arena', '<p>Sci-fi inspired, 3v3 arena shooter.</p>' + rankBox(career.xp), [['Play', playMenu], ['Career', careerMenu], ['Armory', armoryMenu], ['How to play', howToMenu], ['Settings', () => settingsMenu(menu)]]);
   $('panel').className = 'title';
@@ -2651,7 +2653,7 @@ function playMenu() {
   settingsBack = menu;
   const begin = m => () => { settingsBack = null; mode = m; game.score = 0; startLevel(1); play(); };
   show('Choose a map and mode', '<h2>Map</h2><div class="maps">' + MAPS.map((n, i) => '<button class="mapbtn' + (i === MAP_ID ? ' on' : '') + '" data-map="' + i + '">' + n + '</button>').join('') + '</div><p class="mapname"><b>' + MAP_NAME.toUpperCase() + '</b> \u00b7 ' + MAP_INFO[MAP_ID] + '</p><h2>Mode</h2><p><b>Team Slayer:</b> first team to 25 kills.<br><b>Capture the Flag:</b> first to 3 captures.<br><b>One Flag:</b> one side guards its flag, the other has 3 minutes to steal it. Sides swap each round, first to 3.<br><b>King of the Hill:</b> stand in the hill (it moves every 60 s), first to 200.<br><b>Carrier:</b> grab the orb and keep it, first to 100 wins a round, best 2 of 3.<br><b>Breach:</b> rounds of attack and defence with 2 lives each and a buy phase, first to 4.<br><b>Firefight:</b> you alone against enemy squads.</p>',
-    [['Team Slayer', begin('slayer')], ['Capture the Flag', begin('ctf')], ['One Flag', begin('oneflag')], ['King of the Hill', begin('koth')], ['Carrier', begin('ball')], ['Breach', begin('breach')], ['Firefight', begin('firefight')], ['Back', menu]]);
+    [['Team Slayer', begin('slayer')], ['Capture the Flag', begin('ctf')], ['One Flag', begin('oneflag')], ['King of the Hill', begin('koth')], ['Carrier', begin('ball')], ['Breach', begin('breach')], ['Firefight', begin('firefight')], ['Play online', onlineMenu], ['Back', menu]]);
   $('panel').querySelectorAll('.mapbtn').forEach(b => { b.onclick = () => { if (+b.dataset.map !== MAP_ID) switchMap(+b.dataset.map); }; });
 }
 function switchMap(next) { /* the map is built when the page loads, so switching saves the choice and reloads into this menu */
@@ -2785,7 +2787,7 @@ function pause() {
   game.state = 'pause'; firing = false; if (document.pointerLockElement) document.exitPointerLock();
   pauseMenu();
 }
-function restart() { game.score = 0; startLevel(1); play(); }
+function restart() { if (NET.client) return play(); if (NET.host) return hostStart(); game.score = 0; startLevel(1); play(); }
 /* the end of a match: a full-screen VICTORY or DEFEATED, the final score, then the choices */
 /* ---------- progression: XP from every finished match, ranks with three grades each, kept on this device ---------- */
 const RANKS = ['Recruit', 'Private', 'Lance Corporal', 'Corporal', 'Sergeant', 'Staff Sergeant', 'Gunnery Sergeant', 'Warrant Officer', 'Lieutenant', 'Captain', 'Major', 'Commander', 'Colonel', 'Brigadier', 'General', 'Field General'];
@@ -2991,6 +2993,8 @@ function careerMenu() {
   fillBars();
 }
 function end(win, why) {
+  if (NET.client && !NET.ending) return; /* online, the host decides when it's over */
+  if (NET.host) netEnd(win, '');
   say(win ? 'Victory!' : 'Defeat!', true);
   game.state = win ? 'won' : 'lost'; firing = false; if (document.pointerLockElement) document.exitPointerLock();
   let bonus = 0;
@@ -3002,7 +3006,7 @@ function end(win, why) {
   show(win ? 'Victory' : 'Defeated', '<p class="why">' + reason + '</p>' + line + board +
     '<p>' + (win ? 'Time bonus ' + bonus + ' &middot; ' : '') + 'Score ' + game.score + ' &middot; Level ' + game.level + '</p>' +
     (win ? '<p><small>Level ' + (game.level + 1) + ' enemies react faster and aim better.</small></p>' : '') + awardXP(win),
-  win ? [['Next level', () => { startLevel(game.level + 1); play(); }], ['Restart', restart], ['Main menu', menu]]
+  NET.on ? [['Online room', () => NET.host ? hostLobby() : clientWait()], ['Leave', menu]] : win ? [['Next level', () => { startLevel(game.level + 1); play(); }], ['Restart', restart], ['Main menu', menu]]
     : [['Retry level', () => { game.score = game.levelScore; startLevel(game.level); play(); }], ['Restart', restart], ['Main menu', menu]]);
   $('panel').className = 'result'; $('screen').className = win ? 'victory' : 'defeat';
   fanfare(win); fillBars();
@@ -3180,6 +3184,7 @@ function botRevives(e, sees, range) {
 /* outright: a headshot or an explosion kills without a downed phase */
 function damageBot(e, amount, mine = false, outright = false) {
   if (e.shielded > 0 || e.dead) return false;
+  if (e.net) return netDamage(e, amount, mine, outright); /* online: their owner takes the damage */
   const soak = Math.min(e.shield, amount);
   e.shield -= soak; e.hp -= amount - soak; e.calm = Math.max(e.calm || 0, 4);
   if (soak > 0 && e.shield > 0) shieldHitFx(e); else if (soak > 0) shieldBreakFx(e);
@@ -3214,7 +3219,7 @@ function killBot(e, mine) {
 
 /* the scoreboard: kills, assists, deaths and flag captures for every player, kept by name across respawns */
 let stats = new Map(), dealer = null; /* dealer: whoever's shot or blast is being applied right now */
-const nameOf = who => who === player ? 'You' : who && who.name;
+const nameOf = who => who === player ? (NET.on ? NET.name : 'You') : who && who.name;
 function statOf(who) {
   const name = nameOf(who); if (!name) return null;
   if (!stats.has(name)) stats.set(name, { name, side: who === player ? 0 : who.side, k: 0, a: 0, d: 0, o: 0 });
@@ -3225,6 +3230,7 @@ const sideOf = who => who === player ? 0 : who.side;
 let causeNow = null;
 const esc = t => String(t).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
 function feed(victim, killer) {
+  if (NET.client) return; /* online, the host sends everyone the feed */
   const el = $('feed'); if (!el || game.state !== 'play') return;
   const now = performance.now(), side = x => x === player ? 0 : x.side ? 1 : 0;
   const tag = x => '<b class="' + (side(x) ? 'r' : 'b') + '">' + esc(nameOf(x) || 'Enemy') + '</b>';
@@ -3235,9 +3241,10 @@ function feed(victim, killer) {
   row.innerHTML = (killer && killer !== victim ? tag(killer) + ' ' : '') + '<i>' + esc(how) + (head ? ' \u25ce' : '') + '</i> ' + tag(victim);
   el.prepend(row); while (el.children.length > 5) el.lastChild.remove();
   setTimeout(() => row.classList.add('old'), 4500); setTimeout(() => row.remove(), 5200);
+  if (NET.host) netFeed(victim, killer, how, head);
 }
 function credit(victim, killer, helpers) {
-  feed(victim, killer);
+  feed(victim, killer); netKilled(victim, killer);
   if (!teamMode() && victim !== player) { if (killer === player) statOf(player).k++; return; }
   const v = statOf(victim); if (v) v.d++;
   if (killer && killer !== victim && sideOf(killer) !== sideOf(victim)) { const k = statOf(killer); if (k) k.k++; addCash(cashName(killer), CASH.kill); }
@@ -3247,14 +3254,14 @@ function credit(victim, killer, helpers) {
 const tallyNow = () => mode === 'ctf' ? game.caps : mode === 'slayer' ? game.kills : mode === 'koth' ? game.pts.map(Math.floor) : mode === 'breach' || mode === 'ball' || mode === 'oneflag' ? game.wins : null;
 function drawBoard() {
   const el = $('board'), obj = ['ctf', 'oneflag', 'koth', 'ball', 'breach'].includes(mode), cols = obj ? ['K', 'A', 'D', 'OBJ'] : ['K', 'A', 'D'];
-  const row = r => '<tr class="' + (r.side ? 'red' : 'blue') + (r.name === 'You' ? ' me' : '') + '"><td>' + r.name + '</td><td>' + r.k + '</td><td>' + r.a + '</td><td>' + r.d + '</td>' + (obj ? '<td>' + Math.floor(r.o) + '</td>' : '') + '</tr>';
-  statOf(player); if (teamMode()) for (const e of allies.concat(enemies)) statOf(e);
+  const row = r => '<tr class="' + (r.side ? 'red' : 'blue') + (r.name === nameOf(player) ? ' me' : '') + '"><td>' + r.name + '</td><td>' + r.k + '</td><td>' + r.a + '</td><td>' + r.d + '</td>' + (obj ? '<td>' + Math.floor(r.o) + '</td>' : '') + '</tr>';
+  if (!NET.client) { statOf(player); if (teamMode()) for (const e of allies.concat(enemies)) statOf(e); } /* online, a joined player shows the host's board */
   const all = [...stats.values()].sort((a, b) => b.k - a.k || a.d - b.d), team = t => all.filter(r => r.side === t).map(row).join('');
   const t = tallyNow(), title = t ? 'BLUE ' + t[0] + ' : ' + t[1] + ' RED' : 'FIREFIGHT';
   el.innerHTML = '<h3>' + title + '</h3><table><tr><th>PLAYER</th>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr>' + team(0) + (teamMode() ? '<tr class="gap"><td></td></tr>' + team(1) : '') + '</table>';
 }
 function scoreKill(team) {
-  if (game.state !== 'play') return;
+  if (game.state !== 'play' || NET.client) return; /* online, the host keeps the score */
   game.kills[team]++;
   if (mode === 'slayer' && game.kills[team] === KILL_TARGET - 5) say(team ? 'Enemy needs five kills to win!' : 'Five kills to win!');
   if (mode === 'slayer' && game.kills[team] >= KILL_TARGET) end(team === 0, 'The red team reached ' + KILL_TARGET + ' kills first.');
@@ -3480,7 +3487,7 @@ function fireRound() {
     d.addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), Math.cos(angle) * off)
      .addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), Math.sin(angle) * off).normalize();
     if (w.xbow) { /* the bolt arcs: trace its path, then deal the hit like any other */
-      const r = arcTrace(o, d, teamMode() ? enemies.concat(allies) : enemies, true); arcTrail(r.pts, muzzle); plasmaBolt(muzzle, r.end, true);
+      const r = arcTrace(o, d, teamMode() ? enemies.concat(allies) : enemies, true); arcTrail(r.pts, muzzle); plasmaBolt(muzzle, r.end, true); netShot(XBOW, muzzle, r.end);
       trapShot(o, d, r.dist, w.damage);
       for (const q of r.passed) { /* the bolt goes through everyone in its path; team mates take no harm */
         if (teamMode() && !q.target.side) continue;
@@ -3493,7 +3500,7 @@ function fireRound() {
     if (game.weapon === SNIPER) { /* a sniper round punches through everyone in line, up to the first wall */
       const wall = best, through = [];
       for (const e of teamMode() ? enemies.concat(allies) : enemies) { const hb = bodyHit(ray, o, e, wall); if (hb) through.push({ e, ...hb }); }
-      tracer(muzzle, o.clone().addScaledVector(d, wall), 0x5ef2ff); trapShot(o, d, wall, w.damage * (game.shotBoost || 1));
+      tracer(muzzle, o.clone().addScaledVector(d, wall), 0x5ef2ff); netShot(SNIPER, muzzle, o.clone().addScaledVector(d, wall)); trapShot(o, d, wall, w.damage * (game.shotBoost || 1));
       for (const q of through) {
         if (teamMode() && !q.e.side) continue;
         const falloff = falloffAt(w, q.dist), h = hits.get(q.e) || { damage: 0, head: false };
@@ -3511,6 +3518,7 @@ function fireRound() {
     }
     if (w.flame || w.frost || w.chain) shotLook(w, muzzle, o.clone().addScaledVector(d, best), !target, player, 0);
     else if (w.plasma || w.xbow) plasmaBolt(muzzle, o.clone().addScaledVector(d, best), w.xbow); else tracer(muzzle, o.clone().addScaledVector(d, best), over ? 0x7dff4d : w.charge ? 0x9dff7a : w.pellets ? 0xffd23d : 0x5ef2ff);
+    netShot(game.weapon, muzzle, o.clone().addScaledVector(d, best));
     trapShot(o, d, best, w.damage * (game.shotBoost || 1));
     if (!target || (teamMode() && !target.side)) continue; /* stopped by a team mate */
     const falloff = falloffAt(w, best);
@@ -3766,7 +3774,7 @@ function explode(at, radius = CFG.fragRadius, power = CFG.fragDamage, side = 0, 
   causeNow = { what: 'BLAST', t: performance.now() };
   if (mine) dealer = player;
   const flash = mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa23d, transparent: true }), at.x, at.y, at.z);
-  blasts.push({ m: flash, t: 0.3 }); beep(90, 0.6, 'sawtooth', 0.2);
+  blasts.push({ m: flash, t: 0.3 }); beep(90, 0.6, 'sawtooth', 0.2); netBoom(at);
   const from = at.clone(); from.y += 0.3;
   const force = (pos, height) => { /* damage at a target, zero if cover is in the way */
     const to = new THREE.Vector3(pos.x, pos.y + height, pos.z).sub(from), range = to.length();
@@ -4349,7 +4357,7 @@ function teamSpawn(side) {
 }
 function spawnBot(kind, name) {
   const spot = teamSpawn(kind === 'red' ? 1 : 0), e = makeEnemy(spot.x, spot.z, kind);
-  e.name = name || (kind === 'red' ? 'Red ' : 'Blue ') + (1 + (kind === 'red' ? enemies : allies).length);
+  e.name = name || (NET.on ? 'Bot ' + (++NET.seq % 90 + 1) : (kind === 'red' ? 'Red ' : 'Blue ') + (1 + (kind === 'red' ? enemies : allies).length)); /* online, team-neutral names: each player sees their own team as blue */
   e.frags = mode === 'breach' ? 0 : CFG.frags; e.thrown = 0; e.maxThrows = Math.random() < 0.35 ? 2 : 1; e.nadeWait = 5 + Math.random() * 10; /* most bots only ever throw one of their two */
   (e.side ? enemies : allies).push(e);
   if (mode === 'breach') applyBotKit(e);
@@ -4884,6 +4892,7 @@ function die() {
     corpses[corpses.length - 1].extra = RESPAWN_DELAY - CORPSE.fall - CORPSE.lie; /* yours stays until you're back */
     game.deathAt = player.pos.clone(); game.deathCam = 0;
   }
+  if (NET.client) netSend({ t: 'died', by: game.lastBy ? game.lastBy.nid : NET.lastBy && performance.now() - NET.lastBy.t < 8000 ? NET.lastBy.nid : null, head: !!(player.headAt && performance.now() - player.headAt < 60) });
   credit(player, game.lastBy, game.hitBy); game.lastBy = null; game.hitBy = null;
   game.camo = 0; setViewCamo(false);
   if (red.carrier === player) drop(red);
@@ -5002,6 +5011,7 @@ function botRound(e, eye, to, target, range, over = false) {
     for (const m of mates) { const h = bodyHit(ray, eye, m, best); if (h) { best = h.dist; struck = null; } } /* a team mate in the way takes the shot, unharmed */
     if (w.flame || w.frost || w.chain) shotLook(w, eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), !struck, e, e.side);
     else if (w.plasma || w.xbow) plasmaBolt(eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), w.xbow); else tracer(eye, eye.clone().addScaledVector(d, best), over ? 0x7dff4d : e.side ? 0xff4d6d : 0x4da6ff);
+    netShot(e.weapon, eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), e.side);
     if (!struck) { trapShot(eye, d, best, w.damage); continue; }
     damage += over ? shieldOf(target) + w.overBonus : w.damage * falloffAt(w, best) * (struck === 'head' ? 2 : 1); head = head || struck === 'head';
   }
@@ -5086,6 +5096,7 @@ function updateEnemies(dt) {
   for (const e of allies.concat(enemies)) {
     if (game.state !== 'play') break;
     if (e.dead) continue;
+    if (e.net) { e.shielded -= dt; updatePuppet(e, dt); continue; } /* online: someone else's player, moved by the network */
     tickStatus(e, dt); statusLook(e);
     if (e.dead || game.state !== 'play') continue;
     if (team) { e.calm -= dt; e.shielded -= dt; if (e.calm <= 0) { e.marked = false; e.hitBy = null; if (e.shield < 100) e.shield = Math.min(100, e.shield + 35 * (e.zapped ? ZAP.recharge : 1) * dt); } }
@@ -5255,7 +5266,7 @@ function update(dt) {
     game.buyT -= dt; const t = $('buyt'); if (t) t.textContent = buyLeft();
     if (game.state === 'buy' && !canBuy()) closeBuy();
   }
-  if (!(mode === 'breach' && ((bomb.planted && game.defusing) || game.barrier > 0)) && !(mode === 'oneflag' && game.roundOver > 0)) game.time -= dt;
+  if (NET.client) { /* online: the clock comes from the host */ } else if (!(mode === 'breach' && ((bomb.planted && game.defusing) || game.barrier > 0)) && !(mode === 'oneflag' && game.roundOver > 0)) game.time -= dt;
   if (mode !== 'breach' && game.time <= 60 && game.time + dt > 60) say('One minute remaining!');
   if (game.time <= 0 && mode === 'breach') { game.time = 0; breachClock(); }
   else if (game.time <= 0 && mode === 'oneflag') { game.time = 0; flagRoundEnd(1 - game.attack, 'TIME RAN OUT'); }
@@ -6054,6 +6065,296 @@ barrier.visible = false;
 gun.position.set(0.26, -0.22, -0.55);
 applyLook();
 startLevel(1); game.state = 'menu'; keyHints(); menu();
+/* ---------- online play: one player hosts in their browser, friends join with a short code ----------
+   PeerJS only introduces the browsers; after that they talk to each other directly over WebRTC.
+   The host runs the match: bots, score, clock and the end. Each player moves and aims for themselves and
+   tells the host where they are; whoever fires decides what they hit, and the owner of whoever was hit
+   takes the damage (the host for bots and itself, each player for themselves). Team Slayer only, for now. */
+const NET_PREFIX = 'project-arena-', NET_RATE = 50, NET_MAX = 6;
+const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const netSideView = s => NET.mirror ? 1 - s : s; /* a side as this player sees it: your own team is always blue */
+const netName = () => { try { return (localStorage.getItem('netName') || '').slice(0, 14); } catch (e) { return ''; } };
+function loadPeer() {
+  if (window.Peer) return Promise.resolve(window.Peer);
+  return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = PEERJS_URL; s.onload = () => window.Peer ? ok(window.Peer) : fail(new Error('PeerJS did not load')); s.onerror = () => fail(new Error('Could not load the online library. Check your connection.')); document.head.appendChild(s); });
+}
+const peerOpts = () => Object.assign({ debug: 0 }, window.__peerOpts || {});
+function netCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
+function netSend(msg, except) {
+  if (!NET.on) return;
+  if (NET.host) { for (const c of NET.conns) if (c.open && c !== except) c.send(msg); }
+  else if (NET.conn && NET.conn.open) NET.conn.send(msg);
+}
+const netTo = (cid, msg) => { const c = NET.conns.find(k => k.cid === cid); if (c && c.open) c.send(msg); };
+function netLeave(note) {
+  clearInterval(NET.timer); NET.timer = null;
+  try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
+  for (const e of NET.ents.values()) if (e.g && e.g.parent) scene.remove(e.g);
+  Object.assign(NET, { on: false, host: false, client: false, mirror: false, peer: null, conns: [], conn: null, players: [], ents: new Map(), team: 0, cid: '' });
+  if (note) { menu(); $('panel').insertAdjacentHTML('afterbegin', '<p class="why">' + esc(note) + '</p>'); }
+}
+const netNameField = () => '<p><label>Your name <input id="netname" maxlength="14" value="' + esc(netName() || 'Player') + '" style="font:inherit;padding:4px 8px;width:12em"></label></p>';
+const readName = () => { const v = (($('netname') || {}).value || '').trim().slice(0, 14) || 'Player'; try { localStorage.setItem('netName', v); } catch (e) {} return v; };
+const teamList = () => '<ul>' + NET.players.map(p => '<li><b style="color:' + (p.team ? '#ff7a7a' : '#6fb4ff') + '">' + (p.team ? 'RED' : 'BLUE') + '</b> \u00b7 ' + esc(p.name) + (p.cid === NET.cid ? ' (you)' : '') + '</li>').join('') + '</ul><p><small>Empty places on each team are filled with bots, up to 3 a side.</small></p>';
+
+/* ---------- the host's side ---------- */
+function onlineMenu() {
+  settingsBack = playMenu;
+  show('Play online', '<p>Play Team Slayer on <b>' + esc(MAP_NAME) + '</b> with friends. One of you hosts and shares the code; the others join with it. Up to 6 players, 3 a side.</p>' + netNameField() +
+    '<p><label>Room code <input id="netcode" maxlength="4" style="font:inherit;padding:4px 8px;width:5em;text-transform:uppercase"></label></p>',
+    [['Host a match', () => hostMatch(readName())], ['Join with code', () => joinMatch((($('netcode') || {}).value || '').trim().toUpperCase(), readName())], ['Back', playMenu]]);
+}
+async function hostMatch(name) {
+  show('Hosting\u2026', '<p>Setting up your room\u2026</p>', [['Cancel', () => netLeave() || onlineMenu()]]);
+  let Peer; try { Peer = await loadPeer(); } catch (e) { show('Play online', '<p class="why">' + esc(e.message) + '</p>', [['Back', onlineMenu]]); return; }
+  const code = netCode(), peer = new Peer(NET_PREFIX + code, peerOpts());
+  Object.assign(NET, { on: true, host: true, client: false, peer, code, name, cid: 'H', team: 0, conns: [], players: [{ cid: 'H', name, team: 0 }], seq2: 0 });
+  peer.on('open', () => hostLobby());
+  peer.on('error', err => { if (err.type === 'unavailable-id') { peer.destroy(); hostMatch(name); } else { netLeave(); show('Play online', '<p class="why">Could not host: ' + esc(err.type || err.message) + '</p>', [['Back', onlineMenu]]); } });
+  peer.on('connection', conn => {
+    conn.on('open', () => {
+      if (NET.players.length >= NET_MAX || game.state === 'play') { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); return; }
+      conn.cid = 'c' + (++NET.seq2); NET.conns.push(conn);
+    });
+    conn.on('data', m => hostData(conn, m));
+    conn.on('close', () => hostDrop(conn));
+  });
+}
+function hostLobby() {
+  if (!NET.host) return;
+  game.state = 'menu';
+  show('Your room', '<p class="final" style="letter-spacing:8px">' + NET.code + '</p><p>Friends choose Play, then Play online, and join with this code.</p><h2>Players</h2>' + teamList() + '<p>Team Slayer \u00b7 ' + esc(MAP_NAME) + '</p>',
+    [['Start match', hostStart], ['Leave', () => { netSend({ t: 'bye' }); netLeave(); onlineMenu(); }]]);
+}
+function hostData(conn, m) {
+  if (m.t === 'join') {
+    const p = { cid: conn.cid, name: String(m.name || 'Player').slice(0, 14), team: null };
+    NET.players.push(p); const count = t => NET.players.filter(q => q.team === t).length; p.team = count(1) < count(0) ? 1 : 0;
+    conn.send({ t: 'hello', cid: conn.cid, map: MAP_ID });
+    netSend({ t: 'lobby', players: NET.players });
+    if (game.state === 'menu') hostLobby();
+    return;
+  }
+  const p = NET.players.find(q => q.cid === conn.cid); if (!p) return;
+  if (m.t === 'me') return hostMe(p, m);
+  if (m.t === 'hit') return hostHit(p, m);
+  if (m.t === 'died') return hostDied(p, m);
+  if (m.t === 'fx') { netReplay(m.f); netSend(m, conn); return; }
+}
+function hostDrop(conn) {
+  NET.conns = NET.conns.filter(c => c !== conn);
+  const p = NET.players.find(q => q.cid === conn.cid); if (!p) return;
+  NET.players = NET.players.filter(q => q !== p);
+  const e = NET.ents.get(p.cid);
+  if (e) { NET.ents.delete(p.cid); const list = e.side ? enemies : allies; if (list.includes(e)) { list.splice(list.indexOf(e), 1); scene.remove(e.g); } }
+  if (game.state === 'play' && mode === 'slayer') { game.waiting.push({ kind: p.team ? 'red' : 'blue', t: 2 }); announce(p.name.toUpperCase() + ' LEFT'); } /* a bot takes their place */
+  netSend({ t: 'lobby', players: NET.players });
+  if (game.state === 'menu' && NET.host) hostLobby();
+}
+const netBotKinds = () => {
+  if (NET.client) return [];
+  if (!NET.host) return ['blue', 'blue', 'red', 'red', 'red'];
+  const n = t => NET.players.filter(p => p.team === t).length;
+  return [...Array(Math.max(0, 3 - n(0))).fill('blue'), ...Array(Math.max(0, 3 - n(1))).fill('red')];
+};
+function hostStart() {
+  for (const c of NET.conns) { const p = NET.players.find(q => q.cid === c.cid); if (p) c.send({ t: 'start', team: p.team, map: MAP_ID, players: NET.players }); }
+  mode = 'slayer'; settingsBack = null; game.score = 0; startLevel(1);
+  for (const p of NET.players) if (p.cid !== 'H') netPuppet(p.cid, { side: p.team, name: p.name, x: 0, y: 0, z: 0 }, true);
+  play();
+  clearInterval(NET.timer); NET.timer = setInterval(hostTick, NET_RATE);
+}
+/* a remote player as the host sees them, or anyone at all as a joined player sees them: a body moved by the network */
+function netPuppet(nid, s, spawn) {
+  let e = NET.ents.get(nid);
+  if (!e) {
+    const side = NET.host ? s.side : netSideView(s.side), at = spawn ? teamSpawn(side) : { x: s.x, z: s.z };
+    e = makeEnemy(at.x, at.z, side ? 'red' : 'blue'); e.pos.y = spawn ? 0 : s.y;
+    Object.assign(e, { net: NET.host ? nid : true, nid, name: s.name || 'Player', to: { x: at.x, y: e.pos.y, z: at.z, ry: s.ry || 0 } });
+    e.g.rotation.y = s.ry || 0;
+    (side ? enemies : allies).push(e); NET.ents.set(nid, e);
+  }
+  if (!spawn) Object.assign(e.to, { x: s.x, y: s.y, z: s.z, ry: s.ry });
+  if (s.w != null && s.w !== e.weapon) { e.weapon = s.w; showBotGun(e); }
+  if (s.name) e.name = s.name;
+  return e;
+}
+function netPuppetGone(e) { /* they died (or left): the body drops where it stood */
+  NET.ents.delete(e.nid);
+  const list = e.side ? enemies : allies; if (list.includes(e)) list.splice(list.indexOf(e), 1);
+  e.dead = true; topple(e, false);
+}
+function updatePuppet(e, dt) { /* glide toward the last place we heard about, and swing the legs */
+  const bx = e.pos.x, bz = e.pos.z, k = Math.min(1, dt * 14);
+  e.pos.x += (e.to.x - e.pos.x) * k; e.pos.y += (e.to.y - e.pos.y) * k; e.pos.z += (e.to.z - e.pos.z) * k;
+  if (Math.hypot(e.to.x - e.pos.x, e.to.z - e.pos.z) > 6) e.pos.set(e.to.x, e.to.y, e.to.z); /* a respawn or teleport: jump there */
+  let d = e.to.ry - e.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.g.rotation.y += d * k;
+  animateBot(e, bx, bz, dt);
+}
+function hostMe(p, m) {
+  if (game.state !== 'play') return;
+  const e = NET.ents.get(p.cid);
+  if (m.dead) return;
+  netPuppet(p.cid, { side: p.team, name: p.name, x: m.p[0], y: m.p[1], z: m.p[2], ry: m.ry, w: m.w });
+  if (!e) NET.ents.get(p.cid).shielded = SPAWN_SAFE;
+}
+function hostHit(p, m) { /* a joined player says they hit someone */
+  const by = NET.ents.get(p.cid); if (!by || game.state !== 'play') return;
+  dealer = by; causeNow = m.what ? { what: m.what, t: performance.now() } : null;
+  if (m.nid === 'H') { if (game.dead > 0) return; if (m.head) player.headAt = performance.now(); hurt(m.amt, by.pos.clone().setY(by.pos.y + 1.5), !!m.outright); return; }
+  const t = NET.ents.get(m.nid) || allies.concat(enemies).find(e => e.nid === m.nid);
+  if (!t || t.dead) return;
+  if (m.head) t.headAt = performance.now();
+  damageBot(t, m.amt, false, !!m.outright);
+}
+function hostDied(p, m) { /* a joined player went down: credit whoever did it, and score it for the other team */
+  const e = NET.ents.get(p.cid); if (!e || game.state !== 'play') return;
+  const killer = m.by === 'H' ? player : NET.ents.get(m.by) || allies.concat(enemies).find(q => q.nid === m.by) || null;
+  if (m.head) e.headAt = performance.now();
+  credit(e, killer, null);
+  if (killer === player && e.side) { killNotice(e, !!m.head, false); game.score += e.tier.score * game.level; }
+  netPuppetGone(e);
+  scoreKill(1 - p.team);
+}
+function hostTick() { /* everyone's position, the score and the clock, twenty times a second */
+  if (!NET.host || game.state === 'menu') return;
+  const r = v => Math.round(v * 100) / 100, ents = [];
+  for (const e of allies.concat(enemies)) if (!e.dead) ents.push([e.nid, e.side, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.g.rotation.y), e.weapon, e.name]);
+  if (!(game.dead > 0)) ents.push(['H', 0, r(player.pos.x), r(player.pos.y), r(player.pos.z), r(yaw + Math.PI), game.weapon, NET.name]);
+  netSend({ t: 'snap', ents, kills: game.kills, time: Math.round(game.time * 10) / 10, cd: game.countdown });
+  if ((NET.boardT = (NET.boardT || 0) + 1) % 20 === 0) netSend({ t: 'board', rows: [...stats.values()].map(s => [s.name, s.side, s.k, s.a, s.d, s.o]) });
+}
+/* damage to someone this machine doesn't own goes to whoever does */
+function netDamage(e, amount, mine, outright) {
+  if (!(amount > 0)) return false;
+  const what = causeNow && performance.now() - causeNow.t < 60 ? causeNow.what : null, head = !!(e.headAt && performance.now() - e.headAt < 60);
+  if (NET.client) { netSend({ t: 'hit', nid: e.nid, amt: Math.round(amount * 10) / 10, outright: !!outright, head, what }); return false; }
+  const by = mine ? player : dealer, from = by ? (by === player ? player.pos : by.pos) : null;
+  netTo(e.net, { t: 'hurt', amt: Math.round(amount * 10) / 10, by: by ? (by === player ? 'H' : by.nid) : null, from: from ? [from.x, from.y + 1.5, from.z] : null, outright: !!outright, head, what });
+  return false;
+}
+function netEnd(win, why) { netSend({ t: 'end', w: win ? 0 : 1, why }); clearInterval(NET.timer); NET.timer = null; }
+function netFeed(victim, killer, how, head) {
+  const side = x => x === player ? 0 : x.side ? 1 : 0;
+  netSend({ t: 'feed', v: [nameOf(victim) || 'Enemy', side(victim)], k: killer && killer !== victim ? [nameOf(killer) || 'Enemy', side(killer)] : null, how, head });
+}
+function netKilled(victim, killer) { /* tell a joined player they got a kill, so they see the marker and earn the medals */
+  if (!NET.host || !killer || !killer.net || killer === victim || sideOf(killer) === sideOf(victim)) return;
+  netTo(killer.net, { t: 'kill', head: !!(victim.headAt && performance.now() - victim.headAt < 60) });
+}
+
+/* ---------- a joined player's side ---------- */
+async function joinMatch(code, name, quiet) {
+  if (!/^[A-Z]{4}$/.test(code)) { show('Play online', '<p class="why">Type the 4-letter code from the host.</p>', [['Back', onlineMenu]]); return; }
+  show('Joining\u2026', '<p>Connecting to room ' + code + '\u2026</p>', [['Cancel', () => { netLeave(); onlineMenu(); }]]);
+  let Peer; try { Peer = await loadPeer(); } catch (e) { show('Play online', '<p class="why">' + esc(e.message) + '</p>', [['Back', onlineMenu]]); return; }
+  const peer = new Peer(undefined, peerOpts());
+  Object.assign(NET, { on: true, host: false, client: true, peer, code, name, cid: '', conns: [], players: [] });
+  const fail = why => { if (!NET.client) return; netLeave(); show('Play online', '<p class="why">' + esc(why) + '</p>', [['Back', onlineMenu]]); };
+  const giveUp = setTimeout(() => { if (!NET.cid) fail('No room ' + code + ' answered. Check the code, and that the host is still in their room.'); }, 15000);
+  peer.on('error', err => fail(err.type === 'peer-unavailable' ? 'No room ' + code + ' answered. Check the code.' : 'Connection problem: ' + (err.type || err.message)));
+  peer.on('open', () => {
+    const conn = peer.connect(NET_PREFIX + code, { reliable: true, serialization: 'json' }); NET.conn = conn;
+    conn.on('open', () => conn.send({ t: 'join', name }));
+    conn.on('data', m => { if (m.t === 'hello') clearTimeout(giveUp); clientData(m); });
+    conn.on('close', () => { if (NET.client) netLeave('The host closed the room.'); });
+  });
+}
+function clientWait() {
+  game.state = 'menu';
+  show('Room ' + NET.code, '<p>You\u2019re in. Waiting for the host to start the match.</p><h2>Players</h2>' + teamList(), [['Leave', () => { netLeave(); onlineMenu(); }]]);
+}
+function clientData(m) {
+  if (m.t === 'full') { netLeave(); show('Play online', '<p class="why">That room is full or already playing.</p>', [['Back', onlineMenu]]); return; }
+  if (m.t === 'hello') {
+    NET.cid = m.cid;
+    if (m.map !== MAP_ID) { /* the host is on another map: switch to it, and come back into this room */
+      try { localStorage.setItem('mapId', m.map); sessionStorage.setItem('netjoin', JSON.stringify({ code: NET.code, name: NET.name })); } catch (e) {}
+      netLeave(); show('Loading ' + MAPS[m.map], '<p>The host is playing on ' + esc(MAPS[m.map]) + '. Loading it\u2026</p>', []); setTimeout(() => location.reload(), 50); return;
+    }
+    clientWait(); return;
+  }
+  if (m.t === 'lobby') { NET.players = m.players; if (game.state === 'menu' || game.state === 'won' || game.state === 'lost') { if ($('panel').querySelector('h1') && /^Room /.test($('panel').querySelector('h1').textContent)) clientWait(); } return; }
+  if (m.t === 'bye') { netLeave('The host closed the room.'); return; }
+  if (m.t === 'start') {
+    NET.players = m.players; NET.team = m.team; NET.mirror = m.team === 1;
+    for (const e of NET.ents.values()) if (e.g && e.g.parent) scene.remove(e.g);
+    NET.ents = new Map();
+    mode = 'slayer'; settingsBack = null; game.score = 0; startLevel(1); play();
+    clearInterval(NET.timer); NET.timer = setInterval(clientTick, NET_RATE);
+    return;
+  }
+  if (m.t === 'snap') return clientSnap(m);
+  if (m.t === 'fx') return netReplay(m.f);
+  if (m.t === 'hurt') {
+    if (game.state !== 'play' || game.dead > 0) return;
+    const by = m.by && NET.ents.get(m.by);
+    dealer = by || null; causeNow = m.what ? { what: m.what, t: performance.now() } : null; NET.lastBy = m.by ? { nid: m.by, t: performance.now() } : NET.lastBy; /* remembered even if their body isn't in view */
+    hurt(m.amt, m.from ? new THREE.Vector3(...m.from) : null, !!m.outright);
+    return;
+  }
+  if (m.t === 'kill') { killNotice({ side: 1 }, m.head, false); return; }
+  if (m.t === 'feed') { NET.replay = true; try { netFeedRow(m); } finally { NET.replay = false; } return; }
+  if (m.t === 'board') { stats = new Map(m.rows.map(([name, side, k, a, d, o]) => [name, { name, side: netSideView(side), k, a, d, o }])); return; }
+  if (m.t === 'end') { NET.ending = true; try { end(netSideView(m.w) === 0, m.why || 'The other team won.'); } finally { NET.ending = false; } clearInterval(NET.timer); NET.timer = null; return; }
+}
+function clientSnap(m) {
+  if (game.state === 'menu') return;
+  const seen = new Set();
+  for (const [nid, side, x, y, z, ry, w, name] of m.ents) {
+    if (nid === NET.cid) continue;
+    seen.add(nid); netPuppet(nid, { side, x, y, z, ry, w, name });
+  }
+  for (const [nid, e] of [...NET.ents]) if (!seen.has(nid)) netPuppetGone(e);
+  game.kills = NET.mirror ? [m.kills[1], m.kills[0]] : m.kills.slice();
+  game.time = m.time;
+}
+function clientTick() {
+  if (!NET.client || game.state === 'menu') return;
+  const r = v => Math.round(v * 100) / 100;
+  netSend({ t: 'me', p: [r(player.pos.x), r(player.pos.y), r(player.pos.z)], ry: r(yaw + Math.PI), w: game.weapon, dead: game.dead > 0 });
+}
+function netFeedRow(m) {
+  const el = $('feed'); if (!el || game.state !== 'play') return;
+  const tag = ([n, s]) => '<b class="' + (netSideView(s) ? 'r' : 'b') + '">' + esc(n) + '</b>';
+  const row = document.createElement('div');
+  if ((m.k && m.k[0] === NET.name) || m.v[0] === NET.name) row.className = 'me';
+  row.innerHTML = (m.k ? tag(m.k) + ' ' : '') + '<i>' + esc(m.how) + (m.head ? ' \u25ce' : '') + '</i> ' + tag(m.v);
+  el.prepend(row); while (el.children.length > 5) el.lastChild.remove();
+  setTimeout(() => row.classList.add('old'), 4500); setTimeout(() => row.remove(), 5200);
+}
+
+/* ---------- shots and blasts other players should see and hear ---------- */
+function netShot(w, from, to, side = 0) {
+  if (!NET.on || NET.replay || game.state !== 'play') return;
+  const r = v => Math.round(v * 100) / 100;
+  netSend({ t: 'fx', f: ['s', w, r(from.x), r(from.y), r(from.z), r(to.x), r(to.y), r(to.z), netSideView(side)] });
+}
+function netBoom(at) { if (NET.on && !NET.replay && game.state === 'play') netSend({ t: 'fx', f: ['b', at.x, at.y, at.z] }); }
+function netReplay(f) {
+  if (game.state === 'menu') return;
+  NET.replay = true;
+  try {
+    if (f[0] === 's') {
+      const w = WEAPONS[f[1]], a = new THREE.Vector3(f[2], f[3], f[4]), b = new THREE.Vector3(f[5], f[6], f[7]), side = netSideView(f[8]);
+      if (!w) return;
+      if (w.flame || w.frost || w.chain) shotLook(w, a, b, false, null, side);
+      else if (w.plasma || w.xbow) plasmaBolt(a, b, w.xbow);
+      else tracer(a, b, w.pellets ? 0xffd23d : f[1] === SNIPER ? 0x5ef2ff : side ? 0xff4d6d : 0x4da6ff);
+      const now = performance.now();
+      if (now - (NET.lastShotSound || 0) > 45) { /* one sound per shot, however many pellets */
+        NET.lastShotSound = now;
+        const loud = Math.max(0.15, 1 - a.distanceTo(player.pos) / 50);
+        if (!(SHOT_CLIPS[f[1]] && clip(SHOT_CLIPS[f[1]], 0.32 * loud, 0.9 + Math.random() * 0.12))) beep(w.tone || 300, 0.08, 'square', 0.03 * loud);
+      }
+    } else if (f[0] === 'b') {
+      const flash = mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa23d, transparent: true }), f[1], f[2], f[3]);
+      blasts.push({ m: flash, t: 0.3 }); beep(90, 0.6, 'sawtooth', 0.2);
+    }
+  } finally { NET.replay = false; }
+}
+/* back from switching to the host's map: rejoin the room */
+try { const j = JSON.parse(sessionStorage.getItem('netjoin') || 'null'); if (j) { sessionStorage.removeItem('netjoin'); setTimeout(() => joinMatch(j.code, j.name, true), 0); } } catch (e) {}
 try { if (sessionStorage.getItem('reopen') === 'play') { sessionStorage.removeItem('reopen'); playMenu(); } } catch (e) {} /* back from switching maps */
 requestAnimationFrame(frame);
 </script>
