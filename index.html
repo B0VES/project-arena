@@ -210,7 +210,7 @@ body.touch #ammo{bottom:auto;top:calc(6px + env(safe-area-inset-top,0px));right:
 #rotate{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:#0b1020f2;color:var(--c);font-size:18px;font-weight:bold;text-align:center;padding:20px}
 @media (orientation:portrait){body.touch.playing #rotate{display:flex}}
 @media (max-height:430px){#touchpad{zoom:.84}#panel{padding:12px 16px;max-height:94vh;margin:6px}#panel h1{font-size:22px}#panel.title h1{font-size:28px}#panel.title button{padding-top:7px;padding-bottom:7px;margin:5px 0}#tm{font-size:20px}#msg{font-size:15px}#board{min-width:0;font-size:12px;padding:8px 12px}#carry{font-size:12px}}
-#countdown{left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;font-size:84px;font-weight:bold;color:var(--y);text-shadow:0 0 18px #000,0 2px 4px #000;line-height:1}
+#countdown{left:50%;top:47%;transform:translate(-50%,-50%);text-align:center;font-size:84px;font-weight:bold;color:var(--y);text-shadow:0 0 18px #000,0 2px 4px #000;line-height:1}
 #countdown .lamps{display:flex;gap:14px;justify-content:center;margin-bottom:12px}#countdown .lamps i{width:34px;height:34px;border-radius:50%;background:#1b1f2a;border:3px solid #0a0c12;box-shadow:inset 0 0 8px #000}#countdown .lamps i.r.on{background:#ff3b3b;box-shadow:0 0 18px #ff3b3b}#countdown .lamps i.y.on{background:#ffd23d;box-shadow:0 0 18px #ffd23d}#countdown .lamps i.g.on{background:#3dff7a;box-shadow:0 0 22px #3dff7a}#countdown small{display:block;font-size:16px;letter-spacing:4px;color:#fff;margin-bottom:6px}
 #countdown.pop{animation:cpop .35s ease-out}@keyframes cpop{0%{transform:translate(-50%,-50%) scale(1.6);opacity:.3}100%{transform:translate(-50%,-50%) scale(1)}}
 #feed{top:52px;right:14px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;letter-spacing:.5px}
@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.5.1';
+const VERSION = 'Beta v0.5.2';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
