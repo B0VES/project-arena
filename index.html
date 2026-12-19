@@ -345,7 +345,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.9';
+const VERSION = 'Beta v0.7.10';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2398,10 +2398,18 @@ function squad(level, count) {
   return Array.from({ length: count }, (_, i) => i < grunts ? 'grunt' : i >= count - heavies ? 'heavy' : 'trooper');
 }
 /* the gun a bot is seen holding */
+const GUN_SIZE = { 0: [1, 1, 0.9, 0.35], 1: [1, 1, 0.4, 0.18], 6: [1.2, 1.1, 0.45, 0.2], 7: [1.1, 1, 1, 0.4], 3: [1.3, 1.2, 1, 0.35], 2: [1.2, 1.3, 1.1, 0.35], 4: [0.9, 0.9, 1.7, 0.55], 5: [2.3, 2.3, 1.3, 0.3], 8: [1.25, 1.2, 0.9, 0.35], 9: [1, 1, 1, 0.38], 10: [1.2, 1.15, 0.9, 0.35] };
+/* the guns a bot or player has put away: their other weapons, as they carry them */
+const holstered = (e, held) => (e.net ? e.hol || [] : e.guns.map(g => g.type)).filter(t => t !== held && t !== SIDEARM && GUN_SIZE[t]);
 function showBotGun(e) {
   const small = holding(e), held = small ? SIDEARM : e.weapon;
-  const [w, h, l, z] = { 0: [1, 1, 0.9, 0.35], 1: [1, 1, 0.4, 0.18], 6: [1.2, 1.1, 0.45, 0.2], 7: [1.1, 1, 1, 0.4], 3: [1.3, 1.2, 1, 0.35], 2: [1.2, 1.3, 1.1, 0.35], 4: [0.9, 0.9, 1.7, 0.55], 5: [2.3, 2.3, 1.3, 0.3], 8: [1.25, 1.2, 0.9, 0.35], 9: [1, 1, 1, 0.38], 10: [1.2, 1.15, 0.9, 0.35] }[held];
+  const [w, h, l, z] = GUN_SIZE[held] || GUN_SIZE[0];
   e.gun.scale.set(w, h, l); e.gun.position.z = z;
+  if (e.backGuns) { /* other weapons slung across the back, the sidearm in a holster on the hip */
+    const away = holstered(e, held);
+    e.backGuns.forEach((m, i) => { const t = away[i]; m.visible = t !== undefined; if (m.visible) { const [bw, bh, bl] = GUN_SIZE[t]; m.scale.set(bw, bh, bl); } });
+    e.hipGun.visible = held !== SIDEARM;
+  }
   return e;
 }
 /* a soft round shadow that goes where its owner goes */
@@ -2430,6 +2438,9 @@ function makeEnemy(x, z, kind) {
   for (const s of [-1, 1]) mesh(soft(0.24, 0.04, 0.27), trim, s * 0.53, 1.47, 0, g);
   legs.forEach((hip, i) => mesh(soft(0.04, 0.55, 0.06), trim, (i ? 1 : -1) * 0.15, -0.37, 0.12, hip));
   const gun = mesh(soft(0.14, 0.14, 0.8), mat(0x111522), 0.45, 1.1, 0.35, g);
+  /* slung across the back, crossed if there are two; the sidearm sits in a holster on the right hip */
+  const backGuns = [[0.7, 0.04], [-0.7, -0.04]].map(([tilt, dx]) => { const m = mesh(soft(0.14, 0.14, 0.8), mat(0x111522), dx, 1.25, -0.3, g); m.rotation.set(Math.PI / 2, 0, tilt, 'ZXY'); /* stood upright, then tilted across the back */ m.visible = false; return m; });
+  const hipGun = mesh(soft(0.14, 0.14, 0.8), mat(0x111522), 0.48, 0.72, 0.06, g); hipGun.scale.set(1, 1, 0.4); hipGun.rotation.x = Math.PI / 2 - 0.25;
   if (kind === 'heavy') for (const s of [-1, 1]) mesh(soft(0.42, 0.28, 0.55, 0.5), armor, s * 0.55, 1.57, 0, g); /* shoulder plates */
   if (kind === 'grunt') mesh(soft(0.05, 0.35, 0.05), dark, 0.18, 2.15, 0, g); /* antenna */
   blobShadow(g);
@@ -2439,7 +2450,7 @@ function makeEnemy(x, z, kind) {
   scene.add(g);
   const S = levelStats(game.level);
   const lvl = team ? botLevel : THREE.MathUtils.clamp(botLevel - 1 + Math.floor((game.level - 1) / 2) + (Math.random() < 0.5 ? 0 : 1), 1, 5); /* Firefight: each bot's level climbs with the waves */
-  const made = showBotGun({ weapon: SIDEARM, guns: [], pistol: { type: SIDEARM, mag: WEAPONS[SIDEARM].mag, reserve: Infinity }, reload: 0, burst: 0, recoil: 0, legs, g, gun, tier, kind, side: kind === 'blue' ? 0 : 1, shield: team ? 100 : 0, calm: 0, shielded: 0, pos: g.position.set(x, 0, z), vy: 0, grounded: true, hp: team ? 100 : Math.round(S.hp * tier.hp), seen: 0, cool: 0, strafe: 1, turn: 0 });
+  const made = showBotGun({ weapon: SIDEARM, guns: [], pistol: { type: SIDEARM, mag: WEAPONS[SIDEARM].mag, reserve: Infinity }, reload: 0, burst: 0, recoil: 0, legs, g, gun, backGuns, hipGun, tier, kind, side: kind === 'blue' ? 0 : 1, shield: team ? 100 : 0, calm: 0, shielded: 0, pos: g.position.set(x, 0, z), vy: 0, grounded: true, hp: team ? 100 : Math.round(S.hp * tier.hp), seen: 0, cool: 0, strafe: 1, turn: 0 });
   made.nid = 'b' + (++NET.seq); made.lvl = lvl; made.flank = Math.random() < skill(made).flank ? (Math.random() < 0.5 ? -1 : 1) : 0;
   if (!team) made.hp = Math.round(made.hp * (1 + 0.15 * (lvl - 1))); /* tougher Firefight bots carry more health */
   return made;
@@ -5238,6 +5249,7 @@ function botTraverse(e, dt) {
   return false;
 }
 function updateEnemies(dt) {
+  for (const e of allies.concat(enemies)) if (!e.dead) showBotGun(e); /* keep what's slung and holstered up to date as they pick up and drop guns */
   const S = levelStats(game.level), team = teamMode();
   game.navTick -= dt; if (game.navTick <= 0) { flow(); game.navTick = 0.4; }
   for (const e of allies.concat(enemies)) {
@@ -6431,6 +6443,7 @@ function netPuppet(nid, s, spawn) {
     (side ? enemies : allies).push(e); NET.ents.set(nid, e);
   }
   if (!spawn) Object.assign(e.to, { x: s.x, y: s.y, z: s.z, ry: s.ry });
+  if (s.hol) e.hol = s.hol;
   if (s.w != null && s.w !== e.weapon) { e.weapon = s.w; showBotGun(e); }
   if (s.name) e.name = s.name;
   if (s.dn !== undefined) { /* Breach: lying downed, with the marker team mates revive at */
@@ -6457,7 +6470,7 @@ function hostMe(p, m) {
   if (game.state !== 'play' && game.state !== 'buy') return;
   const e = NET.ents.get(p.cid);
   if (m.dead) return;
-  netPuppet(p.cid, { side: p.side, name: p.name, x: m.p[0], y: m.p[1], z: m.p[2], ry: m.ry, w: m.w, dn: m.dn });
+  netPuppet(p.cid, { side: p.side, name: p.name, x: m.p[0], y: m.p[1], z: m.p[2], ry: m.ry, w: m.w, dn: m.dn, hol: m.h });
   const q = NET.ents.get(p.cid); q.act = !!m.act;
   if (!e) { q.shielded = SPAWN_SAFE; p.back = false; }
 }
@@ -6483,8 +6496,8 @@ function hostDied(p, m) { /* a joined player went down: credit whoever did it, a
 function hostTick() { /* everyone's position, the score and the clock, twenty times a second */
   if (!NET.host || game.state === 'menu') return;
   const r = v => Math.round(v * 100) / 100, ents = [];
-  for (const e of allies.concat(enemies)) if (!e.dead) ents.push([e.nid, e.side, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.g.rotation.y), e.weapon, e.name, e.net ? 1 : 0, e.downed > 0 ? 1 : 0]);
-  if (!(game.dead > 0)) ents.push(['H', 0, r(player.pos.x), r(player.pos.y), r(player.pos.z), r(yaw + Math.PI), game.weapon, NET.name, 1, game.downed > 0 ? 1 : 0]);
+  for (const e of allies.concat(enemies)) if (!e.dead) ents.push([e.nid, e.side, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.g.rotation.y), e.weapon, e.name, e.net ? 1 : 0, e.downed > 0 ? 1 : 0, holstered(e, e.weapon)]);
+  if (!(game.dead > 0)) ents.push(['H', 0, r(player.pos.x), r(player.pos.y), r(player.pos.z), r(yaw + Math.PI), game.weapon, NET.name, 1, game.downed > 0 ? 1 : 0, gunsHeld().filter(t => t !== game.weapon)]);
   const snap = { t: 'snap', ents, kills: game.kills, time: Math.round(game.time * 10) / 10, cd: game.countdown };
   if (mode === 'koth') snap.hill = [game.hillAt, r(game.hillT), r(game.pts[0]), r(game.pts[1]), game.hillOwner, game.hillState === 'CONTESTED' ? 1 : 0];
   const who = c => !c ? null : c === player ? 'H' : c.nid;
@@ -6601,9 +6614,9 @@ function clientData(m) {
 function clientSnap(m) {
   if (game.state === 'menu') return;
   const seen = new Set();
-  for (const [nid, side, x, y, z, ry, w, name, human, dn] of m.ents) {
+  for (const [nid, side, x, y, z, ry, w, name, human, dn, hol] of m.ents) {
     if (nid === NET.cid) continue;
-    seen.add(nid); netPuppet(nid, { side, x, y, z, ry, w, name, human, dn });
+    seen.add(nid); netPuppet(nid, { side, x, y, z, ry, w, name, human, dn, hol });
   }
   for (const [nid, e] of [...NET.ents]) if (!seen.has(nid)) netPuppetGone(e);
   game.kills = NET.mirror ? [m.kills[1], m.kills[0]] : m.kills.slice();
@@ -6676,7 +6689,7 @@ function netBreachClient(dt) {
 function clientTick() {
   if (!NET.client || game.state === 'menu') return;
   const r = v => Math.round(v * 100) / 100;
-  netSend({ t: 'me', p: [r(player.pos.x), r(player.pos.y), r(player.pos.z)], ry: r(yaw + Math.PI), w: game.weapon, dead: game.dead > 0, dn: game.downed > 0 ? 1 : 0, act: !!keys.KeyR || !!pad.held[padMap.reload] });
+  netSend({ t: 'me', p: [r(player.pos.x), r(player.pos.y), r(player.pos.z)], ry: r(yaw + Math.PI), w: game.weapon, h: gunsHeld().filter(t => t !== game.weapon), dead: game.dead > 0, dn: game.downed > 0 ? 1 : 0, act: !!keys.KeyR || !!pad.held[padMap.reload] });
 }
 function netFeedRow(m) {
   const el = $('feed'); if (!el || game.state !== 'play') return;
