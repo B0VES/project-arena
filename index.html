@@ -162,7 +162,7 @@ body.title .hud,body.over .hud,body.title #bRestart,body.over #bRestart{visibili
 .how li b{color:#7fe8ff;font-weight:700}
 .how details>summary,.how>summary{cursor:pointer}#panel details.how p{margin:6px 0}#panel summary{cursor:pointer;color:var(--y);font-size:18px;text-transform:uppercase;letter-spacing:2px}
 .sliders label{display:grid;grid-template-columns:minmax(0,1fr) 3.5em;column-gap:12px;align-items:center;margin:6px 0;max-width:360px}.sliders label span{grid-column:1/-1;margin-bottom:2px}.sliders input{width:100%;margin:0}#panel input[type=range]:focus{outline:3px solid #fff}
-.maps{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}#panel .mapbtn{margin:0;min-width:170px;padding:10px 14px}#panel .mapbtn.on{background:var(--c);color:var(--ink)}#panel .mapbtn.on::before{content:'\2713  '}
+.maps{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}#panel .mapbtn{margin:0;min-width:170px;padding:10px 14px}#panel .mapbtn.on{background:var(--c);color:var(--ink)}#panel .mapbtn.on::before{content:'\2713  '}#panel .modes .mapbtn{min-width:0;padding:8px 12px}#panel button.deploy{display:block;width:100%;margin:14px 0 8px;padding:16px;font-size:24px;letter-spacing:6px;font-weight:700;background:var(--c);color:var(--ink)}
 #panel h2{font-family:'Orbitron',ui-monospace,monospace;font-weight:700;margin:10px 0 4px;font-size:16px;color:var(--y);text-transform:uppercase;letter-spacing:2px}
 #panel button:focus{background:var(--c);color:#0b1020;outline:3px solid #fff}
 [hidden]{display:none!important}
@@ -345,7 +345,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.14';
+const VERSION = 'Beta v0.7.15';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2748,12 +2748,16 @@ function menu() {
 }
 const MAP_NAME = MAPS[MAP_ID];
 const MAP_INFO = ['Mirrored arena, the same from both ends.', 'Industrial city. Attackers come in from the yards, defenders hold the keep.'];
-function playMenu() {
+const MODES = [['slayer', 'Team Slayer', 'First team to 25 kills.'], ['ctf', 'Capture the Flag', 'First to 3 captures.'], ['oneflag', 'One Flag', 'One side guards its flag, the other has 3 minutes to steal it. Sides swap each round, first to 3.'], ['koth', 'King of the Hill', 'Stand in the hill (it moves every 60 s), first to 200.'], ['ball', 'Carrier', 'Grab the orb and keep it, first to 100 wins a round, best 2 of 3.'], ['breach', 'Breach', 'Rounds of attack and defence with 2 lives each and a buy phase, first to 4.'], ['firefight', 'Firefight', 'You alone against enemy squads.']];
+let pickedMode = (() => { try { const m = localStorage.getItem('pickedMode'); return MODES.some(x => x[0] === m) ? m : 'slayer'; } catch (e) { return 'slayer'; } })();
+function playMenu() { /* pick a map and a mode, then Deploy starts the match */
   settingsBack = menu;
-  const begin = m => () => { settingsBack = null; mode = m; game.score = 0; startLevel(1); play(); };
-  show('Choose a map and mode', '<h2>Map</h2><div class="maps">' + MAPS.map((n, i) => '<button class="mapbtn' + (i === MAP_ID ? ' on' : '') + '" data-map="' + i + '">' + n + '</button>').join('') + '</div><p class="mapname"><b>' + MAP_NAME.toUpperCase() + '</b> \u00b7 ' + MAP_INFO[MAP_ID] + '</p><h2>Mode</h2><p><b>Team Slayer:</b> first team to 25 kills.<br><b>Capture the Flag:</b> first to 3 captures.<br><b>One Flag:</b> one side guards its flag, the other has 3 minutes to steal it. Sides swap each round, first to 3.<br><b>King of the Hill:</b> stand in the hill (it moves every 60 s), first to 200.<br><b>Carrier:</b> grab the orb and keep it, first to 100 wins a round, best 2 of 3.<br><b>Breach:</b> rounds of attack and defence with 2 lives each and a buy phase, first to 4.<br><b>Firefight:</b> you alone against enemy squads.</p>',
-    [['Team Slayer', begin('slayer')], ['Capture the Flag', begin('ctf')], ['One Flag', begin('oneflag')], ['King of the Hill', begin('koth')], ['Carrier', begin('ball')], ['Breach', begin('breach')], ['Firefight', begin('firefight')], ['Play online', onlineMenu], ['Back', menu]]);
-  $('panel').querySelectorAll('.mapbtn').forEach(b => { b.onclick = () => { if (+b.dataset.map !== MAP_ID) switchMap(+b.dataset.map); }; });
+  const info = MODES.find(x => x[0] === pickedMode);
+  show('Choose a map and mode', '<h2>Map</h2><div class="maps">' + MAPS.map((n, i) => '<button class="mapbtn' + (i === MAP_ID ? ' on' : '') + '" data-map="' + i + '">' + n + '</button>').join('') + '</div><p class="mapname"><b>' + MAP_NAME.toUpperCase() + '</b> \u00b7 ' + MAP_INFO[MAP_ID] + '</p><h2>Mode</h2><div class="maps modes">' + MODES.map(([id, n]) => '<button class="mapbtn' + (id === pickedMode ? ' on' : '') + '" data-mode="' + id + '">' + n + '</button>').join('') + '</div><p class="mapname"><b>' + info[1].toUpperCase() + '</b> \u00b7 ' + info[2] + '</p>',
+    [['Deploy', () => { settingsBack = null; mode = pickedMode; game.score = 0; startLevel(1); play(); }], ['Play online', onlineMenu], ['Back', menu]]);
+  $('panel').querySelectorAll('[data-map]').forEach(b => { b.onclick = () => { if (+b.dataset.map !== MAP_ID) switchMap(+b.dataset.map); }; });
+  $('panel').querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { if (b.dataset.mode !== pickedMode) { pickedMode = b.dataset.mode; save('pickedMode', pickedMode); playMenu(); } }; });
+  const go = [...$('panel').querySelectorAll(':scope > button')].find(b => b.textContent === 'Deploy'); go.className = 'deploy'; go.textContent = 'DEPLOY';
 }
 function switchMap(next) { /* the map is built when the page loads, so switching saves the choice and reloads into this menu */
   try { localStorage.setItem('mapId', next); sessionStorage.setItem('reopen', 'play'); } catch (e) {}
