@@ -339,7 +339,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.6.8';
+const VERSION = 'Beta v0.6.9';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -365,13 +365,13 @@ const levelStats = L => ({
 /* ---------- renderer and scene ---------- */
 const COARSE = matchMedia('(pointer: coarse)').matches; /* a phone or tablet: lighter graphics */
 /* ---------- maps: picked in the Play menu, built once when the page loads ---------- */
-const MAPS = ['Training Facility', 'Highgate'];
+const MAPS = ['Training Facility', 'Gridlock'];
 const MAP_ID = (() => { try { const v = +localStorage.getItem('mapId'); return v > 0 && v < MAPS.length ? v : 0; } catch (e) { return 0; } })();
-const ASYM = MAP_ID === 1; /* Highgate: attackers come in from the yards at +z, and the keep at -z is always the defenders' */
+const ASYM = MAP_ID === 1; /* Gridlock: attackers come in from the yards at +z, and the keep at -z is always the defenders' */
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !COARSE });
 renderer.setPixelRatio(Math.min(devicePixelRatio, COARSE ? 1 : 1.5));
 const scene = new THREE.Scene();
-const SKY_TINT = ASYM ? 0xa39e95 : 0x6fb7e8; /* Highgate: a smoggy industrial haze */
+const SKY_TINT = ASYM ? 0xa39e95 : 0x6fb7e8; /* Gridlock: a smoggy industrial haze */
 scene.background = new THREE.Color(SKY_TINT);
 scene.fog = new THREE.Fog(SKY_TINT, ASYM ? 55 : 70, ASYM ? 170 : 190);
 const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 500);
@@ -467,7 +467,7 @@ function groundTexture() {
   return tex;
 }
 
-/* Highgate's ground, painted over the whole 100 m floor: worn paving slabs, an asphalt main street with a centre line,
+/* Gridlock's ground, painted over the whole 100 m floor: worn paving slabs, an asphalt main street with a centre line,
    a gravel bed under the railway, a darker stone court in the keep, cracks, oil stains and a few weeds */
 function cityGround() {
   const size = 2048, c = document.createElement('canvas'), g = c.getContext('2d'), px = v => (v + 50) / 100 * size; /* metres to pixels */
@@ -511,7 +511,7 @@ function cityGround() {
   c.width = c.height = 512;
   for (let i = 0; i < 5200; i++) {
     const x = Math.random() * 512, y = Math.random() * 512, dx = Math.random() * 6 - 3, len = ASYM ? 1 + Math.random() * 2 : 5 + Math.random() * 11;
-    g.strokeStyle = ASYM ? (Math.random() < 0.55 ? 'rgba(0,0,0,0.22)' : 'rgba(255,250,235,0.16)') : Math.random() < 0.55 ? 'rgba(10,30,0,0.4)' : 'rgba(225,255,170,0.3)'; g.lineWidth = 1.5; /* Highgate: fine grit, not blades */
+    g.strokeStyle = ASYM ? (Math.random() < 0.55 ? 'rgba(0,0,0,0.22)' : 'rgba(255,250,235,0.16)') : Math.random() < 0.55 ? 'rgba(10,30,0,0.4)' : 'rgba(225,255,170,0.3)'; g.lineWidth = 1.5; /* Gridlock: fine grit, not blades */
     for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { /* wraps, so tiles have no seams */
       g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + dx, y + oy - len); g.stroke();
     }
@@ -560,9 +560,9 @@ const MAP = 1.25, HALF = 40 * MAP, solids = [];
 const M = v => v * MAP;
 
 /* ---------- maps: picked in the Play menu, built once when the page loads ---------- */
-let flipEnds = false; /* true while blue holds the far (-z) end: Breach and One Flag rounds on Highgate where blue defends */
+let flipEnds = false; /* true while blue holds the far (-z) end: Breach and One Flag rounds on Gridlock where blue defends */
 const endOf = side => (side ? -1 : 1) * (flipEnds ? -1 : 1); /* which end a side starts at: +1 the south (+z) end, -1 the north */
-/* Highgate, in map units: [x, z] across -40..40, heights in metres */
+/* Gridlock, in map units: [x, z] across -40..40, heights in metres */
 const HG = {
   ladders: [[9, -31, 1, 0, 1, 4.5], [-18, 8, 0, 1, 1, 5], [22, -4, 1, 0, 1, 3.5], [32, -2, 1, 0, 1.5, 7], [27, 32, 0, 1, 1, 6]], /* [x, z, out x, out z, to the face, top] */
   packs: [[30.5, -2, -1, 0, 0], [-19, 30, 1, 0, 0], [-4, -29, 1, 0, 0], [-25, 2, -1, 0, 0]], /* [x, z on the face, out x, out z, 0] */
@@ -632,17 +632,17 @@ const SKINS = {
     line(70, 442, 442, 70, 'rgba(0,0,0,0.2)', 44); line(70, 430, 430, 70, 'rgba(255,255,255,0.35)', 4);
     hazard(150, 404, 212, 40);
   }),
-  brick: paint(({ g, line }) => { /* Highgate: soot-stained brick */
+  brick: paint(({ g, line }) => { /* Gridlock: soot-stained brick */
     for (let row = 0; row < 16; row++) for (let i = -1; i < 5; i++) { const k = (Math.random() * 30 - 15) | 0; g.fillStyle = 'rgb(' + (215 + k) + ',' + (205 + k) + ',' + (198 + k) + ')'; g.fillRect(i * 128 + (row % 2) * 64 + 4, row * 32 + 4, 120, 24); }
     for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(Math.random() * 512, Math.random() * 512, 30 + Math.random() * 90, 8 + Math.random() * 40); }
     line(0, 498, 512, 498, 'rgba(0,0,0,0.3)', 18);
   }),
-  concrete: paint(({ g, line }) => { /* Highgate: cast concrete with form lines and rust streaks */
+  concrete: paint(({ g, line }) => { /* Gridlock: cast concrete with form lines and rust streaks */
     for (const y of [128, 256, 384]) line(0, y, 512, y, 'rgba(0,0,0,0.22)', 4);
     for (const x of [170, 340]) line(x, 0, x, 512, 'rgba(0,0,0,0.14)', 3);
     for (let i = 0; i < 14; i++) { const x = Math.random() * 512, f = g.createLinearGradient(0, 0, 0, 260); f.addColorStop(0, 'rgba(110,60,30,0.28)'); f.addColorStop(1, 'rgba(110,60,30,0)'); g.fillStyle = f; g.fillRect(x, Math.floor(Math.random() * 4) * 128, 6 + Math.random() * 10, 260); }
   }),
-  metal: paint(({ g, line, hazard }) => { /* Highgate: corrugated sheet */
+  metal: paint(({ g, line, hazard }) => { /* Gridlock: corrugated sheet */
     for (let x = 0; x < 512; x += 32) { line(x + 8, 0, x + 8, 512, 'rgba(0,0,0,0.28)', 8); line(x + 22, 0, x + 22, 512, 'rgba(255,255,255,0.35)', 4); }
     for (let i = 0; i < 10; i++) { g.fillStyle = 'rgba(120,58,24,0.22)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 20 + Math.random() * 50, 10 + Math.random() * 30, 0, 0, 7); g.fill(); }
     line(0, 6, 512, 6, 'rgba(0,0,0,0.4)', 12); line(0, 506, 512, 506, 'rgba(0,0,0,0.4)', 12);
@@ -665,7 +665,7 @@ function worldUV(geo, tileU, tileV) {
   }
 }
 const skinned = (color, skin) => mat(color, { map: SKINS[skin] });
-const CITY_SKINS = { 0xa65f4c: 'brick', 0x8f8d88: 'concrete', 0x66686b: 'concrete', 0x6f6b66: 'concrete', 0x7c8087: 'metal', 0x8a3b2b: 'metal', 0x35546e: 'metal', 0x7a5a3a: 'metal' }; /* Highgate's colours pick its own skins */
+const CITY_SKINS = { 0xa65f4c: 'brick', 0x8f8d88: 'concrete', 0x66686b: 'concrete', 0x6f6b66: 'concrete', 0x7c8087: 'metal', 0x8a3b2b: 'metal', 0x35546e: 'metal', 0x7a5a3a: 'metal' }; /* Gridlock's colours pick its own skins */
 function solid(x, z, w, d, h, color, y0 = 0) {
   x *= MAP; z *= MAP; w *= MAP; d *= MAP;
   const s = { x0: x - w / 2, x1: x + w / 2, y0, y1: y0 + h, z0: z - d / 2, z1: z + d / 2 };
@@ -761,8 +761,8 @@ function bridge(x, z, w, d, h0, h1, axis, color = 0x6d7896) {
   m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x17213a })));
   for (const e of [-1, 1]) { const g = mesh(axis === 'x' ? boxGeo(along, 0.08, 0.08) : boxGeo(0.08, 0.08, along), trim, 0, T / 2 - 0.1, 0, m); if (axis === 'x') g.position.z = e * across / 2; else g.position.x = e * across / 2; }
 }
-/* Highgate: the yards (attackers, +z), the streets in the middle, and the keep behind its curtain wall (defenders, -z) */
-function buildHighgate() {
+/* Gridlock: the yards (attackers, +z), the streets in the middle, and the keep behind its curtain wall (defenders, -z) */
+function buildGridlock() {
   const STONE = 0xa65f4c, CONC = 0x8f8d88, DARK = 0x66686b, TALL = 0x7c8087, RAIL = 0x7a5a3a, CRATE = 0xd9653b, RAMP = 0xe8a33d, PILLAR = 0xb9c4dc; /* brick, concrete, corrugated metal, rusted rails */
   /* the keep: two wings you can stand on, a roofed hall between them with the defenders' flag, and a sniper's tower on the west wing */
   for (const x of [-7, 7]) solid(x, -32.5, 6, 15, 4.5, CONC);
@@ -977,7 +977,7 @@ function buildHighgate() {
     solid(12.5, 9.35, 3, 0.5, 0.45, RAIL, PY);                                      /* a bench */
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
     x.fillStyle = '#1f3b57'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#f2c230'; x.fillRect(0, 54, 256, 10);
-    x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('HIGHGATE', 128, 42);
+    x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('GRIDLOCK', 128, 42);
     const signMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
     mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 6), frameMat, M(8.9), PY + 1.5, M(9.4));
     const sign = mesh(new THREE.PlaneGeometry(1.8, 0.45), signMat, M(8.9), PY + 2.7, M(9.4)); sign.rotation.y = Math.PI / 2;
@@ -1084,7 +1084,7 @@ for (const [x, z] of [[-18, -10], [18, 10], [-18, 14], [18, -14], [0, -22], [0, 
 /* bridges between some platforms, and sloped ones from the centre deck up to the two end pillars */
 bridge(-28.7, -12.5, 2.2, 15, 3, 3, 'z'); bridge(28.7, 12.5, 2.2, 15, 3, 3, 'z');   /* outposts to the side platforms */
 bridge(0, -13.25, 2.4, 14.5, 8, 3, 'z'); bridge(0, 13.25, 2.4, 14.5, 3, 8, 'z');      /* centre deck up to the end pillars */
-} else buildHighgate();
+} else buildGridlock();
 /* ladders up the back of each pillar, the face turned away from the middle */
 const LADDER_SPOTS = ASYM ? HG.ladders : [[-18, -10], [18, 10], [-18, 14], [18, -14], [0, -22], [0, 22]].map(([x, z]) => [x, z, x ? Math.sign(x) : 0, x ? 0 : Math.sign(z), 1.5, 8]); /* the face turned outward */
 const ladders = LADDER_SPOTS.map(([x, z, nx, nz, faceAt, top]) => {
@@ -1114,7 +1114,7 @@ const ladderAt = p => ladders.find(l => {
   }
   /* a far-off installation beyond the walls */
   const hull = mat(ASYM ? 0x6e655c : 0x66769a), lamp = new THREE.MeshBasicMaterial({ color: 0xffb45e });
-  if (ASYM) for (let i = 0; i < 9; i++) { /* Highgate: factory chimneys with red and white bands, and a wisp of smoke */
+  if (ASYM) for (let i = 0; i < 9; i++) { /* Gridlock: factory chimneys with red and white bands, and a wisp of smoke */
     const a = i / 9 * Math.PI * 2 + 0.3 + rnd(0.3), r = rnd(110, 82), h = rnd(55, 34), x = Math.cos(a) * r, z = Math.sin(a) * r;
     const parts = [[new THREE.CylinderGeometry(1.8, 2.8, h, 12), mat(0x7a6e66), h / 2], [new THREE.CylinderGeometry(1.95, 1.95, 2.4, 12), mat(0xb8402e), h * 0.78], [new THREE.CylinderGeometry(1.9, 1.9, 2.4, 12), mat(0xdedad2), h * 0.88], [new THREE.SphereGeometry(4, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8f8a84, transparent: true, opacity: 0.45 }), h + 3]];
     for (const [geo, m, y] of parts) { const o = mesh(geo, m, x, y, z); o.userData.far = true; }
@@ -1176,7 +1176,7 @@ const ladderAt = p => ladders.find(l => {
   const tuft = new THREE.BufferGeometry();
   tuft.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3)); tuft.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3)); tuft.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3));
   const spots = [], covered = (x, z) => inTrench(x, z, -0.4) || solids.some(b => b.y0 === 0 && x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3);
-  for (let c = 0; c < (ASYM ? 55 : 800); c++) { /* in little clumps, as grass grows; Highgate has only weeds in the cracks */
+  for (let c = 0; c < (ASYM ? 55 : 800); c++) { /* in little clumps, as grass grows; Gridlock has only weeds in the cracks */
     const x = rnd(HALF - 1, 1 - HALF), z = rnd(HALF - 1, 1 - HALF);
     for (let i = 0; i < 6; i++) { const px = x + rnd(0.7, -0.7), pz = z + rnd(0.7, -0.7); if (!covered(px, pz)) spots.push([px, pz]); }
   }
@@ -2660,7 +2660,7 @@ function switchMap(next) { /* the map is built when the page loads, so switching
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how"><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Maps</h4><ul><li><b>Training Facility:</b> mirrored, so both ends are the same.</li><li><b>Highgate:</b> attackers come in from the yards, through the streets, to a keep behind a wall with three gates. Built for Breach and One Flag, where the defenders always get the keep. Pick the map at the top of the Play menu.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are (Training Facility)</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers. A round goes through everyone in line, up to the first wall.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills, and the bolt goes through everyone in its path.</li><li><b>Energy pistols:</b> on a rack on the wall behind each flag. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li><li><b>Volt casters:</b> on top of two pillars. Climb the ladder on the back.</li><li><b>Cryo repeaters:</b> on two of the corner perches.</li><li><b>Cinder projectors:</b> on a rack on each long side wall.</li><li><b>EMP grenades:</b> two at a time, on top of two pillars.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Shock trap</b> (2 per pickup): place it on the floor in front of you. An enemy who steps on it loses their shields.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades</h4><ul><li>Throw with V (RB on a controller). T switches type, or D-pad left for frags and right for EMPs.</li><li><b>Frag:</b> explodes after a short fuse and does heavy damage close by. You spawn with 1 and can carry 4.</li><li><b>Frag pickups:</b> when someone dies, the frags they had drop where they fell. Walk over them to take them, before they vanish after 5 s.</li><li><b>EMP:</b> sticks to walls, floors and players. Its pulse wipes the shields of everyone within 7 m with a clear line to it, you included, stuns bots for 2 s and stops shields recharging for a while. It does no direct damage.</li><li><b>EMP pickups:</b> on top of two pillars, 2 at a time. You can carry 2, and a pickup comes back 30 s after it is taken.</li><li><b>Smoke</b> (Breach only, from the buy menu): a cloud that blocks sight, yours and the bots\', for 14 s.</li></ul><h4>Movement</h4><ul><li><b>Clamber:</b> jump at a ledge and press jump again in the air to pull yourself up onto it, up to 2.6 m above your feet.</li><li><b>Wall jump:</b> jump next to a wall too tall to clamber, then press jump again in the air to kick off it. After one kick you can kick off the wall facing it, so two walls close together let you bounce up between them. The second kick carries you further.</li><li><b>Slide:</b> sprint and press crouch to slide fast for a short way. Press crouch just before you land from a sprinting jump to drop into a longer slide.</li><li>Crouch-walking makes no sound, so bots can\'t hear you coming.</li><li>Ladders climb the back of the pillars. Jump to let go.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><p>First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>One Flag</summary><p>One team guards its flag, the other has 3 minutes to carry it to their own stand, marked with a ring. The sides swap every round. First to 3 rounds.</p><ul><li>Running out the clock wins the round for the defenders.</li><li>Defenders return a dropped flag by standing by it for 5 s.</li><li>On Highgate the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><p>Rounds with 2 lives each and a 2 minute clock: after your first death you respawn 10 s later. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Buying:</b> no weapons, equipment or power-ups lie on the map. Each round starts with 10 s behind a barrier: buy with B (or View on a controller). After it drops you can still buy for 20 s while you stay in your own end. Credits: $800 to start, +$200 a kill, +$300 a plant or defuse, +$1,500 for a round win, +$900 (more on a losing streak) for a loss.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and plant it at site A or B by standing on the ring for 4 s.</li><li><b>Dropping:</b> press Y (D-pad down on a controller) to put the bomb down for a team mate.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side, with no lives left to come back on, also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details></details>' + controls + speedTip, [['Back', menu]]);
+  show('How to play', '<details class="how"><summary>Overview</summary><h4>Spawning</h4><ul><li>Everyone spawns with a sidearm and 1 frag.</li><li>Shields recharge. Health only comes back from packs on the sides of pillars.</li><li>Walk over a green crate for ammo.</li></ul><h4>Maps</h4><ul><li><b>Training Facility:</b> mirrored, so both ends are the same.</li><li><b>Gridlock:</b> attackers come in from the yards, through the streets, to a keep behind a wall with three gates. Built for Breach and One Flag, where the defenders always get the keep. Pick the map at the top of the Play menu.</li></ul><h4>Weapons</h4><ul><li>Stand by a rack and hold R to take a better weapon.</li><li>You carry two weapons besides the sidearm. Dropped ones stay for 30 s.</li><li>Aim down sights right behind a corner to peek past it.</li></ul><h4>Where weapons are (Training Facility)</h4><ul><li><b>Rifles:</b> the side platforms.</li><li><b>Sniper rifles:</b> the two towers. A round goes through everyone in line, up to the first wall.</li><li><b>Rocket launcher:</b> the middle.</li><li><b>Arc crossbows:</b> the two bunkers either side of the middle. Hold to draw fully, let go to fire. Any body hit kills, and the bolt goes through everyone in its path.</li><li><b>Energy pistols:</b> on a rack on the wall behind each flag. Tap to fire quickly, or hold to charge a slow orb that strips a full shield. Keep your aim on one enemy for 1.5 s while charging to lock on, and the orb bends toward them.</li><li><b>Volt casters:</b> on top of two pillars. Climb the ladder on the back.</li><li><b>Cryo repeaters:</b> on two of the corner perches.</li><li><b>Cinder projectors:</b> on a rack on each long side wall.</li><li><b>EMP grenades:</b> two at a time, on top of two pillars.</li></ul><h4>Equipment (C)</h4><ul><li>You spawn with 5 thrusts. Swap it for other equipment and whatever thrusts you have left drop on the ground for 30 s.</li><li>Hold a fully recharged thrust in mid-air to hover while it charges.</li><li>Shock trap, energy shield or grapple hook are picked up like a weapon.</li><li><b>Shock trap</b> (2 per pickup): place it on the floor in front of you. An enemy who steps on it loses their shields.</li><li><b>Grapple hook</b> (6 uses): reels in a weapon or equipment you aim at, or hooks the wall or ledge you aim at. The line reels in while you swing: steer with the move keys and where you look, and jump to let go with your momentum.</li></ul><h4>Grenades</h4><ul><li>Throw with V (RB on a controller). T switches type, or D-pad left for frags and right for EMPs.</li><li><b>Frag:</b> explodes after a short fuse and does heavy damage close by. You spawn with 1 and can carry 4.</li><li><b>Frag pickups:</b> when someone dies, the frags they had drop where they fell. Walk over them to take them, before they vanish after 5 s.</li><li><b>EMP:</b> sticks to walls, floors and players. Its pulse wipes the shields of everyone within 7 m with a clear line to it, you included, stuns bots for 2 s and stops shields recharging for a while. It does no direct damage.</li><li><b>EMP pickups:</b> on top of two pillars, 2 at a time. You can carry 2, and a pickup comes back 30 s after it is taken.</li><li><b>Smoke</b> (Breach only, from the buy menu): a cloud that blocks sight, yours and the bots\', for 14 s.</li></ul><h4>Movement</h4><ul><li><b>Clamber:</b> jump at a ledge and press jump again in the air to pull yourself up onto it, up to 2.6 m above your feet.</li><li><b>Wall jump:</b> jump next to a wall too tall to clamber, then press jump again in the air to kick off it. After one kick you can kick off the wall facing it, so two walls close together let you bounce up between them. The second kick carries you further.</li><li><b>Slide:</b> sprint and press crouch to slide fast for a short way. Press crouch just before you land from a sprinting jump to drop into a longer slide.</li><li>Crouch-walking makes no sound, so bots can\'t hear you coming.</li><li>Ladders climb the back of the pillars. Jump to let go.</li><li>Launch pads throw you up to the sniper towers.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><p>First team to 25 kills wins, and everyone respawns.</p></details><details class="how"><summary>Capture the Flag</summary><p>Carry the red flag from their roof to yours. First to 3.</p><ul><li>Your flag must be home to score.</li><li>Stand by your dropped flag for 5 s to return it.</li><li>A flag carrier cannot sprint and can only use the pistol.</li></ul></details><details class="how"><summary>King of the Hill</summary><p>A glowing ring marks the hill. First to 200.</p><ul><li>Your team scores a point a second while only your side stands in it.</li><li>The hill moves every 60 s.</li></ul></details><details class="how"><summary>Carrier</summary><p>Pick up the orb in the middle and hold on. First to 100 wins the round, best 2 of 3 rounds.</p><ul><li>Your team scores a point a second while one of you carries it.</li><li>The carrier cannot use any weapon or sprint, but can still thrust.</li><li>A melee swing with the orb (shoot or melee) kills instantly.</li></ul></details><details class="how"><summary>One Flag</summary><p>One team guards its flag, the other has 3 minutes to carry it to their own stand, marked with a ring. The sides swap every round. First to 3 rounds.</p><ul><li>Running out the clock wins the round for the defenders.</li><li>Defenders return a dropped flag by standing by it for 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><p>Rounds with 2 lives each and a 2 minute clock: after your first death you respawn 10 s later. The sides swap every round. First to 4 rounds.</p><ul><li><b>Downed:</b> a hit that would kill you downs you instead (headshots and explosions still kill). A team mate has 30 s to stand over you and hold R for 5 s to revive you. Hold crouch for 1 s to bleed out.</li><li><b>Buying:</b> no weapons, equipment or power-ups lie on the map. Each round starts with 10 s behind a barrier: buy with B (or View on a controller). After it drops you can still buy for 20 s while you stay in your own end. Credits: $800 to start, +$200 a kill, +$300 a plant or defuse, +$1,500 for a round win, +$900 (more on a losing streak) for a loss.</li><li><b>Planting:</b> attackers carry a bomb into the defenders\' base and plant it at site A or B by standing on the ring for 4 s.</li><li><b>Dropping:</b> press Y (D-pad down on a controller) to put the bomb down for a team mate.</li><li><b>Defusing:</b> the bomb goes off 30 s later unless a defender holds R by it for 8 s. The clock stops while they defuse.</li><li>Wiping out the other side, with no lives left to come back on, also wins the round.</li></ul></details><details class="how"><summary>Firefight</summary><p>You alone against squads of Grunts, Troopers and Heavies that grow each level.</p></details></details>' + controls + speedTip, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -4449,7 +4449,7 @@ function capture(team, who) {
 const ONE_FLAG = { time: 180, wins: 3 };
 function startFlagRound() {
   game.roundN++; game.attack = (game.roundN - 1) % 2; game.roundOver = 0; game.time = ONE_FLAG.time;
-  flipEnds = ASYM && game.attack === 1; /* Highgate: the defenders always hold the keep */
+  flipEnds = ASYM && game.attack === 1; /* Gridlock: the defenders always hold the keep */
   allies.concat(enemies).forEach(e => { scene.remove(e.g); clearDownMarker(e); }); allies = []; enemies = []; game.waiting = [];
   clearCorpses(); clearFragDrops(); grenades.concat(blasts).forEach(g => scene.remove(g.m)); grenades = []; blasts = []; rockets.forEach(k => scene.remove(k.m)); rockets = [];
   flags.forEach((f, i) => { f.home.copy(flagSpot(endOf(i))); sendHome(f); f.g.position.copy(f.pos); f.g.visible = liveFlag(f); });
@@ -4750,7 +4750,7 @@ const livesLeft = name => BREACH.lives - (game.deaths && game.deaths[name] || 0)
 function startRound() {
   game.defusing = false; game.deaths = {}; game.breachBack = false;
   game.roundN++; game.attack = (game.roundN - 1) % 2; game.roundOver = 0; game.time = ROUND.time;
-  flipEnds = ASYM && game.attack === 1; flags.forEach((f, i) => f.home.copy(flagSpot(endOf(i)))); /* Highgate: the defenders always hold the keep */
+  flipEnds = ASYM && game.attack === 1; flags.forEach((f, i) => f.home.copy(flagSpot(endOf(i)))); /* Gridlock: the defenders always hold the keep */
   const last = game.wins && game.wins[0] === ROUND.wins - 1 && game.wins[1] === ROUND.wins - 1;
   if (last) say('Final round!');
   if (game.roundN > 1) setTimeout(() => say('Begin!', true), last ? 1400 : 0); /* round 1 gets its Begin from the match countdown */
