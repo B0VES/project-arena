@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.97';
+const VERSION = 'Beta v0.4.98';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -4204,8 +4204,11 @@ function updateCTF(dt) {
       const nearest = free.reduce((a, b) => a.pos.distanceTo(at) < b.pos.distanceTo(at) ? a : b);
       nearest.objective = at; free = free.filter(e => e !== nearest);
     }
-    if (liveFlag(other) && !other.carrier) for (const e of free.slice(0, runners)) e.objective = other.pos;
-    else if (mode === 'oneflag' && liveFlag(own) && atHome(own) && free.length) free[0].objective = own.home.clone(); /* one defender minds the flag, the rest go hunting */
+    if (liveFlag(other) && !other.carrier) for (const e of free.slice(0, runners)) e.objective = viaFor(e, other.pos);
+    else if (mode === 'oneflag' && liveFlag(own) && atHome(own) && free.length) { /* one defender minds the flag from a few metres off, moving between spots; the rest go hunting */
+      const g = free[0]; if (!g.guard || (g.guardT = (g.guardT || 0) - dt) <= 0) { g.guard = guardPoint(own.home); g.guardT = 5 + Math.random() * 5; }
+      g.objective = g.guard;
+    }
   }
   const near = (a, to, r) => Math.hypot(a.x - to.x, a.z - to.z) < r && Math.abs(a.y - to.y) < 0.9;
   /* you */
@@ -4221,6 +4224,26 @@ function updateCTF(dt) {
   stowWeapons();
   for (const e of allies.concat(enemies)) showBotGun(e); /* a bot with a flag shows a pistol */
   for (const f of flags) { f.g.visible = liveFlag(f) && f.carrier !== player; f.g.position.copy(f.pos); }
+}
+/* flag runners each take one of three routes, left, middle or right, so they don't all come down the same street */
+const LANES = ASYM ? [[-26, -12], [0, -12], [24, -13]] : [[-24.3, 0], [0, 0], [24.3, 0]];
+function viaFor(e, target) {
+  if (e.via === undefined) { game.laneNext = ((game.laneNext ?? Math.floor(Math.random() * 3)) + 1 + (Math.random() < 0.35 ? 1 : 0)) % 3; e.via = game.laneNext; } /* a new route each life, spread across the team */
+  if (e.via < 0) return target;
+  const v = new THREE.Vector3(M(LANES[e.via][0]), 0, M(LANES[e.via][1]));
+  const past = Math.hypot(e.pos.x - target.x, e.pos.z - target.z) < Math.hypot(v.x - target.x, v.z - target.z); /* already closer than the waypoint: go straight in */
+  if (Math.hypot(e.pos.x - v.x, e.pos.z - v.z) < 4 || past) { e.via = -1; return target; }
+  return v;
+}
+/* somewhere 5 to 12 m from the flag, on the same level, to watch it from */
+function guardPoint(h) {
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * 6.283, d = 5 + Math.random() * 7, x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d;
+    if (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2) continue;
+    const y = groundAt(x, h.y + 0.5, z, 0.4);
+    if (Math.abs(y - h.y) < 1 && !blocked(x, y, z, 0.45) && rayWorld(new THREE.Vector3(x, y + 1.5, z), new THREE.Vector3(h.x - x, h.y - y, h.z - z).normalize(), d) >= d - 0.5) return new THREE.Vector3(x, y, z);
+  }
+  return h.clone();
 }
 function capture(team, who) {
   if (game.state !== 'play') return;
