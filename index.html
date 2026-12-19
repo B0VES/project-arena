@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.6.3';
+const VERSION = 'Beta v0.6.4';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -791,8 +791,7 @@ function buildHighgate() {
   ramp(19, 6, 4, 8, 3.5, 'z', -1, RAMP);
   solid(19, -9.7, 8, 0.6, 1.1, RAIL, 3.5);
   bridge(0, -1.5, 30, 2.5, 5, 3.5, 'x');
-  solid(0, 6, 3, 3, 1.4, PILLAR);
-  turned(-4, -8, 3, 1, 1.3, 0.3, CRATE); solid(-7, 17, 1, 3, 2.4, DARK); solid(8, -12, 1, 4, 2.4, DARK);
+  solid(-9.5, 15, 1, 3, 2.4, DARK); solid(10, -12, 1, 4, 2.4, DARK); /* low walls just off the street */
   /* the alleys down each side */
   solid(-33, -6, 4, 4, 2.4, CONC); solid(-30, 9, 1, 4, 3, DARK);
   solid(32, -2, 3, 3, 7, PILLAR); mesh(boxGeo(M(3.1), 0.4, M(3.1)), flat(0x5ef2ff), M(32), 5.2, M(-2));
@@ -818,7 +817,20 @@ function buildHighgate() {
     }
     mesh(boxGeo(M(w) + 0.3, 0.35, M(d) + 0.3), mat(0x3a3a3c), M(x), h + 0.17, M(z)); /* the roof's lip */
   };
-  solid(0, 20, 4, 4, 2.4, DARK);                  /* the planter in the middle of the street */
+  /* road blocks: rows of concrete barriers striped red and white, the only cover out on the street */
+  const roadBlock = (x, z, segs) => {
+    const conc = mat(0xb9b6ae), redM = mat(0xc8283c), whiteM = mat(0xf2f2f2);
+    segs.forEach(([ox, yaw]) => {
+      const cx = x + ox, c = Math.cos(yaw), sn = Math.sin(yaw);
+      turned(cx, z, 2, 0.6, 1.05, yaw, 0, 0, true);
+      const g = new THREE.Group(); g.position.set(M(cx), 0, M(z)); g.rotation.y = yaw; scene.add(g);
+      mesh(boxGeo(M(2) - 0.05, 0.35, M(0.6)), conc, 0, 0.175, 0, g);          /* the wide foot */
+      mesh(boxGeo(M(2) - 0.05, 0.3, M(0.45)), conc, 0, 0.5, 0, g);           /* the sloped middle, stepped in */
+      for (let i = 0; i < 5; i++) mesh(boxGeo(M(2) / 5 - 0.01, 0.4, M(0.3)), i % 2 ? whiteM : redM, -M(1) + M(2) / 5 * (i + 0.5), 0.85, 0, g); /* the striped top */
+    });
+  };
+  roadBlock(0, 20, [[-2.1, 0.08], [0, -0.05], [2.1, 0.1]]);   /* across the street in front of the yards */
+  roadBlock(-3, -8, [[-1, -0.12], [1.1, 0.06]]);              /* a shorter one by the bridge */
   tower(12, 4, 4, 4, 9, CONC, 0xffc06a);          /* the old water works, off the street by the station */
   tower(-10.5, 20.5, 5, 5, 10.5, STONE, 0xffd890); /* a brick tenement block */
   tower(10.5, 19, 5, 5, 9.5, TALL, 0x9fd8ff);      /* an office block */
@@ -843,9 +855,25 @@ function buildHighgate() {
   mesh(new THREE.CylinderGeometry(0.15, 0.15, HALF * 2, 8).rotateZ(Math.PI / 2), mat(0x5d4430), 0, 5.7, -HALF + 0.3);
   for (let x = -HALF + 4; x < HALF; x += 6) mesh(boxGeo(0.12, 0.7, 1.45), mat(0x2f3136), x, 6.25, -HALF + 0.72); /* brackets */
   overhead(solids[solids.push({ x0: -HALF, x1: HALF, y0: 6.37, y1: 6.83, z0: -HALF, z1: -HALF + 1.4 }) - 1]);
-  /* a burnt-out car in the attackers' yard, parked askew: no glass, a buckled hood, the boot sprung, a door hanging open and one wheel gone */
+  /* an old phone box on a plinth in the keep's west corner: jump and climb onto it, then jump and climb again onto the pipes above */
   {
-    const yaw = 0.32, CX = 17, CZ = 22, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const PX = -39.25, PZ = -38.2, w = 1.3;
+    solid(PX, PZ + 0.35, w, w + 0.7, 0.8, CONC); /* the plinth sticks out in front as a step */
+    solids.push({ x0: M(PX - w / 2), x1: M(PX + w / 2), y0: 0.8, y1: 3.7, z0: M(PZ - w / 2), z1: M(PZ + w / 2) });
+    const red = mat(0xb3261e), pane = flat(0x2a3340), bx = M(PX), bz = M(PZ), bw = M(w) - 0.2;
+    mesh(boxGeo(bw, 2.9, bw), red, bx, 2.25, bz);
+    for (const [fx, fz] of [[1, 0], [0, 1], [0, -1]]) for (const y of [1.7, 2.25, 2.8]) /* little glazed panes on three sides */
+      mesh(boxGeo(fx ? 0.04 : bw * 0.7, 0.4, fx ? bw * 0.7 : 0.04), pane, bx + fx * (bw / 2 + 0.01), y, bz + fz * (bw / 2 + 0.01));
+    mesh(boxGeo(bw + 0.12, 0.18, bw + 0.12), red, bx, 3.67, bz);
+    const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d');
+    g.fillStyle = '#1b1b1b'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText('PHONE', 64, 24);
+    const sign = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
+    mesh(new THREE.PlaneGeometry(bw * 0.8, 0.2), sign, bx + bw / 2 + 0.02, 3.42, bz).rotation.y = Math.PI / 2;
+    mesh(new THREE.PlaneGeometry(bw * 0.8, 0.2), sign, bx, 3.42, bz + bw / 2 + 0.02);
+  }
+  /* a burnt-out car abandoned across the street: no glass, a buckled hood, the boot sprung, a door hanging open and one wheel gone */
+  {
+    const yaw = 0.5, CX = -2.5, CZ = 6.5, cy = Math.cos(yaw), sy = Math.sin(yaw);
     turned(CX, CZ, 3.8, 1.7, 1.0, yaw, 0, 0.3, true);
     turned(CX - 0.3 * cy, CZ + 0.3 * sy, 1.9, 1.5, 0.75, yaw, 0, 1.3, true);
     const g = new THREE.Group(); g.position.set(M(CX), 0, M(CZ)); g.rotation.set(-0.05, yaw, -0.035, 'YXZ'); scene.add(g);
