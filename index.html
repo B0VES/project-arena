@@ -345,7 +345,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.15';
+const VERSION = 'Beta v0.7.16';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -1828,7 +1828,7 @@ const MUSIC = { menu: ['sector'] }; /* matches have no music, only the map's amb
 const AMBIENCE = [[], [['gridlock', 1.4]]]; /* by map: [file, loudness] layers */
 const MUSIC_FADE = 2.5; /* seconds of crossfade where a track loops or hands over to the next */
 const loadVol = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); if (v >= 0 && v <= 1) return v; } catch (e) {} return d; };
-let musicVol = loadVol('musicVol', 0.2), ambVol = loadVol('ambVol', 0.4);
+let musicVol = loadVol('musicVol', 0.2), ambVol = loadVol('ambVol', 0.2);
 const music = { want: null, duck: 1, ok: false, chans: [] };
 function setMusic(set, duck = 1) { music.want = set; music.duck = duck; }
 /* a channel plays one file at a time, crossfading into the next file (or the same one again) before the end */
@@ -4964,6 +4964,21 @@ function spotting(dt) {
     if (mine || allies.some(a => !a.dead && !(a.downed > 0) && clear(chestOf(a).setY(a.pos.y + 1.6), 45))) e.spotT = 1.2;
   }
 }
+/* a spot around a bomb site, not on it: bots keep moving between spots, mostly facing where the enemy will come from */
+function siteWatch(e, c, minR, maxR, foeSide, dt) {
+  const w = e.watch, near = w && Math.hypot(e.pos.x - w.p.x, e.pos.z - w.p.z) < 1.5;
+  if (!w || w.c.distanceToSquared(c) > 1 || (w.t -= dt) <= 0 || near) {
+    const foes = aliveIn(foeSide); let p = null;
+    for (let tries = 0; tries < 8 && !p; tries++) {
+      let a = Math.random() * 6.3;
+      if (foes.length && Math.random() < 0.65) { const f = foes[Math.floor(Math.random() * foes.length)]; a = Math.atan2(f.pos.z - c.z, f.pos.x - c.x) + (Math.random() - 0.5) * 1.8; }
+      const r = minR + Math.random() * (maxR - minR), x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, y = groundAt(x, c.y + 2, z, 0.3);
+      if (Math.abs(y - c.y) < 2.5 && !blocked(x, y, z, 0.5)) p = new THREE.Vector3(x, y, z);
+    }
+    e.watch = { c: c.clone(), p: p || (w && w.c.distanceToSquared(c) <= 1 ? w.p : new THREE.Vector3(c.x + minR, c.y, c.z)), t: 3 + Math.random() * 4 };
+  }
+  return e.watch.p.clone();
+}
 function updateBreach(dt) {
   spotting(dt);
   game.busy = null; for (const e of allies.concat(enemies)) e.busy = null;
@@ -5011,15 +5026,21 @@ function updateBreach(dt) {
   }
   attackers.forEach((e, i) => {
     const spread = new THREE.Vector3((i - 1) * 1.8, 0, 0);
-    e.objective = (bomb.planted ? bomb.pos : e === fetcher && !(bomb.carrier === player) ? bomb.pos : push.phase === 'gather' ? rally.clone().add(spread) : target.clone().add(spread)).clone();
+    if (bomb.planted) e.objective = siteWatch(e, bomb.pos, 4, 10, def, dt); /* guard the bomb from around it, not on top of it */
+    else if (e === fetcher && !(bomb.carrier === player)) e.objective = bomb.pos.clone();
+    else if (push.phase === 'gather') e.objective = rally.clone().add(spread);
+    else if (bomb.carrier === e) e.objective = target.clone(); /* only the carrier goes onto the site to plant */
+    else e.objective = siteWatch(e, target, 4, 10, def, dt); /* the rest clear and cover the site around the carrier */
   });
   /* defenders go out hunting, and only fall back for a planted bomb, a plant in progress, or a bomb lying loose */
   const planting = bomb.carrier && bomb.plantT > 0, dropped = loose && bomb.taken;
   /* defender roles: with three, one holds each site and one roams; with two, one holds a site and one roams */
   const order = defenders.slice().sort((a, b) => a.name < b.name ? -1 : 1);
+  const defuser = bomb.planted && defenders.length ? defenders.filter(e => !e.dead && !(e.downed > 0)).reduce((a, b) => !a || b.pos.distanceTo(bomb.pos) < a.pos.distanceTo(bomb.pos) ? b : a, null) : null;
   for (const e of defenders) {
-    if (bomb.planted || dropped) { e.objective = bomb.pos.clone(); continue; }
-    if (planting) { e.objective = site.clone(); continue; }
+    if (bomb.planted) { e.objective = e === defuser ? bomb.pos.clone() : siteWatch(e, bomb.pos, 4, 9, att, dt); continue; } /* one defuses, the others cover them */
+    if (dropped) { e.objective = siteWatch(e, bomb.pos, 4, 9, att, dt); continue; }
+    if (planting) { e.objective = siteWatch(e, site, 3, 8, att, dt); continue; }
     const i = order.indexOf(e), hold = order.length >= 3 ? (i < 2 ? i : -1) : order.length === 2 ? (i === 0 ? game.defAnchor ?? 0 : -1) : -1;
     if (hold >= 0) { const p = sites[hold]; e.objective = ASYM ? new THREE.Vector3(M(HG.holds[hold][0]), 0, M(HG.holds[hold][1])) : new THREE.Vector3(p.x * 0.85, 0, p.z * 0.82); e.role = 'hold'; continue; } /* just in front of the site, watching the way in */
     e.role = 'roam';
