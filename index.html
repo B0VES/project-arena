@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.6.4';
+const VERSION = 'Beta v0.6.5';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -4180,14 +4180,18 @@ function say(text, always = false) { /* always: also once the match is over (vic
 /* power weapons and power-ups: the last 30 seconds count down above the rack, and everyone hears when one comes back.
    Only racks: a gun someone dropped gets neither */
 const POWER_GUNS = [SNIPER, ROCKET, XBOW], RACK_SHOW = 30;
+/* screen-sized sprites would grow as the view zooms in: scale them back down by the zoom, so a scope doesn't blow them up */
+const unzoom = () => Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(40));
 function rackTimer(k, x, y, z, color, icon = false) { /* icon: a power weapon keeps its HUD icon over the countdown, laid out like its marker */
   if (!k.timer) {
     const c = document.createElement('canvas'); c.width = icon ? 256 : 128; c.height = icon ? 104 : 64;
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     k.timer = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
     if (icon) k.timer.scale.set(0.16, 0.065, 1); else k.timer.scale.set(0.11, 0.055, 1);
-    k.timer.renderOrder = 10; k.timer.position.set(x, y, z); k.timer.userData = { c, tex, last: -1 }; scene.add(k.timer);
+    k.timer.userData.bs = [k.timer.scale.x, k.timer.scale.y];
+    k.timer.renderOrder = 10; k.timer.position.set(x, y, z); Object.assign(k.timer.userData, { c, tex, last: -1 }); scene.add(k.timer);
   }
+  { const z = unzoom(), bs = k.timer.userData.bs; k.timer.scale.set(bs[0] * z, bs[1] * z, 1); }
   const t = k.timer, left = Math.ceil(k.wait), on = k.wait > 0 && k.wait <= RACK_SHOW && game.state !== 'menu';
   t.visible = on;
   const img = icon ? iconImg(k.type) : null, ready = !!img && img.complete && img.naturalWidth > 0;
@@ -4214,6 +4218,7 @@ function rackMarker(k) {
     k.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
     k.marker.scale.set(0.16, 0.065, 1); /* the same size on screen however far away */ k.marker.renderOrder = 10; k.marker.userData = { c, tex, last: -1 }; scene.add(k.marker);
   }
+  { const z = unzoom(); k.marker.scale.set(0.16 * z, 0.065 * z, 1); }
   const m = k.marker; m.visible = !(k.wait > 0) && k.show.visible && game.state !== 'menu';
   m.position.set(k.x, k.y + 2.1 + 0.12 * Math.sin(performance.now() / 300), k.z);
   if (!m.visible) return;
