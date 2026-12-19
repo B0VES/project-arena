@@ -217,6 +217,7 @@ body.touch #ammo{bottom:auto;top:calc(6px + env(safe-area-inset-top,0px));right:
 #feed div.me{background:#e8ff3a26;outline:1px solid #e8ff3a66}#feed div.old{opacity:0}
 #feed b.b{color:#6fb4ff}#feed b.r{color:#ff7a7a}#feed i{font-style:normal;color:#cfd8ea;font-size:10px;margin:0 4px}
 body.touch #feed{top:calc(128px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));font-size:10px}
+body.touch #countdown{top:62%;font-size:54px}body.touch #countdown .lamps i{width:24px;height:24px}body.touch #countdown .lamps{margin-bottom:6px}body.touch #countdown small{font-size:12px;letter-spacing:3px}body.touch #msg{top:calc(64px + env(safe-area-inset-top,0px))}
 body.touch #tm{transform:translateX(-50%) scale(.52);transform-origin:50% 0;top:calc(4px + env(safe-area-inset-top,0px))} /* phones: a compact scoreboard that clears the bars and the ammo */
 body.touch #bars{transform:scale(.36)}
 #cross.kill .mark{opacity:1;stroke:#fff;stroke-width:5;animation:killx .35s ease-out}@keyframes killx{0%{transform:scale(1.8)}100%{transform:scale(1)}}
@@ -334,7 +335,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.4.94';
+const VERSION = 'Beta v0.4.95';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2619,7 +2620,7 @@ function previewFigure() {
 function armoryMenu() {
   const L = UNLOCK_ALL ? Infinity : levelOf(career.xp).L, row = (kind, title) => '<h3>' + title + '</h3><div class="swatches">' + LOOKS[kind].map(([name, hex, need], i) =>
     '<button class="swatch' + (look[kind] === i ? ' on' : '') + (L < need ? ' locked' : '') + '" data-kind="' + kind + '" data-i="' + i + '"><i style="background:' + (LOOKS[kind][i][3] ? 'url(' + patternCanvas(LOOKS[kind][i][3]).toDataURL() + ') center/64px' : '#' + hex.toString(16).padStart(6, '0')) + '"></i>' + (L < need ? '\u{1F512} LV ' + need : name) + '</button>').join('') + '</div>';
-  show('Armory', rankBox(career.xp) + '<div class="armory">' + row('armor', 'ARMOR') + row('visor', 'VISOR AND GLOW') + row('gun', 'WEAPON SKIN') + '</div><p><small>Rank up to unlock more. Your armour and glow show on your arms, the skin on the guns you carry.</small></p>', [['Back', menu]]);
+  show('Armory', rankBox(career.xp) + '<div class="armory">' + row('armor', 'ARMOR') + row('visor', 'VISOR AND GLOW') + row('gun', 'WEAPON SKIN') + '</div><p><small>Rank up to unlock more. Your armour and glow show on your arms, the skin on the guns you carry.</small></p>', [['Done', menu]]);
   const box = $('panel').querySelector('.armory'), wrap = document.createElement('div'); wrap.className = 'armrow'; /* the soldier stays in view on the right while you scroll */
   $('panel').classList.add('wide'); box.parentNode.insertBefore(wrap, box); wrap.append(box, previewFigure());
   document.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
@@ -5456,7 +5457,7 @@ function snapAim() { /* raising the sights near someone swings most of the way o
 }
 function touchDown(act, b) {
   b.classList.add('on');
-  if (isFire(act)) { firing = true; game.pull = 0.15; }
+  if (isFire(act)) { firing = true; game.pull = 0.15; if (game.reloading > 0) activeReload(reloadAt()); } /* tapping fire mid-reload tries the active reload */
   else if (act === 'aim') { aimHeld = !aimHeld; if (aimHeld) snapAim(); }
   else if (act === 'jump') { keys.Space = true; game.jumpPressed = true; }
   else if (act === 'crouch') crouchDown();
