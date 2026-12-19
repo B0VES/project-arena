@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.6.2';
+const VERSION = 'Beta v0.6.3';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -931,8 +931,8 @@ function buildHighgate() {
   /* the train stop: a raised platform beside the line, with a bulletproof glass shelter you can see through but not shoot through */
   {
     const PY = 0.8;
-    solid(7, 10, 12, 2.6, PY, CONC); solid(0.4, 10, 1.2, 2.6, 0.4, CONC); solid(13.6, 10, 1.2, 2.6, 0.4, CONC); /* the platform, with a step at each end */
-    mesh(boxGeo(M(12), 0.02, 0.25), flat(0xf2c230), M(7), PY + 0.01, M(11.05));   /* the yellow line */
+    solid(12.3, 10, 8.2, 2.6, PY, CONC); solid(7.6, 10, 1.2, 2.6, 0.4, CONC); /* the platform, just off the street between it and the station, with a step up from the street */
+    mesh(boxGeo(M(8.2), 0.02, 0.25), flat(0xf2c230), M(12.3), PY + 0.01, M(11.05));   /* the yellow line */
     const glassMat = new THREE.MeshPhongMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.22, shininess: 90, specular: 0xffffff, depthWrite: false, side: THREE.DoubleSide });
     const frameMat = mat(0x2f3136);
     const pane = (x, z, w, d) => { /* map units: blocks bullets and bodies, but you can see through it */
@@ -940,17 +940,17 @@ function buildHighgate() {
       const m = mesh(boxGeo(M(w), 2.3, M(d)), glassMat, M(x), PY + 1.15, M(z)); m.renderOrder = 2;
       m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x2f3136 })));
     };
-    pane(7.5, 9.0, 5, 0.12); pane(5.06, 9.75, 0.12, 1.4); pane(9.94, 9.75, 0.12, 1.4);
-    for (const [x, z] of [[5, 8.95], [10, 8.95], [5, 10.5], [10, 10.5]]) mesh(boxGeo(0.12, 2.5, 0.12), frameMat, M(x), PY + 1.25, M(z));
-    overhead(solid(7.5, 9.6, 5.6, 2.2, 0.15, TALL, PY + 2.45));                   /* the shelter roof */
-    solid(7.5, 9.35, 3, 0.5, 0.45, RAIL, PY);                                      /* a bench */
+    pane(12.5, 9.0, 5, 0.12); pane(10.06, 9.75, 0.12, 1.4); pane(14.94, 9.75, 0.12, 1.4);
+    for (const [x, z] of [[10, 8.95], [15, 8.95], [10, 10.5], [15, 10.5]]) mesh(boxGeo(0.12, 2.5, 0.12), frameMat, M(x), PY + 1.25, M(z));
+    overhead(solid(12.5, 9.6, 5.6, 2.2, 0.15, TALL, PY + 2.45));                   /* the shelter roof */
+    solid(12.5, 9.35, 3, 0.5, 0.45, RAIL, PY);                                      /* a bench */
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
     x.fillStyle = '#1f3b57'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#f2c230'; x.fillRect(0, 54, 256, 10);
     x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('HIGHGATE', 128, 42);
     const signMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
-    mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 6), frameMat, M(12.2), PY + 1.5, M(9.4));
-    const sign = mesh(new THREE.PlaneGeometry(1.8, 0.45), signMat, M(12.2), PY + 2.7, M(9.4)); sign.rotation.y = Math.PI / 2;
-    mesh(new THREE.PlaneGeometry(1.8, 0.45), signMat, M(12.2), PY + 2.7, M(9.4)).rotation.y = -Math.PI / 2;
+    mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 6), frameMat, M(8.9), PY + 1.5, M(9.4));
+    const sign = mesh(new THREE.PlaneGeometry(1.8, 0.45), signMat, M(8.9), PY + 2.7, M(9.4)); sign.rotation.y = Math.PI / 2;
+    mesh(new THREE.PlaneGeometry(1.8, 0.45), signMat, M(8.9), PY + 2.7, M(9.4)).rotation.y = -Math.PI / 2;
   }
 }
 if (!ASYM) {
