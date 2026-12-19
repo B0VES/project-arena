@@ -336,7 +336,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.6.6';
+const VERSION = 'Beta v0.6.7';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -1189,7 +1189,10 @@ const packs = (ASYM ? HG.packs : [[-18, -10], [18, 10], [0, -22], [0, 22]].map((
   m.position.set(px, 1.2, pz); m.rotation.y = Math.atan2(nx, nz); scene.add(m);
   mesh(boxGeo(0.9, 0.9, 0.5), mat(0xffffff), 0, 0, 0, m);
   mesh(boxGeo(0.6, 0.18, 0.54), green, 0, 0, 0, m); mesh(boxGeo(0.18, 0.6, 0.54), green, 0, 0, 0, m);
-  mesh(boxGeo(0.12, 5, 0.12), new THREE.MeshBasicMaterial({ color: 0x3dff88, transparent: true, opacity: 0.45 }), 0, 3, 0, m); /* beacon */
+  /* beacon: up to 5 m, stopping at the underside of any roof or ceiling above it */
+  const ceil = solids.reduce((lo, s) => px > s.x0 - 0.1 && px < s.x1 + 0.1 && pz > s.z0 - 0.1 && pz < s.z1 + 0.1 && s.y0 > 1.8 ? Math.min(lo, s.y0) : lo, Infinity);
+  const top = Math.min(5.5, ceil - 1.2 - 0.02);
+  if (top > 0.6) mesh(boxGeo(0.12, top - 0.5, 0.12), new THREE.MeshBasicMaterial({ color: 0x3dff88, transparent: true, opacity: 0.45 }), 0, (top + 0.5) / 2, 0, m);
   return { x: px, y: 0, z: pz, m };
 });
 const nearPack = () => packs.find(k => k.m.visible && Math.hypot(player.pos.x - k.x, player.pos.z - k.z) < 2.2 && Math.abs(player.pos.y - k.y) < 1.5);
