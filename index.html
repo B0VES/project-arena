@@ -345,7 +345,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.18';
+const VERSION = 'Beta v0.7.19';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -371,23 +371,24 @@ const levelStats = L => ({
 /* ---------- renderer and scene ---------- */
 const COARSE = matchMedia('(pointer: coarse)').matches; /* a phone or tablet: lighter graphics */
 /* ---------- maps: picked in the Play menu, built once when the page loads ---------- */
-const MAPS = ['Training Facility', 'Gridlock'];
+const MAPS = ['Training Facility', 'Gridlock', 'Bulkhead'];
 const NET = { on: false, host: false, client: false, mirror: false, replay: false, ending: false, ents: new Map(), seq: 0, conns: [], conn: null, players: [], peer: null, timer: null, name: '', cid: '', team: 0 }; /* online play: see the end of the script */
 const MAP_ID = (() => { try { const v = +localStorage.getItem('mapId'); return v > 0 && v < MAPS.length ? v : 0; } catch (e) { return 0; } })();
 const ASYM = MAP_ID === 1; /* Gridlock: attackers come in from the yards at +z, and the keep at -z is always the defenders' */
+const SM = MAP_ID === 2; /* Bulkhead: a small space station, both halves the same turned half way round */
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !COARSE });
 renderer.setPixelRatio(Math.min(devicePixelRatio, COARSE ? 1 : 1.5));
 const scene = new THREE.Scene();
-const SKY_TINT = ASYM ? 0xa39e95 : 0x6fb7e8; /* Gridlock: a smoggy industrial haze */
+const SKY_TINT = SM ? 0x05070f : ASYM ? 0xa39e95 : 0x6fb7e8; /* Gridlock: a smoggy industrial haze */
 scene.background = new THREE.Color(SKY_TINT);
-scene.fog = new THREE.Fog(SKY_TINT, ASYM ? 55 : 70, ASYM ? 170 : 190);
+scene.fog = new THREE.Fog(SKY_TINT, SM ? 75 : ASYM ? 55 : 70, SM ? 240 : ASYM ? 170 : 190);
 const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 500);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-scene.add(new THREE.HemisphereLight(ASYM ? 0xe6dccb : 0xcfe6ff, ASYM ? 0x5a5650 : 0x626a52, 1.95));
-const sun = new THREE.DirectionalLight(ASYM ? 0xffcf9a : 0xffe4b8, 2.1); sun.position.set(45, 90, 30); scene.add(sun);
+scene.add(new THREE.HemisphereLight(SM ? 0xb8ccff : ASYM ? 0xe6dccb : 0xcfe6ff, SM ? 0x3a3050 : ASYM ? 0x5a5650 : 0x626a52, SM ? 1.8 : 1.95));
+const sun = new THREE.DirectionalLight(SM ? 0xe4ecff : ASYM ? 0xffcf9a : 0xffe4b8, SM ? 2.2 : 2.1); sun.position.set(45, 90, 30); scene.add(sun);
 /* sun shadows of the map are drawn once and kept: nothing that casts them ever moves */
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 sun.castShadow = true; sun.shadow.mapSize.set(COARSE ? 1024 : 2048, COARSE ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
@@ -436,7 +437,28 @@ function combine(list, parent) {
 }
 
 /* turf with worn dirt patches, painted once onto a canvas that covers the whole floor */
+/* Bulkhead: dark deck plating, panel by panel, with rivets, tread plates and scuffs */
+function stationGround() {
+  const size = 2048, c = document.createElement('canvas'), g = c.getContext('2d'), px = size / (HALF * 2), P = 2 * MAP * px;
+  c.width = c.height = size;
+  let seed = 3;
+  const rnd = (a = 1, b = 0) => b + (seed = (seed * 16807) % 2147483647) / 2147483647 * (a - b);
+  g.fillStyle = '#141924'; g.fillRect(0, 0, size, size);
+  for (let i = 0; i * P < size; i++) for (let j = 0; j * P < size; j++) {
+    const x = i * P, y = j * P, k = rnd(10, -10) | 0;
+    g.fillStyle = 'rgb(' + (40 + k) + ',' + (47 + k) + ',' + (62 + k) + ')'; g.fillRect(x + 3, y + 3, P - 6, P - 6);
+    g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x + 3, y + 3, P - 6, 2); g.fillRect(x + 3, y + 3, 2, P - 6);
+    if (rnd() < 0.22) for (let a = 10; a < P - 10; a += 9) for (let b = 10; b < P - 10; b += 9) { g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x + a, y + b + ((a / 9) % 2 ? 0 : 3), 5, 2); } /* tread plate */
+    else if (rnd() < 0.12) { g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 2; for (let a = 12; a < P - 8; a += 7) { g.beginPath(); g.moveTo(x + a, y + 12); g.lineTo(x + a, y + P - 12); g.stroke(); } } /* a vent grille */
+    g.fillStyle = 'rgba(0,0,0,0.45)'; for (const [a, b] of [[8, 8], [P - 10, 8], [8, P - 10], [P - 10, P - 10]]) g.fillRect(x + a, y + b, 3, 3);
+  }
+  for (let i = 0; i < 900; i++) { g.fillStyle = rnd() < 0.6 ? 'rgba(0,0,0,0.12)' : 'rgba(170,200,255,0.05)'; g.fillRect(rnd(size), rnd(size), rnd(40, 4), rnd(3, 1)); }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
 function groundTexture() {
+  if (SM) return stationGround();
   if (ASYM) return cityGround();
   const size = 2048, c = document.createElement('canvas'), g = c.getContext('2d');
   c.width = c.height = size;
@@ -532,10 +554,30 @@ function cityGround() {
 }
 
 /* sky: a dome with drifting clouds, fading into the fog colour at the horizon */
+/* Bulkhead: deep space, with a haze of purple and teal nebula and twinkling stars */
+const SPACE_SKY = `
+    uniform float time; varying vec3 dir;
+    float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float noise(vec3 x) {
+      vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+                 mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+    }
+    void main() {
+      vec3 d = normalize(dir);
+      vec3 c = mix(vec3(0.012, 0.016, 0.04), vec3(0.03, 0.02, 0.07), d.y * 0.5 + 0.5);
+      float n = noise(d * 2.5) * 0.55 + noise(d * 6.0) * 0.3 + noise(d * 14.0) * 0.15;
+      c += vec3(0.32, 0.10, 0.52) * pow(smoothstep(0.42, 0.85, n), 2.0) * 0.55;
+      c += vec3(0.04, 0.22, 0.34) * pow(smoothstep(0.5, 0.9, noise(d * 3.5 + 7.0)), 2.0) * 0.45;
+      vec3 g = d * 240.0, id = floor(g), f = fract(g) - 0.5;
+      float h = hash(id), star = step(0.982, h) * smoothstep(0.32, 0.0, length(f)) * (0.65 + 0.35 * sin(time * 1.7 + h * 60.0));
+      c += vec3(0.85, 0.9, 1.0) * star * (0.5 + 0.8 * fract(h * 37.0));
+      gl_FragColor = vec4(c, 1.0);
+    }`;
 const sky = mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, uniforms: { time: { value: 0 } },
   vertexShader: 'varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `
+  fragmentShader: SM ? SPACE_SKY : `
     uniform float time; varying vec3 dir;
     float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float noise(vec2 p) {
@@ -591,6 +633,39 @@ const HG = {
   minus: [['under', 0, -30], ['under', -2.5, -34], ['under', 2.5, -34], ['beside', -16, -30], ['beside', 15, -31], ['beside', -16, -24], ['beside', 15, -24],
     ['back', -27, -37], ['back', 26, -36], ['back', -36, -37], ['back', 36, -37], ['forward', -34, -14], ['forward', 34, -14], ['forward', -10, -13], ['forward', 10, -15]]
 };
+const STATION = { HULL: 0x3e4760, HULL2: 0x5a6584, DECK: 0x46527a, COVER: 0x5f7590, STEP: 0xc27445, TOWER: 0x65708f, DARK: 0x2e3650, CORE: 0x5ef2ff };
+/* Bulkhead: a small space station, mirrored by a half turn. Blue's base at +z, red's at -z. Map units; heights in metres */
+const SD = (() => {
+  const turn = list => list.concat(list.map(([a, x, z, ...r]) => [a, -x, -z, ...r]));
+  const cinder = sz => { const f = Math.SQRT1_2; return [CINDER, -16.55 - 0.73 * f, 3.8, (26.55 + 0.73 * f) * sz, 60, Math.atan2(-1, sz)]; }; /* on the angled panel in each west corner */
+  return {
+    /* jump pads to the middle, lifts straight up through a slot: [x, z] -> [tx, tz] landing at ty, launched at up m/s */
+    pads: [{ x: 0, z: 18.5, tx: 0, tz: 3, ty: 2.4, up: 15.9 }, { x: 0, z: -18.5, tx: 0, tz: -3, ty: 2.4, up: 15.9 },
+      { x: 0, z: 30.5, tx: 2.6, tz: 30.5, ty: 3.8, up: 17.2, lift: true }, { x: 0, z: -30.5, tx: -2.6, tz: -30.5, ty: 3.8, up: 17.2, lift: true },
+      { x: -15, z: 21, tx: -12, tz: 24.3, ty: 3.5, up: 17.2, lift: true }, { x: 15, z: -21, tx: 12, tz: -24.3, ty: 3.5, up: 17.2, lift: true },
+      { x: 20.75, z: 0, tx: 20.6, tz: -2.1, ty: 3.8, up: 17.2, lift: true }],
+    ladders: [[-20.5, 3.5, 1, 0, 0, 3.8, -18.9, 3.5], [-20.5, -3.5, 1, 0, 3.8, 7.3, -18.9, -3.5], /* [face x, z, out x, out z, foot, top, step off x, z] */
+      [0, 7.4, 0, -1, -2.6, 0, 0, 8.4], [0, -7.4, 0, 1, -2.6, 0, 0, -8.4]],
+    pits: [[-2.5, 0, 35.8, 3, 2.6], [0, 4.2, 1.6, 6.4, 2.6], [0, -4.2, 1.6, 6.4, 2.6]], /* the tunnel: [x, z, w, d, depth] */
+    holes: [[-18.2, 0, 4.4, 2.6], [13.2, 0, 4.4, 2.6], [0, 6.6, 1.6, 1.6], [0, -6.6, 1.6, 1.6]], /* where it opens to the floor */
+    packs: [[-16.8, 5, 0, 1, 0.5], [-16.8, -5, 0, -1, 0.5], [-15.5, 29.5, 1, 0, 0], [-15.5, -29.5, 1, 0, 0]],
+    crates: [[3, 4.3, 0], [-3, -4.3, 0], [-10.5, 11, 0], [10.5, -11, 0]],
+    emps: [[-4.3, 0, -2], [4.3, 0, 2]],
+    racks: [[2, 5, 3.8, 22.9, 30], [2, -5, 3.8, -22.9, 30], [0, -10.5, 0, 27.5, 30, 'x'], [0, 10.5, 0, -27.5, 30, 'x'], [5, 0, 3.7, 0, 90],
+      [VOLT, -19.5, 3.8, 13, 60], [VOLT, -19.5, 3.8, -13, 60], [CRYO, 19.5, 1.2, 21.6, 45], [CRYO, 19.5, 1.2, -21.6, 45], cinder(1), cinder(-1)],
+    gear: [['trap', 3.2, 0, 29.8], ['trap', -3.2, 0, -29.8], ['shield', 10, 0, 2.5], ['shield', -10, 0, -2.5]],
+    hills: [[0, 2.4, 0], [-16.5, 0, 2.8], [16.5, 0, -2.8], [0, 0, 16], [0, 0, -16]],
+    hides: turn([[0, -15, -3.5], [0, -3, 4.3], [0, 3, 4.3], [0, 19.5, 12], [0, -9, 8.8], [0, -13, -6], [0, 0, 11.6], [0, -16.5, 23.5], [0, -7.5, 24.5]]).map(([, x, z]) => [x, z]),
+    foes: [[0, -23.5], [-2.4, -26.2], [2.4, -26.2], [-7, -24.5], [7, -24.5], [-14.2, -29.2], [14.2, -29.2], [-8, -18.5], [8, -18.5]],
+    flagY: 4.3, flagZ: 27, home: 23.4, barrier: 19,
+    bomb: [-3.2, 29.8], sites: [[-15, -12.5], [15, -12.5]], /* the bomb waits in the attackers' control room; sites as seen with the defenders at -z */
+    plus: [['under', 0, 23.5], ['under', -2.4, 26.2], ['under', 2.4, 26.2], ['beside', -7, 24.5], ['beside', 7, 24.5], ['beside', -7, 27.5], ['beside', 7, 27.5],
+      ['back', -14.2, 29.2], ['back', 14.2, 29.2], ['back', -14.2, 31.2], ['back', 14.2, 31.2], ['back', -7.5, 31], ['back', 7.5, 31],
+      ['forward', -15, 15], ['forward', 15, 15], ['forward', -8, 18.5], ['forward', 8, 18.5]],
+    lanes: [[-10, 0], [0, 0], [10, 0]]
+  };
+})();
+SD.minus = SD.plus.map(([g, x, z]) => [g, -x, -z]);
 /* military sci-fi skins: pale greyscale panels painted on a canvas, tinted by each object's own colour */
 function paint(draw) {
   const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -672,6 +747,7 @@ function worldUV(geo, tileU, tileV) {
   }
 }
 const skinned = (color, skin) => mat(color, { map: SKINS[skin] });
+const STATION_SKINS = { 0x5f7590: 'crate', 0xc27445: 'crate', 0x6f7c99: 'pillar', 0x8a6a4a: 'ramp' }; /* Bulkhead's crates and posts */
 const CITY_SKINS = { 0xa65f4c: 'brick', 0x8f8d88: 'concrete', 0x66686b: 'concrete', 0x6f6b66: 'concrete', 0x7c8087: 'metal', 0x8a3b2b: 'metal', 0x35546e: 'metal', 0x7a5a3a: 'metal' }; /* Gridlock's colours pick its own skins */
 function solid(x, z, w, d, h, color, y0 = 0) {
   x *= MAP; z *= MAP; w *= MAP; d *= MAP;
@@ -682,7 +758,7 @@ function solid(x, z, w, d, h, color, y0 = 0) {
 }
 function boxMesh(x, z, w, d, h, color, y0 = 0) { /* world units */
   const wall = h === 9; /* the outer walls */
-  const skin = CITY_SKINS[color] || (color === 0xb9c4dc ? 'pillar' : color === 0xd9653b || (color === 0x5b6fd6 && h === 2.2) ? 'crate' : 'plate');
+  const skin = CITY_SKINS[color] || STATION_SKINS[color] || (color === 0xb9c4dc ? 'pillar' : color === 0xd9653b || (color === 0x5b6fd6 && h === 2.2) ? 'crate' : 'plate');
   const geo = boxGeo(w, h, d);
   if (skin === 'crate') worldUV(geo, w / Math.max(1, Math.round(w / h / 1.5)), h);
   else worldUV(geo, skin === 'pillar' ? w : wall ? 6 : 4, skin === 'pillar' ? 4 : wall ? 4.5 : Math.min(4, Math.max(h, 1)));
@@ -735,18 +811,22 @@ const lowAt = (s, x, z) => s.slab ? topAt(s, x, z) - s.slab : s.y0;
 
 /* trenches dug into the field behind the low barriers by the sniper towers: [x, z, length along x, width along z], in map units */
 const TRENCH = { depth: 1.08, rim: 0.3 }; /* half the depth is one walkable step, so the steps at each end climb out */
-const TRENCHES = (ASYM ? [] : [[17, -32, 7, 2], [-17, 32, 7, 2]]).map(([x, z, w, d]) => ({ x0: M(x - w / 2), x1: M(x + w / 2), z0: M(z - d / 2), z1: M(z + d / 2) }));
-const inTrench = (x, z, r = 0) => TRENCHES.some(t => x - r > t.x0 && x + r < t.x1 && z - r > t.z0 && z + r < t.z1);
+const TRENCHES = (SM ? SD.pits : ASYM ? [] : [[17, -32, 7, 2], [-17, 32, 7, 2]]).map(([x, z, w, d, depth]) => ({ x0: M(x - w / 2), x1: M(x + w / 2), z0: M(z - d / 2), z1: M(z + d / 2), depth: depth || TRENCH.depth })); /* Bulkhead: the tunnel */
+const trenchAt = (x, z, r = 0) => TRENCHES.find(t => x - r > t.x0 && x + r < t.x1 && z - r > t.z0 && z + r < t.z1);
+const inTrench = (x, z, r = 0) => !!trenchAt(x, z, r);
+const floorAt = (x, z) => { const t = trenchAt(x, z); return t ? -t.depth : 0; }; /* the floor's height: lower down in a trench or the tunnel */
+const FLOOR_HOLES = SM ? SD.holes.map(([x, z, w, d]) => ({ x0: M(x - w / 2), x1: M(x + w / 2), z0: M(z - d / 2), z1: M(z + d / 2) })) : TRENCHES; /* the tunnel is roofed over except at its openings */
 /* the floor, with a hole cut for each trench */
-const floorShape = new THREE.Shape([new THREE.Vector2(-HALF, -HALF), new THREE.Vector2(HALF, -HALF), new THREE.Vector2(HALF, HALF), new THREE.Vector2(-HALF, HALF)]);
-for (const t of TRENCHES) floorShape.holes.push(new THREE.Path([new THREE.Vector2(t.x0, -t.z1), new THREE.Vector2(t.x0, -t.z0), new THREE.Vector2(t.x1, -t.z0), new THREE.Vector2(t.x1, -t.z1)]));
+const FX = SM ? M(22) : HALF, FZ = SM ? M(32) : HALF; /* Bulkhead's floor stops at its hull: space outside */
+const floorShape = new THREE.Shape([new THREE.Vector2(-FX, -FZ), new THREE.Vector2(FX, -FZ), new THREE.Vector2(FX, FZ), new THREE.Vector2(-FX, FZ)]);
+for (const t of FLOOR_HOLES) floorShape.holes.push(new THREE.Path([new THREE.Vector2(t.x0, -t.z1), new THREE.Vector2(t.x0, -t.z0), new THREE.Vector2(t.x1, -t.z0), new THREE.Vector2(t.x1, -t.z1)]));
 const floorGeo = new THREE.ShapeGeometry(floorShape);
 { const p = floorGeo.attributes.position, uv = floorGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + HALF) / (2 * HALF), (p.getY(i) + HALF) / (2 * HALF)); }
 const floor = mesh(floorGeo, mat(0xffffff, { map: groundTexture() }), 0, 0, 0);
-{ const turf = scene.getObjectByName('turf'); if (turf && HALF * 2 === 100) turf.geometry = floorGeo; } /* the grass detail layer gets the same trench holes */
+{ const turf = scene.getObjectByName('turf'); if (turf && HALF * 2 === 100) turf.geometry = floorGeo; if (turf && SM) turf.visible = false; } /* the grass detail layer gets the same trench holes */
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
 const firstStatic = scene.children.length; /* everything added from here to the merge below never moves */
-for (const [x, z, w, d] of [[0, -41, 84, 2], [0, 41, 84, 2], [-41, 0, 2, 80], [41, 0, 2, 80]]) solid(x, z, w, d, 9, ASYM ? 0x6f6b66 : 0x8e9bb5).y1 = 16; /* invisible barrier above the wall */
+for (const [x, z, w, d] of SM ? [[0, -32.5, 45, 1], [0, 32.5, 45, 1], [-22.5, 0, 1, 64], [22.5, 0, 1, 64]] : [[0, -41, 84, 2], [0, 41, 84, 2], [-41, 0, 2, 80], [41, 0, 2, 80]]) solid(x, z, w, d, SM ? 6 : 9, SM ? STATION.HULL : ASYM ? 0x6f6b66 : 0x8e9bb5).y1 = 16; /* invisible barrier above the wall */
 const overhead = s => { s.overhead = true; return s; }; /* actors can walk underneath */
 const flat = color => new THREE.MeshBasicMaterial({ color });
 /* bridges: flat walkways between some platforms, and sloped ones from the centre deck up to the two end pillars */
@@ -991,7 +1071,223 @@ function buildGridlock() {
     mesh(new THREE.PlaneGeometry(1.8, 0.45), signMat, M(8.9), PY + 2.7, M(9.4)).rotation.y = -Math.PI / 2;
   }
 }
-if (!ASYM) {
+/* Bulkhead: two bases with the flag on the roof, a roofed platform with the rockets in the middle, a three-storey tower to the
+   west, an open catwalk ring round an energy core to the east, long bridges to a platform in each corner, bunkers under the east
+   bridges, and a tunnel under the floor from side to side */
+function buildStation() {
+  const { HULL2, DECK, COVER, STEP, TOWER, DARK } = STATION, PILLAR = 0x6f7c99, INNER = 0x4a5370;
+  const upTop = fn => { const n = solids.length; fn(); for (let i = n; i < solids.length; i++) solids[i].overhead = true; }; /* things standing on a deck that has a room under it */
+  const block = (x, z, w, d, h, y0 = 0, over = false) => { const s = { x0: M(x - w / 2), x1: M(x + w / 2), y0, y1: y0 + h, z0: M(z - d / 2), z1: M(z + d / 2) }; if (over) s.overhead = true; solids.push(s); return s; };
+  const slab = (x0, x1, z0, z1, y, color = DECK, t = 0.3) => overhead(solid((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, t, color, y));
+  const strip = (x, z, w, d, h, y, color = STATION.CORE) => mesh(boxGeo(M(w), h, M(d)), flat(color), M(x), y, M(z));
+  const glassMat = c => new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: 0.25, shininess: 90, specular: 0xffffff, depthWrite: false, side: THREE.DoubleSide });
+  const railGlass = glassMat(0x7fe8ff), teamGlass = [glassMat(0x2f8fff), glassMat(0xff4d4d)];
+  const glass = (x, z, w, d, h, y0, m = railGlass) => { /* a see-through rail: blocks bodies, you shoot over it */
+    block(x, z, w, d, h, y0, true).glass = true;
+    const g = mesh(boxGeo(M(w), h, M(d)), m, M(x), y0 + h / 2, M(z)); g.renderOrder = 2;
+    mesh(boxGeo(M(w) + 0.04, 0.05, M(d) + 0.04), flat(0x7fe8ff), M(x), y0 + h, M(z)); /* a lit top edge */
+  };
+  const screen = (x, y, z, w, h, yaw, tilt = 0, color = 0x2fd8ff) => { const s = mesh(boxGeo(w, h, 0.04), flat(color), M(x), y, M(z)); s.rotation.set(tilt, yaw, 0, 'YXZ'); return s; };
+  /* ---------- the bases: red's is blue's turned half way round ---------- */
+  for (const sg of [1, -1]) {
+    const team = sg > 0 ? 0x2f8fff : 0xff4d4d, X = v => v * sg, Z = v => v * sg;
+    const box = (x0, x1, z0, z1, h, color, y0 = 0) => solid(X((x0 + x1) / 2), Z((z0 + z1) / 2), x1 - x0, z1 - z0, h, color, y0);
+    const top = (x0, x1, z0, z1, y = 3.5, color = DECK, t = 0.3) => slab(Math.min(X(x0), X(x1)), Math.max(X(x0), X(x1)), Math.min(Z(z0), Z(z1)), Math.max(Z(z0), Z(z1)), y, color, t);
+    /* side walls you can walk along, each with a doorway into a side room */
+    for (const sx of [-1, 1]) {
+      top(sx * 12 - 1, sx * 12 + 1, 22, 25.8, 2.4, HULL2, 1.1); /* the lintel over a doorway right at the front corner */
+      box(sx * 12 - 1, sx * 12 + 1, 25.8, 32, 3.5, HULL2);
+    }
+    /* the deck over the rooms, sealed back to the hull, with a lift slot behind the flag and a drop each side */
+    for (const [x0, x1, z0, z1] of [[-11, 11, 22, 29.5], [-11, -7, 29.5, 32], [-5, -1.2, 29.5, 32], [1.2, 5, 29.5, 32], [7, 11, 29.5, 32],
+      [-7, -5, 29.5, 30], [-7, -5, 31.5, 32], [5, 7, 29.5, 30], [5, 7, 31.5, 32], [-1.2, 1.2, 31.5, 32]]) top(x0, x1, z0, z1);
+    for (const x of [-6, 6]) for (const [ax, az, w, d] of [[x, 30, 2, 0.1], [x, 31.5, 2, 0.1], [x - 1, 30.75, 0.1, 1.5], [x + 1, 30.75, 0.1, 1.5]]) strip(X(ax), Z(az), w, d, 0.04, 3.82, 0xffd23d); /* yellow edges round each drop */
+    for (const [ax, az, w, d] of [[0, 29.5, 2.4, 0.1], [0, 31.5, 2.4, 0.1], [-1.2, 30.5, 0.1, 2], [1.2, 30.5, 0.1, 2]]) strip(X(ax), Z(az), w, d, 0.04, 3.82);
+    glass(0, Z(22.2), 22, 0.12, 1.0, 3.8, teamGlass[sg > 0 ? 0 : 1]); /* the front rail, in the team's colour */
+    upTop(() => { box(-1.5, 1.5, 25.5, 28.5, 0.5, 0x7d89a8, 3.8); }); /* the flag's pedestal */
+    for (const [ax, az, w, d] of [[0, 25.5, 3.05, 0.12], [0, 28.5, 3.05, 0.12], [-1.5, 27, 0.12, 3.05], [1.5, 27, 0.12, 3.05]]) strip(X(ax), Z(az), w, d, 0.06, 4.3, team);
+    upTop(() => { box(4, 6, 22.35, 22.65, 0.8, 0x9aa6bf, 3.8); }); /* a low panel behind the burst rack */
+    /* front wall: one door in the middle, a window either side of it */
+    for (const [a, b] of [[-11, -4], [-4, -1.2], [1.2, 4], [4, 11]]) {
+      if (Math.abs(a + b) < 8) { overhead(box(a, b, 22, 22.6, 1.0, HULL2)); /* (a sill: not a ledge for the bots to climb) */ top(a, b, 22, 22.6, 2.4, HULL2, 1.1); }
+      else box(a, b, 22, 22.6, 3.5, HULL2);
+    }
+    top(-1.2, 1.2, 22, 22.6, 2.4, HULL2, 1.1);
+    strip(0, Z(21.97), 2.4, 0.06, 0.08, 2.36, team); for (const x of [-1.2, 1.2]) strip(X(x), Z(21.97), 0.08, 0.06, 2.36, 1.18, team); /* the door frame lit in the team's colour */
+    strip(0, Z(21.97), 22, 0.06, 0.12, 3.3, team);
+    /* two inner walls make three rooms, joined by doorways at the back */
+    for (const sx of [-1, 1]) { box(sx * 4 - 0.2, sx * 4 + 0.2, 22.6, 26.5, 3.5, INNER); box(sx * 4 - 0.2, sx * 4 + 0.2, 28.5, 32, 3.5, INNER); }
+    /* light strips under the deck */
+    for (const x of [-7.5, 0, 7.5]) strip(X(x), Z(27), 0.25, 8, 0.05, 3.47, 0x9fe8ff);
+    /* the control room: a holo table and two consoles facing the lift */
+    block(0, Z(25.6), 2, 2, 0.9);
+    mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.9, 20), mat(0x2a3248), 0, 0.45, M(Z(25.6)));
+    mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.04, 20), flat(0x2fd8ff), 0, 0.92, M(Z(25.6)));
+    mesh(new THREE.IcosahedronGeometry(0.55, 1), new THREE.MeshBasicMaterial({ color: 0x5ef2ff, wireframe: true }), 0, 1.65, M(Z(25.6)));
+    for (const x of [-2.4, 2.4]) {
+      block(X(x), Z(28.6), 1.76, 0.64, 0.9);
+      mesh(boxGeo(2.2, 0.9, 0.8), mat(0x2a3248), M(X(x)), 0.45, M(Z(28.6)));
+      screen(X(x), 1.35, Z(28.6 - 0.24), 2, 0.75, 0, 0.3 * sg);
+    }
+    /* the side rooms: server racks along the back wall of one, the armory in the other */
+    for (const sx of [-1, 1]) for (const k of [0, 1, 2]) {
+      const x = X(sx * (6.2 + k * 1.3));
+      solid(x, Z(29.4), 1, 0.9, 2.4, DARK);
+      for (let y = 0.5; y < 2.2; y += 0.35) mesh(boxGeo(M(0.8), 0.05, 0.03), flat((k + Math.round(y * 3)) % 3 ? 0x2fd8ff : 0x3dff88), M(x), y, M(Z(29.4 - 0.46)));
+    }
+    for (const [x, z] of [[-7.5, 24.5], [-9, 30.8]]) { solid(X(x), Z(z), 1.6, 1.2, 1.0, COVER); } /* armory crates */
+    /* the lift slot's light, the jump pad and the lift are added with the pads */
+    /* a step crate either side of the yard, and two angled barriers */
+    for (const sx of [-1, 1]) solid(X(sx * 13.6), Z(16.8), 1.6, 1.6, 1.2, STEP);
+    turned(X(-6), Z(15), 4, 1, 1.3, 0.5, COVER); turned(X(6), Z(13), 1, 4, 1.3, 0.45, COVER);
+  }
+  /* ---------- the middle: a platform with six alcoves cut in at floor level, a roof on four posts, the rockets on a pedestal ---------- */
+  solid(0, 0, 10, 10, 0.5, HULL2, 1.9);
+  for (const [x0, x1, z0, z1] of [[-3.6, 3.6, -3.6, 3.6], [-5, -4, 3.6, 5], [-2, 2, 3.6, 5], [4, 5, 3.6, 5], [-5, -4, -5, -3.6], [-2, 2, -5, -3.6], [4, 5, -5, -3.6],
+    [-5, -3.6, -3.6, -3], [-5, -3.6, -1, 3.6], [3.6, 5, -3.6, 1], [3.6, 5, 3, 3.6]]) solid((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 1.9, INNER);
+  for (const [x, z, w, d] of [[-3, 4.3, 1.9, 1.3], [3, 4.3, 1.9, 1.3], [-3, -4.3, 1.9, 1.3], [3, -4.3, 1.9, 1.3], [-4.3, -2, 1.3, 1.9], [4.3, 2, 1.3, 1.9]]) {
+    strip(x, z, w, d, 0.02, 0.012, 0xffb35c); strip(x, z, w, d, 0.04, 1.86, 0xffd8a8); /* lit floor and ceiling in each alcove */
+  }
+  strip(0, 0, 10.05, 10.05, 0.06, 2.1, STATION.CORE);
+  for (const [x, z] of [[-6, 2.5], [6, -2.5]]) solid(x, z, 2, 2.6, 1.2, STEP);
+  for (const x of [-4.3, 4.3]) for (const z of [-4.3, 4.3]) solid(x, z, 1, 1, 3.6, PILLAR, 2.4);
+  overhead(solid(0, 0, 10, 10, 0.35, DECK, 6.0));
+  strip(0, 0, 3, 3, 0.05, 5.97, 0xcff6ff);
+  solid(-3, 1.2, 0.5, 2, 1.1, COVER, 2.4); solid(3, -1.2, 0.5, 2, 1.1, COVER, 2.4);
+  solid(0, 0, 1.6, 1.6, 1.3, 0x8e9bb5, 2.4); strip(0, 0, 1.3, 1.3, 0.05, 3.71, 0xff3b3b);
+  for (const [x, z] of [[-8, -8], [8, 8], [-9, 7], [9, -7]]) { solid(x, z, 2, 2, 6, PILLAR); strip(x, z, 2.08, 2.08, 0.3, 4.6); }
+  for (const [x, z, w, d] of [[-4, 10, 4, 1], [4, -10, 4, 1], [-12, -6, 1, 4], [12, 6, 1, 4], [0, 13, 2, 2], [0, -13, 2, 2]]) solid(x, z, w, d, 1.3, COVER);
+  /* ---------- the tunnel: dug under the floor from the tower to the open platform, with a ladder up each narrow branch ---------- */
+  {
+    const D = 2.6, floorMat = mat(0x4a5266), roofMat = mat(0x3c4458), wallC = 0x4a5068;
+    for (const [x, z, w, d] of SD.pits) { const f = mesh(boxGeo(M(w), 0.04, M(d)), floorMat, M(x), -D - 0.02, M(z)); f.receiveShadow = true; }
+    const wall = (x0, x1, z0, z1) => solid((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(z1 - z0), D - 0.03, wallC, -D);
+    for (const s of [-1, 1]) {
+      wall(-20.4, -0.8, s * 1.5, s * 1.8); wall(0.8, 15.4, s * 1.5, s * 1.8); /* the long walls, open where each branch leaves */
+      wall(-1.1, -0.8, s * 1.5, s * 7.7); wall(0.8, 1.1, s * 1.5, s * 7.7); wall(-0.8, 0.8, s * 7.4, s * 7.7); /* the branches */
+    }
+    wall(15.4, 15.7, -1.8, 1.8); wall(-20.7, -20.4, -1.8, 1.8);
+    /* the roof over it, except where it opens to the floor */
+    for (const [x0, x1, z0, z1] of [[-16, 11, -1.5, 1.5], [-0.8, 0.8, 1.5, 5.8], [-0.8, 0.8, -5.8, -1.5]]) {
+      block((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0.3, -0.3, true);
+      mesh(boxGeo(M(x1 - x0), 0.25, M(z1 - z0)), roofMat, M((x0 + x1) / 2), -0.18, M((z0 + z1) / 2));
+    }
+    /* stairs up at each end, rising toward the outer end, with a landing at the foot so you can duck under the roof */
+    for (const [outer, dir] of [[-20.4, -1], [15.4, 1]]) for (let k = 0; k < 7; k++) {
+      const x = outer - dir * (0.5 * (6 - k) + 0.25), h = D * (k + 1) / 7;
+      solid(x, 0, 0.5, 2.4, h - 0.01, 0x8a6a4a, -D);
+      strip(x + dir * 0.2, 0, 0.06, 2.4, 0.03, -D + h + 0.005, 0xffb35c);
+    }
+    /* lights down both walls, and a glow round each opening */
+    for (const s of [-1, 1]) { strip(-2.5, s * 1.48, 35.8, 0.04, 0.08, -0.7, 0xffb35c); strip(-2.5, s * 1.48, 35.8, 0.04, 0.05, -D + 0.15, 0xff8a3d); strip(s * 0.78, s * 4.6, 0.04, 6, 0.08, -0.7, 0xffb35c); }
+    for (const [x, z, w, d] of SD.holes) for (const [ax, az, aw, ad] of [[x, z - d / 2, w, 0.08], [x, z + d / 2, w, 0.08], [x - w / 2, z, 0.08, d], [x + w / 2, z, 0.08, d]]) strip(ax, az, aw, ad, 0.03, 0.015, 0xffb35c);
+  }
+  /* ---------- west: a three-storey tower ---------- */
+  {
+    const T = TOWER;
+    solid(-21, 0, 1, 10, 3.5, T); solid(-13, -3.25, 1, 3.5, 3.5, T); solid(-13, 3.25, 1, 3.5, 3.5, T); solid(-18.5, -5, 5, 1, 3.5, T); solid(-18.5, 5, 5, 1, 3.5, T);
+    for (const [x0, x1, z0, z1] of [[-21.5, -12.5, -5.5, 2.5], [-19.5, -12.5, 2.5, 5.5], [-21.5, -19.5, 4.5, 5.5]]) slab(x0, x1, z0, z1, 3.5, DECK); /* second floor, with the ladder's hatch */
+    /* second floor: sills, posts and a lintel band leave windows all round, and a doorway at each end where the bridges come in */
+    upTop(() => {
+      for (const [x, z, w, d] of [[-21, 0, 1, 11], [-13, 0, 1, 11], [-15.5, -5, 6, 1], [-15.5, 5, 6, 1]]) { solid(x, z, w, d, 1.0, T, 3.8); solid(x, z, w, d, 0.9, T, 6.1); }
+      for (const z of [-5, 5]) solid(-19.75, z, 2.5, 1, 0.9, T, 6.1);
+      for (const [x, z] of [[-21, -5], [-13, -5], [-21, 5], [-13, 5], [-17, -5], [-17, 5], [-21, 0], [-13, 0]]) solid(x, z, 1, 1, 2.3, T, 3.8);
+    });
+    for (const [x0, x1, z0, z1] of [[-21.5, -12.5, -2.5, 5.5], [-19.5, -12.5, -5.5, -2.5], [-21.5, -19.5, -5.5, -4.5]]) slab(x0, x1, z0, z1, 7.0, DECK); /* roof deck, with its hatch */
+    upTop(() => {
+      for (const [x, z, w, d] of [[-21.2, 0, 0.5, 6], [-12.8, 0, 0.5, 6], [-17, -5.3, 4, 0.5], [-17, 5.3, 4, 0.5]]) solid(x, z, w, d, 1.0, T, 7.3);
+      solid(-16, 1.5, 1.6, 1.6, 1.3, COVER, 7.3); solid(-18, -1.5, 1.6, 1.6, 1.3, COVER, 7.3);
+    });
+    strip(-17, 5.52, 9, 0.05, 0.1, 3.3); strip(-17, -5.52, 9, 0.05, 0.1, 3.3); strip(-12.48, 0, 0.05, 11, 0.1, 3.3);
+    solid(-17.4, -3.8, 1.6, 1.2, 1.2, COVER); /* beside the north door, clear of its entryway */
+    block(-16.5, 3.8, 2.4, 1, 0.9); mesh(boxGeo(M(2.4), 0.9, M(1)), mat(0x2a3248), M(-16.5), 0.45, M(3.8)); screen(-16.5, 1.4, 3.3, M(2.2), 0.6, Math.PI, 0.3);
+    for (const k of [0, 1, 2]) screen(-20.42, 4.3, -2 + k * 2, M(1.1), 0.7, Math.PI / 2, 0, k === 1 ? 0x3dff88 : 0x2fd8ff); /* screens between the second-floor windows */
+  }
+  /* ---------- the long bridges to the corners, and the corner platforms ---------- */
+  for (const sz of [1, -1]) for (const sx of [1, -1]) {
+    slab(19.5 * sx - 1.5, 19.5 * sx + 1.5, Math.min(5 * sz, 25.5 * sz), Math.max(5 * sz, 25.5 * sz), 3.5, DECK);
+    for (const x of [17.9, 21.1]) glass(x * sx, 15.25 * sz, 0.12, 20.5, 0.9, 3.8);
+    solid(18.5 * sx, 28.5 * sz, 6, 6, 3.8, HULL2);
+    strip(18.5 * sx, 28.5 * sz - 3.02 * sz, 6, 0.05, 0.1, 3.6); strip(18.5 * sx - 3.02 * sx, 28.5 * sz, 0.05, 6, 0.1, 3.6);
+    solid(14.6 * sx, 27 * sz, 1.6, 1.6, 1.4, STEP);
+    if (sx < 0) { /* the west corners: short L-shaped cover with the cinder rack on an angled panel across it */
+      solid(17.2 * sx, 25.95 * sz, 1.4, 0.5, 1, COVER, 3.8); solid(15.95 * sx, 27.2 * sz, 0.5, 1.4, 1, COVER, 3.8);
+      turned(16.55 * sx, 26.55 * sz, 2.2, 0.5, 1, sx * sz > 0 ? Math.PI / 4 : -Math.PI / 4, COVER, 3.8);
+    } else { solid(16.6 * sx, 29.5 * sz, 0.5, 2.4, 1, COVER, 3.8); solid(18.6 * sx, 30.6 * sz, 2.4, 0.5, 1, COVER, 3.8); }
+  }
+  /* the east bunkers under the bridges: a long window toward the middle, a door at the corner end, the cryo on a perch */
+  for (const sz of [1, -1]) {
+    solid(21.25, 16 * sz, 0.5, 19, 3.5, HULL2);
+    solid(17.75, 7.75 * sz, 0.5, 2.5, 3.5, HULL2); solid(17.75, 22 * sz, 0.5, 2, 3.5, HULL2);
+    overhead(solid(17.75, 15 * sz, 0.5, 12, 1.0, HULL2)); overhead(solid(17.75, 15 * sz, 0.5, 12, 1.1, HULL2, 2.4));
+    solid(19.5, 21.6 * sz, 3, 2.6, 1.2, 0x6a4a9a); strip(19.5, 21.6 * sz, 3.05, 2.65, 0.04, 1.21, 0x9fe8ff);
+    strip(19.5, 15 * sz, 0.2, 18, 0.05, 3.46, 0x9fe8ff);
+  }
+  /* ---------- east: an open platform, four posts holding a catwalk ring round a glowing energy core ---------- */
+  {
+    for (const [x, z] of [[13.5, -4.5], [20.5, -4.5], [13.5, 4.5], [20.5, 4.5]]) solid(x, z, 1, 1, 3.5, PILLAR);
+    for (const [x0, x1, z0, z1] of [[12.5, 21.5, 3.2, 5.5], [12.5, 21.5, -5.5, -3.2], [19.4, 21.5, -3.2, -1], [19.4, 21.5, 1, 3.2], [19.4, 20.0, -1, 1], [12.5, 14.6, -3.2, 3.2]]) slab(x0, x1, z0, z1, 3.5, DECK);
+    for (const [x, z, w, d] of [[17, 3.2, 4.8, 0.12], [17, -3.2, 4.8, 0.12], [14.6, 0, 0.12, 6.4], [19.4, 0, 0.12, 6.4]]) glass(x, z, w, d, 1.0, 3.8);
+    block(17, 0, 1.6, 1.6, 7.5); /* the core */
+    mesh(new THREE.CylinderGeometry(1.15, 1.15, 7.5, 24), new THREE.MeshBasicMaterial({ color: 0x8ff6ff }), M(17), 3.75, 0);
+    mesh(new THREE.CylinderGeometry(1.32, 1.32, 7.5, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x2fb8ff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }), M(17), 3.75, 0);
+    for (const y of [0.4, 3.7, 7.2]) mesh(new THREE.TorusGeometry(1.45, 0.1, 8, 32).rotateX(Math.PI / 2), mat(0xdfe9ff), M(17), y, 0);
+    upTop(() => {
+      turned(13.6, 4.2, 1.6, 0.4, 1.1, 0.7, COVER, 3.8); turned(20.4, -4.2, 1.6, 0.4, 1.1, 0.7, COVER, 3.8); solid(20.6, 1.9, 0.6, 1.6, 1.0, COVER, 3.8);
+    });
+    turned(14.8, 2.4, 1.4, 1.4, 1.3, 0.4, COVER); turned(15.4, -2.6, 1.6, 1, 1.1, -0.3, COVER);
+    solid(13.4, -6.2, 1.6, 1.6, 1.3, STEP); /* a step up onto the catwalk */
+    for (const z of [-1, 1]) strip(20.75, z, 1.5, 0.08, 0.06, 3.82); /* the lift hatch's edge lights */
+  }
+}
+/* the hull: ribs, light strips, alien growth creeping over it, and space outside */
+function stationScenery() {
+  const rib = mat(0x2c3346, { map: SKINS.pillar }), lit = flat(0x5ef2ff), dim = flat(0x2a7fa0);
+  for (const [x, z, w, d] of [[0, -32, 44, 0.06], [0, 32, 44, 0.06], [-22, 0, 0.06, 64], [22, 0, 0.06, 64]]) {
+    mesh(boxGeo(M(w), 0.15, M(d)), lit, M(x), 5.3, M(z)); mesh(boxGeo(M(w), 0.08, M(d)), dim, M(x), 0.12, M(z));
+  }
+  for (let a = -28; a <= 28; a += 4) for (const s of [-1, 1]) { mesh(boxGeo(M(0.5), 6, M(0.3)), rib, M(s * 21.85), 3, M(a)); mesh(boxGeo(0.06, 1.6, 0.2), lit, M(s * 21.68), 4.2, M(a)); }
+  for (let a = -18; a <= 18; a += 4) for (const s of [-1, 1]) { mesh(boxGeo(M(0.3), 6, M(0.5)), rib, M(a), 3, M(s * 31.85)); mesh(boxGeo(0.2, 1.6, 0.06), lit, M(a), 4.2, M(s * 31.68)); }
+  /* alien growth: dark purple flesh in lumps and runners, with glowing pods */
+  let seed = 5; const rnd = (a = 1, b = 0) => b + (seed = (seed * 16807) % 2147483647) / 2147483647 * (a - b);
+  const flesh = mat(0x4a2470, { emissive: 0x24083a }), vein = mat(0x7a3cc8, { emissive: 0x3a1070 }), pod = flat(0xe27bff), ball = new THREE.SphereGeometry(1, 10, 8);
+  const growth = (x, z, nx, nz, y, size) => { /* a cluster on a wall face at (x, z), facing out along (nx, nz) */
+    const yaw = Math.atan2(nx, nz);
+    for (let i = 0; i < 11; i++) {
+      const along = rnd(1.2, -1.2) * size, up = rnd(1.4, -0.6) * size, r = rnd(0.55, 0.25) * size;
+      const m = mesh(ball, i % 3 ? flesh : vein, M(x) + Math.cos(yaw) * along + nx * r * 0.3, Math.max(r * 0.6, y + up), M(z) - Math.sin(yaw) * along + nz * r * 0.3);
+      m.scale.set(r * 1.6, r, r * 0.6); m.rotation.y = yaw; m.rotation.z = rnd(0.8, -0.8);
+    }
+    for (let i = 0; i < 4; i++) { /* runners creeping up and along the wall */
+      const len = rnd(2.4, 1.0) * size, tilt = rnd(0.7, -0.7), along = rnd(1, -1) * size;
+      const v = mesh(new THREE.CylinderGeometry(0.025, 0.06, len, 5), vein, M(x) + Math.cos(yaw) * along + nx * 0.08, y + len * 0.4, M(z) - Math.sin(yaw) * along + nz * 0.08);
+      v.rotation.set(0, yaw, tilt, 'YXZ');
+    }
+    for (let i = 0; i < 5; i++) mesh(ball, pod, M(x) + Math.cos(yaw) * rnd(1.3, -1.3) * size + nx * 0.25, y + rnd(1.3, 0) * size, M(z) - Math.sin(yaw) * rnd(1.3, -1.3) * size + nz * 0.25).scale.setScalar(rnd(0.16, 0.08) * size);
+  };
+  for (const s of [-1, 1]) {
+    for (const [z, y, k] of [[9, 1.2, 1.2], [14.5, 3.5, 0.9], [-6, 0.6, 1.0], [24, 2.2, 0.8]]) growth(-21.9 * s, z * s, s, 0, y, k);
+    for (const [x, y, k] of [[-17, 1.5, 1.1], [8, 3.6, 0.9]]) growth(x * s, -31.9 * s, 0, s, y, k);
+    growth(-9.05 * s, -8 * s, -s, 0, 2.5, 0.7); growth(9 * s, -5.95 * s, 0, s, 1.2, 0.6); /* on the big pillars */
+    growth(-21.9 * s, 1.5 * s, s, 0, 4.6, 0.7); growth(18.5 * s, 25.4 * s, 0, -s, 1.6, 0.8);
+  }
+  /* space: a ringed purple planet, a distant moon, and the station's far modules */
+  const planet = mesh(new THREE.SphereGeometry(62, 48, 32), new THREE.ShaderMaterial({ fog: false,
+    vertexShader: 'varying vec3 n; varying vec2 v; void main() { n = normalize(mat3(modelMatrix) * normal); v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 n; varying vec2 v; void main() { float b = sin(v.y * 38.0 + sin(v.x * 9.0) * 0.8) * 0.5 + 0.5; vec3 c = mix(vec3(0.30, 0.13, 0.62), vec3(0.62, 0.38, 0.95), b * b); float l = max(dot(n, normalize(vec3(-0.6, 0.35, 0.7))), 0.0); gl_FragColor = vec4(c * (0.06 + 1.05 * l) + vec3(0.25, 0.1, 0.4) * pow(1.0 - abs(n.z), 3.0) * 0.0, 1.0); }' }), 210, 105, -300);
+  planet.userData.far = true; planet.castShadow = planet.receiveShadow = false;
+  const ring = mesh(new THREE.RingGeometry(78, 108, 64), new THREE.MeshBasicMaterial({ color: 0xb38cff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false, depthWrite: false }), 210, 105, -300);
+  ring.rotation.set(-1.2, 0.3, 0.25); ring.userData.far = true;
+  const moon = mesh(new THREE.SphereGeometry(14, 24, 16), new THREE.MeshLambertMaterial({ color: 0x9aa3b8, fog: false }), -260, 140, 180); moon.userData.far = true;
+  const hullFar = mat(0x2a3142, { fog: false }), lamp = new THREE.MeshBasicMaterial({ color: 0x5ef2ff, fog: false });
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2 + rnd(0.3), r = rnd(150, 95), x = Math.cos(a) * r, z = Math.sin(a) * r, y = rnd(10, -30);
+    for (const [geo, m, dy] of [[boxGeo(rnd(30, 14), rnd(10, 5), rnd(18, 8)), hullFar, 0], [new THREE.CylinderGeometry(2, 2, rnd(40, 20), 10).rotateZ(Math.PI / 2), hullFar, rnd(8, -8)], [boxGeo(rnd(20, 8), 0.5, 0.5), lamp, 3]]) {
+      const o = mesh(geo, m, x, y + dy, z); o.rotation.y = a; o.userData.far = true;
+    }
+  }
+}
+if (!ASYM && !SM) {
 /* centre platform with two ramps */
 solid(0, 0, 12, 12, 3, 0x7d87a6);
 ramp(-10, 0, 8, 4, 3, 'x', 1, 0xe8a33d);
@@ -1091,22 +1387,26 @@ for (const [x, z] of [[-18, -10], [18, 10], [-18, 14], [18, -14], [0, -22], [0, 
 /* bridges between some platforms, and sloped ones from the centre deck up to the two end pillars */
 bridge(-28.7, -12.5, 2.2, 15, 3, 3, 'z'); bridge(28.7, 12.5, 2.2, 15, 3, 3, 'z');   /* outposts to the side platforms */
 bridge(0, -13.25, 2.4, 14.5, 8, 3, 'z'); bridge(0, 13.25, 2.4, 14.5, 3, 8, 'z');      /* centre deck up to the end pillars */
-} else buildGridlock();
+} else if (SM) buildStation(); else buildGridlock();
 /* ladders up the back of each pillar, the face turned away from the middle */
-const LADDER_SPOTS = ASYM ? HG.ladders : [[-18, -10], [18, 10], [-18, 14], [18, -14], [0, -22], [0, 22]].map(([x, z]) => [x, z, x ? Math.sign(x) : 0, x ? 0 : Math.sign(z), 1.5, 8]); /* the face turned outward */
+const LADDER_SPOTS = ASYM ? HG.ladders : SM ? [] : [[-18, -10], [18, 10], [-18, 14], [18, -14], [0, -22], [0, 22]].map(([x, z]) => [x, z, x ? Math.sign(x) : 0, x ? 0 : Math.sign(z), 1.5, 8]); /* the face turned outward */
+/* a ladder up a wall face at (fx, fz), facing out along (nx, nz), from y0 to top; ex, ez is where you step off at the top, bx, bz where a bot does */
+function makeLadder(fx, fz, nx, nz, y0, top) {
+  const g = new THREE.Group(); g.position.set(fx + nx * 0.12, 0, fz + nz * 0.12); g.rotation.y = Math.atan2(nx, nz); scene.add(g);
+  const metal = mat(0x3b4560), glow = flat(0xffc93d), h = top - y0 + 0.9;
+  for (const s of [-0.45, 0.45]) mesh(boxGeo(0.1, h, 0.1), metal, s, y0 + h / 2, 0.1, g);
+  for (let y = 0.4; y < top - y0; y += 0.4) mesh(boxGeo(0.9, 0.06, 0.06), y % 2 < 0.4 ? glow : metal, 0, y0 + y, 0.1, g);
+  return { fx, fz, nx, nz, top, y0 };
+}
 const ladders = LADDER_SPOTS.map(([x, z, nx, nz, faceAt, top]) => {
   x = M(x); z = M(z);
   const face = M(faceAt), fx = x + nx * face, fz = z + nz * face;
-  const g = new THREE.Group(); g.position.set(fx + nx * 0.12, 0, fz + nz * 0.12); g.rotation.y = Math.atan2(nx, nz); scene.add(g);
-  const metal = mat(0x3b4560), glow = flat(0xffc93d);
-  for (const s of [-0.45, 0.45]) mesh(boxGeo(0.1, top + 0.9, 0.1), metal, s, (top + 0.9) / 2, 0.1, g);
-  for (let y = 0.4; y < top; y += 0.4) mesh(boxGeo(0.9, 0.06, 0.06), y % 2 < 0.4 ? glow : metal, 0, y, 0.1, g);
-  return { fx, fz, nx, nz, top, x, z };
-});
+  return Object.assign(makeLadder(fx, fz, nx, nz, 0, top), { x, z, ex: x + nx * 0.6, ez: z + nz * 0.6, bx: fx - nx * 1.1, bz: fz - nz * 1.1 });
+}).concat(SM ? SD.ladders.map(([x, z, nx, nz, y0, top, ex, ez]) => Object.assign(makeLadder(M(x), M(z), nx, nz, y0, top), { x: M(x), z: M(z), ex: M(ex), ez: M(ez), bx: M(ex), bz: M(ez) })) : []);
 /* standing at the foot of a ladder, or already on one */
 const ladderAt = p => ladders.find(l => {
   const out = (p.x - l.fx) * l.nx + (p.z - l.fz) * l.nz, side = Math.abs((p.x - l.fx) * l.nz - (p.z - l.fz) * l.nx);
-  return out > 0 && out < 1.1 && side < 0.75 && p.y < l.top;
+  return out > 0 && out < 1.1 && side < 0.75 && p.y < l.top && p.y > l.y0 - 0.6;
 });
 /* ---------- scenery and shading ---------- */
 {
@@ -1114,7 +1414,8 @@ const ladderAt = p => ladders.find(l => {
   const rnd = (a = 1, b = 0) => b + (seed = (seed * 16807) % 2147483647) / 2147483647 * (a - b);
   /* buttresses and light strips round the inside of the outer wall */
   const buttress = ASYM ? mat(0x8a5548, { map: SKINS.brick }) : mat(0x59647f, { map: SKINS.pillar }), strip = new THREE.MeshBasicMaterial({ color: ASYM ? 0xffb45e : 0x5ef2ff }), cap = mat(ASYM ? 0x45403c : 0x3b4560);
-  for (let side = 0; side < 4; side++) {
+  if (SM) stationScenery();
+  else for (let side = 0; side < 4; side++) {
     const turn = side * Math.PI / 2, put = (geo, m, along, y, out) => { const o = mesh(geo, m, Math.cos(turn) * along + Math.sin(turn) * out, y, -Math.sin(turn) * along + Math.cos(turn) * out); o.rotation.y = turn; return o; };
     for (let a = -45; a <= 45; a += 10) { put(boxGeo(1.4, 9, 0.3), buttress, a, 4.5, -HALF + 0.15); put(boxGeo(0.16, 2.2, 0.06), strip, a, 6.4, -HALF + 0.32); }
     put(boxGeo(HALF * 2, 0.5, 0.24), cap, 0, 0.25, -HALF + 0.12); put(boxGeo(HALF * 2, 0.35, 0.5), cap, 0, 9.1, -HALF + 0.1);
@@ -1127,14 +1428,14 @@ const ladderAt = p => ladders.find(l => {
     for (const [geo, m, y] of parts) { const o = mesh(geo, m, x, y, z); o.userData.far = true; }
     const shed = mesh(boxGeo(rnd(26, 14), rnd(14, 8), rnd(18, 10)), hull, x + rnd(10, -10), 5, z + rnd(10, -10)); shed.userData.far = true;
   }
-  for (let i = 0; i < 16; i++) {
+  if (!SM) for (let i = 0; i < 16; i++) {
     const a = i / 16 * Math.PI * 2 + rnd(0.25), r = rnd(105, 76), h = rnd(32, 14), w = rnd(9, 4), x = Math.cos(a) * r, z = Math.sin(a) * r;
     for (const [bw, bh, y, m] of [[w, h, h / 2, hull], [w * 0.55, h * 0.4, h * 1.2, hull], [w * 1.08, 0.6, h * 0.82, i % 3 ? strip : lamp], [0.4, h * 0.45, h * 1.6, hull]]) {
       const o = mesh(boxGeo(bw, bh, bw), m, x, y, z); o.userData.far = true;
     }
   }
   /* two ranges of mountains, painted flat so distance reads as haze */
-  for (const [radius, low, high, color] of ASYM ? [[345, 40, 90, 0x9a958d], [300, 25, 60, 0x837d75]] : [[345, 55, 120, 0x93b9dc], [300, 30, 82, 0x7599bd]]) {
+  for (const [radius, low, high, color] of SM ? [] : ASYM ? [[345, 40, 90, 0x9a958d], [300, 25, 60, 0x837d75]] : [[345, 55, 120, 0x93b9dc], [300, 30, 82, 0x7599bd]]) {
     const n = 90, points = [], rough = [...Array(n)].map(() => rnd(high, low));
     const tops = rough.map((h, i) => (rough[(i + n - 1) % n] + h * 2 + rough[(i + 1) % n]) / 4); /* rounded off, so they read as hills, not teeth */
     for (let i = 0; i < n; i++) {
@@ -1145,7 +1446,7 @@ const ladderAt = p => ladders.find(l => {
     mesh(geo, new THREE.MeshBasicMaterial({ color, fog: false, side: THREE.DoubleSide }), 0, 0, 0);
   }
   /* combine the fixed pieces by material: a few hundred draw calls become a couple of dozen */
-  const fixed = scene.children.slice(firstStatic).filter(o => o.isMesh), edges = [];
+  const fixed = scene.children.slice(firstStatic).filter(o => o.isMesh && !o.material.isShaderMaterial), edges = []; /* (Bulkhead's planet draws itself) */
   for (const o of fixed) {
     o.updateMatrixWorld(true);
     for (const line of o.children) if (line.isLineSegments) edges.push(...line.geometry.clone().applyMatrix4(line.matrixWorld).attributes.position.array);
@@ -1153,7 +1454,7 @@ const ladderAt = p => ladders.find(l => {
   for (const far of [false, true]) for (const o of combine(fixed.filter(o => !!o.userData.far === far), scene))
     if (o.material.isMeshLambertMaterial && !far) o.castShadow = o.receiveShadow = true;
   const outline = new THREE.BufferGeometry(); outline.setAttribute('position', new THREE.Float32BufferAttribute(edges, 3));
-  scene.add(new THREE.LineSegments(outline, new THREE.LineBasicMaterial({ color: 0x17213a })));
+  scene.add(new THREE.LineSegments(outline, new THREE.LineBasicMaterial({ color: SM ? 0x2a6f8f : 0x17213a })));
   renderer.shadowMap.needsUpdate = true;
 
   /* soft shading where things meet the ground */
@@ -1183,7 +1484,7 @@ const ladderAt = p => ladders.find(l => {
   const tuft = new THREE.BufferGeometry();
   tuft.setAttribute('position', new THREE.Float32BufferAttribute(blade, 3)); tuft.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3)); tuft.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3));
   const spots = [], covered = (x, z) => inTrench(x, z, -0.4) || solids.some(b => b.y0 === 0 && x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3);
-  for (let c = 0; c < (ASYM ? 55 : 800); c++) { /* in little clumps, as grass grows; Gridlock has only weeds in the cracks */
+  for (let c = 0; c < (SM ? 0 : ASYM ? 55 : 800); c++) { /* in little clumps, as grass grows; Gridlock has only weeds in the cracks */
     const x = rnd(HALF - 1, 1 - HALF), z = rnd(HALF - 1, 1 - HALF);
     for (let i = 0; i < 6; i++) { const px = x + rnd(0.7, -0.7), pz = z + rnd(0.7, -0.7); if (!covered(px, pz)) spots.push([px, pz]); }
   }
@@ -1192,7 +1493,7 @@ const ladderAt = p => ladders.find(l => {
   grass.receiveShadow = true; scene.add(grass);
 }
 /* health packs on the side of four pillars, facing the middle of the arena */
-const packs = (ASYM ? HG.packs : [[-18, -10], [18, 10], [0, -22], [0, 22]].map(([x, z]) => [x, z, x ? -Math.sign(x) : 0, x ? 0 : -Math.sign(z), 1.5])).map(([x, z, nx, nz, off]) => {
+const packs = (SM ? SD.packs : ASYM ? HG.packs : [[-18, -10], [18, 10], [0, -22], [0, 22]].map(([x, z]) => [x, z, x ? -Math.sign(x) : 0, x ? 0 : -Math.sign(z), 1.5])).map(([x, z, nx, nz, off]) => {
   const m = new THREE.Group(), green = new THREE.MeshBasicMaterial({ color: 0x3dff88 });
   x = M(x); z = M(z);
   const px = x + nx * M(off) + nx * 0.25, pz = z + nz * M(off) + nz * 0.25;
@@ -1212,11 +1513,11 @@ function usePack() {
   k.m.visible = false; game.hp = Math.min(100, game.hp + CFG.heal); beep(880, 0.3, 'sine', 0.1);
 }
 /* cover boxes */
-for (const [x, z, h] of ASYM ? [] : [[-8, -14, 1.3], [8, 14, 1.3], [26, -26, 2.2], [-26, 26, 2.2]])
+for (const [x, z, h] of ASYM || SM ? [] : [[-8, -14, 1.3], [8, 14, 1.3], [26, -26, 2.2], [-26, 26, 2.2]])
   solid(x, z, 4, 4, h, h > 2 ? 0x5b6fd6 : 0xd9653b);
 
 /* ammo crates */
-const crates = (ASYM ? HG.crates : [[-28, -24, 3], [28, 24, 3], [0, 0, 3], [-34.6, 34.6, 2], [34.6, -34.6, 2], [-38, 0, 0], [38, 0, 0]]).map(([x, z, y]) => {
+const crates = (SM ? SD.crates : ASYM ? HG.crates : [[-28, -24, 3], [28, 24, 3], [0, 0, 3], [-34.6, 34.6, 2], [34.6, -34.6, 2], [-38, 0, 0], [38, 0, 0]]).map(([x, z, y]) => {
   x = M(x); z = M(z);
   const m = mesh(boxGeo(1.2, 0.8, 1.2), mat(0x2f8f5b, { emissive: 0x0a3a22, map: SKINS.crate }), x, y + 0.6, z);
   mesh(boxGeo(1.25, 0.15, 1.25), new THREE.MeshBasicMaterial({ color: 0xe8ff3a }), 0, 0.1, 0, m);
@@ -1225,10 +1526,19 @@ const crates = (ASYM ? HG.crates : [[-28, -24, 3], [28, 24, 3], [0, 0, 3], [-34.
 
 /* ---------- launch pads: one tile each, at the foot of each sniper tower, throwing you to the top ---------- */
 const LAUNCH = { up: 24.8, time: 1.386 }; /* reaches 11 m, then comes down on the 7.5 m roof */
-const PADS = (ASYM ? [{ x: -12.5, z: -29.9, tx: -7, tz: -29 }] : [{ x: 33.5, z: -23.6, tx: 33.5, tz: -19 }, { x: -33.5, z: 23.6, tx: -33.5, tz: 19 }]).map(p => ({ x: M(p.x), z: M(p.z - 0.9 * Math.sign(p.z)), tx: M(p.tx), tz: M(p.tz) }));
+const PADS = (SM ? SD.pads.map(p => Object.assign({}, p, { x: M(p.x), z: M(p.z), tx: M(p.tx), tz: M(p.tz) }))
+  : (ASYM ? [{ x: -12.5, z: -29.9, tx: -7, tz: -29 }] : [{ x: 33.5, z: -23.6, tx: 33.5, tz: -19 }, { x: -33.5, z: 23.6, tx: -33.5, tz: 19 }]).map(p => ({ x: M(p.x), z: M(p.z - 0.9 * Math.sign(p.z)), tx: M(p.tx), tz: M(p.tz) })));
+/* each pad's throw: how hard, and how long until you land at its height. A lift goes straight up through its slot, then across */
+for (const p of PADS) { p.up = p.up || LAUNCH.up; p.time = p.ty === undefined ? LAUNCH.time : (p.up + Math.sqrt(p.up * p.up - 2 * CFG.gravity * p.ty)) / CFG.gravity; }
+const launchOf = p => ({ tx: p.tx, tz: p.tz, left: p.time, time: p.time, lift: !!p.lift, ty: p.ty, px: p.x, pz: p.z });
 for (const p of PADS) {
   mesh(boxGeo(2, 0.1, 2), mat(0x222838), p.x, 0.05, p.z);
   p.lit = [mesh(boxGeo(1.7, 0.04, 1.7), flat(0x16505c), p.x, 0.11, p.z)]; /* what goes dark while an EMP has it off */
+  if (p.lift) { /* a lift: a ring of light and a faint beam up through the slot above it */
+    p.lit.push(mesh(new THREE.CylinderGeometry(0.75, 0.75, p.ty + 0.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), p.x, (p.ty + 0.2) / 2, p.z));
+    p.lit.push(mesh(new THREE.TorusGeometry(0.72, 0.06, 6, 24).rotateX(Math.PI / 2), flat(0x5ef2ff), p.x, 0.14, p.z));
+    continue;
+  }
   const a = Math.atan2(p.tx - p.x, p.tz - p.z), ca = Math.cos(a), sa = Math.sin(a);
   for (const i of [-1, 0, 1]) for (const side of [-1, 1]) { /* arrows pointing at where it throws you */
     const lx = side * 0.23, lz = i * 0.5;
@@ -1240,7 +1550,7 @@ for (const p of PADS) {
 /* active camo: 30 s of near invisibility; bots can't pick you out past 7 m unless you fired in the last second.
    overshield: shields charge up to triple strength, then bleed back down to normal */
 const POWER = { camo: { name: 'ACTIVE CAMO', color: 0x8fd8ff, time: 30, respawn: 90 }, over: { name: 'OVERSHIELD', color: 0xffc93d, respawn: 90, max: 300, bleed: 6 } };
-const POWER_SPOTS = (ASYM ? HG.power : [['camo', -33.3, 3, 0], ['over', 33.3, 3, 0]]).map(([t, x, y, z]) => [t, M(x), y, M(z)]); /* [type, x, floor height, z]: on the big side platforms */
+const POWER_SPOTS = (SM ? [] : ASYM ? HG.power : [['camo', -33.3, 3, 0], ['over', 33.3, 3, 0]]).map(([t, x, y, z]) => [t, M(x), y, M(z)]); /* [type, x, floor height, z]: on the big side platforms */
 let powerups = [];
 function resetPowerups() {
   if (!powerups.length) powerups = POWER_SPOTS.map(([type, x, y, z]) => {
@@ -1314,7 +1624,7 @@ function updatePowerups(dt) {
 }
 
 /* EMP grenades on two pillar tops: walk over a pickup to take two, up to the most you can carry */
-const EMP_SPOTS = (ASYM ? HG.emps : [[-18, 8, -10], [18, 8, 10]]).map(([x, y, z]) => [M(x), y, M(z)]); /* on two pillar tops, two grenades each */
+const EMP_SPOTS = (SM ? SD.emps : ASYM ? HG.emps : [[-18, 8, -10], [18, 8, 10]]).map(([x, y, z]) => [M(x), y, M(z)]); /* on two pillar tops, two grenades each */
 let empPickups = [];
 function resetEmps() {
   if (!empPickups.length) empPickups = EMP_SPOTS.map(([x, y, z]) => {
@@ -1339,7 +1649,7 @@ function updateEmps(dt) {
 
 /* ---------- weapon racks ---------- */
 /* [weapon, x, y, z, seconds to come back]: rifles on the four side platforms, snipers on the towers, the launcher in the middle */
-const RACKS = (ASYM ? HG.racks : [[2, -31, 3, -24, 30], [2, 31, 3, 24, 30], [0, -21, 2.4, 5, 30], [0, 21, 2.4, -5, 30], /* pulse rifles on the small platforms by the side decks */
+const RACKS = (SM ? SD.racks : ASYM ? HG.racks : [[2, -31, 3, -24, 30], [2, 31, 3, 24, 30], [0, -21, 2.4, 5, 30], [0, 21, 2.4, -5, 30], /* pulse rifles on the small platforms by the side decks */
   [4, 33.3, 7.5, -19, 60], [4, -33.3, 7.5, 19, 60], [5, 0, 3, -3.8, 90],
   [ENERGY, 0, 3.4, 39.5, 45, 'z'], [ENERGY, 0, 3.4, -39.5, 45, 'z'], /* energy pistols hang on the base wall behind each flag */
   [XBOW, 0, 0, -12.9, 75], [XBOW, 0, 0, 12.9, 75],
@@ -1352,8 +1662,8 @@ function resetPickups() {
   if (!pickups.length) pickups = RACKS.map(([type, x, y, z, respawn, wall]) => {
     const rack = new THREE.Group(); rack.position.set(x, y, z); scene.add(rack);
     if (wall) { /* a rack fixed to the wall behind it: a back board, two pegs, and the gun lying across them */
-      const back = new THREE.Group(); rack.add(back); if (wall === 'x') back.rotation.y = Math.PI / 2; /* built for a wall across z, turned for one along it */
-      const out = -Math.sign(wall === 'x' ? x : z), trim = flat(type === CINDER ? 0xff6a1a : 0x7dff4d), dark = mat(0x222838);
+      const back = new THREE.Group(); rack.add(back); if (typeof wall === 'number') back.rotation.y = wall; else if (wall === 'x') back.rotation.y = Math.PI / 2; /* built for a wall across z, turned for one along it */
+      const out = typeof wall === 'number' ? 1 : -Math.sign(wall === 'x' ? x : z), trim = flat(type === CINDER ? 0xff6a1a : 0x7dff4d), dark = mat(0x222838);
       mesh(boxGeo(1.7, 1.1, 0.1), dark, 0, 1.3, -out * 0.57, back);
       mesh(boxGeo(1.76, 0.05, 0.12), trim, 0, 1.87, -out * 0.56, back); mesh(boxGeo(1.76, 0.05, 0.12), trim, 0, 0.73, -out * 0.56, back);
       for (const px of [-0.45, 0.45]) mesh(boxGeo(0.07, 0.07, 0.34), mat(0x8a93a8), px, 1.12, -out * 0.36, back);
@@ -1381,7 +1691,7 @@ const GEAR = {
 };
 const freshGear = type => ({ type, hp: GEAR[type].hp, charges: GEAR[type].charges });
 /* [type, x, y, z], mirrored so neither team is favoured */
-const GEAR_SPOTS = (ASYM ? HG.gear : [['trap', 14, 0, 24], ['trap', -14, 0, -24], ['shield', 20, 0, 0], ['shield', -20, 0, 0], ['grapple', 0, 3, 3.8], ['grapple', 36, 2, 36], ['grapple', -36, 2, -36]]).map(([t, x, y, z]) => [t, M(x), y, M(z)]);
+const GEAR_SPOTS = (SM ? SD.gear : ASYM ? HG.gear : [['trap', 14, 0, 24], ['trap', -14, 0, -24], ['shield', 20, 0, 0], ['shield', -20, 0, 0], ['grapple', 0, 3, 3.8], ['grapple', 36, 2, 36], ['grapple', -36, 2, -36]]).map(([t, x, y, z]) => [t, M(x), y, M(z)]);
 const GEAR_RESPAWN = 45, TRAP_HALF = 2, /* a trap covers 2 x 2 tiles */
   ZAP = { drain: 250, delay: 9, recharge: 0.5 }, SHIELD_SLOW = 0.6, REPULSE = { range: 7, time: 0.3, wait: 0.6, lift: 17 };
 let gearItems = [], traps = [];
@@ -1724,7 +2034,7 @@ function blocked(x, y, z, r, from) {
   });
 }
 function groundAt(x, y, z, r) {
-  let g = inTrench(x, z, Math.min(r, 0.3)) ? -TRENCH.depth : 0;
+  const pit = trenchAt(x, z, Math.min(r, 0.3)); let g = pit ? -pit.depth : 0;
   for (const s of solids) if (overlaps(s, x, z, s.axis ? 0 : r)) { const t = topAt(s, x, z); if (t <= y + STEP && t > g) g = t; }
   return g;
 }
@@ -1745,7 +2055,7 @@ function physics(a, dx, dz, dt) {
 /* distance along a ray to the first solid (or max) */
 function rayWorld(o, d, max) {
   let best = max;
-  if (d.y < 0) { let t = -o.y / d.y; if (t > 0 && inTrench(o.x + d.x * t, o.z + d.z * t)) t = (-TRENCH.depth - o.y) / d.y; best = Math.min(best, t); } /* the floor, or a trench bottom */
+  if (d.y < 0) { const from = o.y < 0 ? trenchAt(o.x, o.z) : null; let t = -o.y / d.y; if (from) t = (-from.depth - o.y) / d.y; else if (t > 0) { const k = trenchAt(o.x + d.x * t, o.z + d.z * t); if (k) t = (-k.depth - o.y) / d.y; } best = Math.min(best, Math.max(0, t)); } /* the floor, or a trench or tunnel bottom */
   for (const s of solids) {
     let t0 = 0, t1 = best, ok = true;
     for (const k of ['x', 'y', 'z']) {
@@ -1788,8 +2098,9 @@ function walkable(from, to) {
     const x = ax + (bx - ax) * k / 8, z = az + (bz - az) * k / 8;
     if (blocked(x, y, z, 0.45)) return false;
     y = groundAt(x, y, z, 0.4);
+    if (SM && y < -0.5) return false; /* Bulkhead: round the tunnel's openings, not into them */
   }
-  return true;
+  return !SM || Math.abs(y - heights[to]) < 1; /* Bulkhead: and not out along a bridge that only looks like ground below */
 }
 const steps = Array.from({ length: N * N }, (_, c) => around(c).filter(n => walkable(c, n)));
 /* extra routes bots can take, like you: clambering up a ledge, climbing a ladder, riding a launch pad */
@@ -1800,10 +2111,10 @@ for (let c = 0; c < N * N; c++) for (const n of around(c)) {
   if (heights[n] !== 99 && heights[c] !== 99 && rise > 0.9 && rise <= CFG.clamberReach && !blocked(x, heights[n], z, 0.45)) addLink(c, n, { kind: 'climb', to: n });
 }
 for (const l of ladders) {
-  const foot = cell(l.fx + l.nx * 0.7) * N + cell(l.fz + l.nz * 0.7), top = cell(l.fx - l.nx * 1.1) * N + cell(l.fz - l.nz * 1.1);
+  const foot = cell(l.fx + l.nx * 0.7) * N + cell(l.fz + l.nz * 0.7), top = cell(l.bx) * N + cell(l.bz);
   if (heights[top] > 3) addLink(foot, top, { kind: 'ladder', l, to: top });
 }
-for (const p of PADS) { const from = cell(p.x) * N + cell(p.z), to = cell(p.tx) * N + cell(p.tz); addLink(from, to, { kind: 'pad', p, to }); }
+for (const p of PADS) if (!p.lift) { const from = cell(p.x) * N + cell(p.z), to = cell(p.tx) * N + cell(p.tz); addLink(from, to, { kind: 'pad', p, to }); } /* lifts land on decks the bots' map can't see */
 /* the reverse of steps: for each cell, the cells that can reach it in one move */
 const into = Array.from({ length: N * N }, () => []);
 for (let c = 0; c < N * N; c++) for (const n of steps[c]) into[n].push(c);
@@ -2685,10 +2996,10 @@ function startLevel(level) {
   flipEnds = NET.client && NET.mirror; /* online, on the red team: your base is the far end */ game.level = level; game.levelScore = game.score; game.time = CFG.time; game.recoil = 0;
   Object.assign(game, { downed: 0, revive: 0, hp: 100, shield: 100, strafe: 0, sprintPad: false, stowed: null, lean: 0, hits: [], stride: 0, dead: 0, lunge: null, meleeT: 0, meleeWait: 0, lastGun: null, launch: null, leftFlag: false, lowerT: 0, airSprint: false, slideBuf: 0, landT: 0, sprintUsed: 0, sprintCool: 0, sprintSpent: false, sprintOn: false, wasMoving: false, eye: 1.65, crouched: false, crouchPressed: false, slideT: 0, slideWait: 0, slideX: 0, slideZ: 0, dashT: 0, dashCd: 0, dashX: 0, dashZ: 0, dashV: 0, charging: false, charge: 0, kickT: 0, kickX: 0, kickZ: 0, kicked: false, pull: 0, frags: CFG.frags, throwT: 0, throwWait: 0, clamb: null, ladder: null, grap: null, jumped: false, jumpPressed: false, burst: 0, burstT: 0, pumping: false, headHit: 0, bloom: 0, sprintT: 0, cool: 0, reloading: 0, calm: 0, navTick: 0, msg: 2.5, hurt: 0, hit: 0 });
   loadout(); clearFragDrops(); resetPickups(); [...drops].forEach(removeDrop); resetGear(); rockets.forEach(k => scene.remove(k.m)); rockets = [];
-  player.pos.set(0, 0, M(36)); player.vy = 0; player.grounded = true; yaw = 0; pitch = 0; keys = {}; firing = false; aimHeld = false;
+  player.pos.set(0, 0, M(SM ? SD.home : 36)); player.vy = 0; player.grounded = true; yaw = 0; pitch = 0; keys = {}; firing = false; aimHeld = false;
   clearCorpses(); resetMedals(); game.killT = 0;
   enemies.forEach(e => { scene.remove(e.g); clearDownMarker(e); }); tracers.forEach(t => scene.remove(t.line)); tracers = []; bolts.forEach(k => scene.remove(k.g)); bolts = []; flying = []; PADS.forEach(p => { p.off = 0; p.lit.forEach(m => { m.visible = true; }); }); orbs.forEach(k => scene.remove(k.g)); orbs = [];
-  const spawns = (ASYM ? HG.foes : [[0, -36], [-20, -34], [20, -34], [-36, -8], [36, -8], [-36, -36], [36, 8], [-14, -18], [14, -18]]).map(([x, z]) => [M(x), M(z)]);
+  const spawns = (SM ? SD.foes : ASYM ? HG.foes : [[0, -36], [-20, -34], [20, -34], [-36, -8], [36, -8], [-36, -36], [36, 8], [-14, -18], [14, -18]]).map(([x, z]) => [M(x), M(z)]);
   const kinds = squad(level, levelStats(level).count);
   allies.forEach(e => { scene.remove(e.g); clearDownMarker(e); }); allies = [];
   if (teamMode()) { /* three a side, each team starting at its own base */
@@ -2747,7 +3058,7 @@ function menu() {
   $('panel').insertAdjacentHTML('beforeend', '<div class="credit">Work in progress by Masi Boves \u00b7 ' + VERSION + '</div>');
 }
 const MAP_NAME = MAPS[MAP_ID];
-const MAP_INFO = ['Mirrored arena, the same from both ends.', 'Industrial city. Attackers come in from the yards, defenders hold the keep.'];
+const MAP_INFO = ['Mirrored arena, the same from both ends.', 'Industrial city. Attackers come in from the yards, defenders hold the keep.', 'Small space station. Flags on the base roofs, rockets in the middle, a tunnel underneath.'];
 const MODES = [['slayer', 'Team Slayer', 'First team to 25 kills.'], ['ctf', 'Capture the Flag', 'First to 3 captures.'], ['oneflag', 'One Flag', 'One side guards its flag, the other has 3 minutes to steal it. Sides swap each round, first to 3.'], ['koth', 'King of the Hill', 'Stand in the hill (it moves every 60 s), first to 200.'], ['ball', 'Orb Carrier', 'Grab the orb and keep it, first to 100 wins a round, best 2 of 3.'], ['breach', 'Breach', 'Rounds of attack and defence with 2 lives each and a buy phase, first to 4.'], ['firefight', 'Firefight', 'You alone against enemy squads.']];
 let pickedMode = (() => { try { const m = localStorage.getItem('pickedMode'); return MODES.some(x => x[0] === m) ? m : 'slayer'; } catch (e) { return 'slayer'; } })();
 function playMenu() { /* pick a map and a mode, then Deploy starts the match */
@@ -2767,7 +3078,7 @@ function switchMap(next) { /* the map is built when the page loads, so switching
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li>Pick a map at the top of the <b>Play</b> menu.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Blocks shots, slows you down.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
+  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Bulkhead:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li>Pick a map at the top of the <b>Play</b> menu.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Blocks shots, slows you down.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -3777,7 +4088,7 @@ mesh(boxGeo(0.27, 0.025, 0.009), flat(0xffffff), 0.135, -0.04, 0, pennant);
 pointArm(makeArm(-1, carried), new THREE.Vector3(-0.45, -0.13, -0.62), new THREE.Vector3(-0.68, -0.48, -0.3));
 pointArm(makeArm(-1, hand), V(0, 0, 0), V(-0.25, -0.35, 0.4));
 mesh(fragGeo, fragMat, 0, 0.03, -0.06, hand).scale.setScalar(0.6);
-const inside = v => v.y < 0.14 || solids.some(s => v.x > s.x0 && v.x < s.x1 && v.z > s.z0 && v.z < s.z1 && v.y > lowAt(s, v.x, v.z) && v.y < topAt(s, v.x, v.z));
+const inside = v => v.y < floorAt(v.x, v.z) + 0.14 || solids.some(s => v.x > s.x0 && v.x < s.x1 && v.z > s.z0 && v.z < s.z1 && v.y > lowAt(s, v.x, v.z) && v.y < topAt(s, v.x, v.z));
 /* a swing of the gun at whoever is right in front of you */
 const MELEE = { reach: 2.7, damage: 100, time: 0.35, wait: 0.8, lunge: 2, step: 0.8, close: 1.2, lungeTime: 0.12 };
 /* who a swing would find: the nearest enemy in front of you within this distance */
@@ -3994,8 +4305,9 @@ function updateRockets(dt) {
     }
     p.addScaledVector(k.dir, boom ? Math.max(0, reach - 0.15) : step);
     k.life -= dt;
-    if (boom || p.y <= 0.1 || k.life <= 0) {
-      if (p.y < 0.1) p.y = 0.1;
+    const low = floorAt(p.x, p.z) + 0.1;
+    if (boom || p.y <= low || k.life <= 0) {
+      if (p.y < low) p.y = low;
       scene.remove(k.m); rockets.splice(rockets.indexOf(k), 1);
       dealer = k.mine ? player : k.owner; explode(p, ROCKET_RADIUS, ROCKET_DAMAGE * k.boost, k.side, k.mine);
       if (game.state !== 'play') return;
@@ -4126,10 +4438,10 @@ function updatePlayer(dt) {
     else {
       const climb = f > 0 ? 4 : f < 0 ? -4 : 0;
       p.x += (l.fx + l.nx * 0.5 - p.x) * Math.min(1, dt * 10); p.z += (l.fz + l.nz * 0.5 - p.z) * Math.min(1, dt * 10); /* hug the ladder */
-      p.y = Math.max(0, p.y + climb * dt); player.vy = 0; player.grounded = p.y <= 0.01; game.vx = game.vz = 0; game.sprintT = 0; game.sprintOn = false;
+      p.y = Math.max(l.y0, p.y + climb * dt); player.vy = 0; player.grounded = p.y <= l.y0 + 0.01; game.vx = game.vz = 0; game.sprintT = 0; game.sprintOn = false;
       if (climb && (game.rungT = (game.rungT || 0) - dt) <= 0) { game.rungT = 0.28; beep(climb > 0 ? 210 : 170, 0.05, 'square', 0.03); }
       if (p.y >= l.top - 1.3) { /* over the top */
-        game.ladder = null; game.clamb = { t: 0, from: p.clone(), to: new THREE.Vector3(l.x + l.nx * 0.6, l.top, l.z + l.nz * 0.6) }; beep(180, 0.15, 'triangle');
+        game.ladder = null; game.clamb = { t: 0, from: p.clone(), to: new THREE.Vector3(l.ex, l.top, l.ez) }; beep(180, 0.15, 'triangle');
       }
       if (player.grounded && f < 0) game.ladder = null;
       return;
@@ -4175,7 +4487,7 @@ function updatePlayer(dt) {
   const under = player.grounded && player.pos.y < 0.3 && PADS.find(p => !(p.off > 0) && Math.abs(player.pos.x - p.x) < 1 && Math.abs(player.pos.z - p.z) < 1);
   if (under && !dashing) {
     if (game.slideT > 0) endSlide();
-    game.launch = { tx: under.tx, tz: under.tz, left: LAUNCH.time }; player.vy = LAUNCH.up; player.grounded = false; game.jumped = true;
+    game.launch = launchOf(under); player.vy = under.up; player.grounded = false; game.jumped = true;
     whoosh(1);
   }
   /* a thrust only dips the gun for a moment, as it starts */
@@ -4197,7 +4509,8 @@ function updatePlayer(dt) {
     physics(player, game.push.x * push, game.push.z * push, dt);
   } else if (game.launch) { /* in flight off a pad: steered onto the roof */
     const l = game.launch, left = Math.max(l.left, 0.15); l.left -= dt;
-    physics(player, (l.tx - player.pos.x) / left * dt, (l.tz - player.pos.z) / left * dt, dt);
+    if (l.lift && player.pos.y < l.ty + 0.4 && player.vy > 0) { const k = Math.min(1, dt * 12); physics(player, (l.px - player.pos.x) * k, (l.pz - player.pos.z) * k, dt); } /* a lift: straight up the middle of its slot first */
+    else physics(player, (l.tx - player.pos.x) / left * dt, (l.tz - player.pos.z) / left * dt, dt);
     if (player.grounded) game.launch = null;
   } else if (game.slideT > 0) { /* fast at first, then bleeding off speed */
     const v = CFG.slideEnd + (CFG.slideFast - CFG.slideEnd) * game.slideT / game.slideLen;
@@ -4220,7 +4533,7 @@ const flags = [['BLUE', 1, 0x2f8fff], ['RED', -1, 0xff4d4d]].map(([name, side, c
 });
 const [blue, red] = flags;
 /* where a flag stands at each end */
-const flagSpot = end => ASYM ? new THREE.Vector3(M(HG.flags[end > 0 ? 0 : 1][0]), 0, M(HG.flags[end > 0 ? 0 : 1][1])) : new THREE.Vector3(0, 4.7, M(34.5) * end);
+const flagSpot = end => SM ? new THREE.Vector3(0, SD.flagY, M(SD.flagZ) * end) : ASYM ? new THREE.Vector3(M(HG.flags[end > 0 ? 0 : 1][0]), 0, M(HG.flags[end > 0 ? 0 : 1][1])) : new THREE.Vector3(0, 4.7, M(34.5) * end);
 const ctfLike = () => mode === 'ctf' || mode === 'oneflag';
 const liveFlag = f => mode !== 'oneflag' || f === flags[1 - game.attack]; /* One Flag: only the defenders' flag is in play */
 const atHome = f => !f.carrier && f.pos.distanceTo(f.home) < 0.1;
@@ -4433,9 +4746,36 @@ function alongField(e, x, z) {
 }
 const onRoof = p => p.y > 3 && Math.abs(p.z) > M(29) && Math.abs(p.x) < M(11);
 const onBaseRamp = p => p.y > 0.1 && Math.abs(Math.abs(p.x) - M(7.5)) < M(2.2) && Math.abs(p.z) > M(18.5) && Math.abs(p.z) <= M(29);
+/* Bulkhead: the flags stand on the base decks, which the bots' map can't see, so they ride the lift up and take a drop down;
+   and anyone knocked into the tunnel walks out by the nearest stairs */
+const onDeck = q => q.y > 3 && Math.abs(q.z) > M(22.2) && Math.abs(q.x) < M(13.1);
+function stationSteer(e) {
+  const g = e.goal, p = e.pos;
+  if (p.y < -0.8) return Math.abs(p.z) > M(1.3) ? [p.x, 0] : [p.x > M(-2.5) ? M(15.3) : M(-20.25), 0];
+  const up = onDeck(g);
+  if (onDeck(p)) {
+    if (up && Math.sign(g.z) === Math.sign(p.z)) {
+      if (g.y - p.y > 0.3 && e.grounded && Math.hypot(p.x - g.x, p.z - g.z) < 3) e.vy = CFG.jump;
+      return [g.x, g.z];
+    }
+    return [M(6) * (p.x < 0 ? -1 : 1), M(30.75) * Math.sign(p.z)]; /* to the nearest drop */
+  }
+  if (up) {
+    const lift = PADS.find(k => k.lift && Math.abs(k.x) < 0.1 && Math.sign(k.z) === Math.sign(g.z));
+    const s = Math.sign(g.z);
+    if (p.z * s < M(22.7) && Math.abs(p.x) < M(11)) { /* still out front: line up with the door, then straight in */
+      if (p.z * s > M(19.8) && Math.abs(p.x) < M(1.3)) return [0, M(24.4) * s];
+      return Math.hypot(p.x, p.z - M(20.6) * s) < 1.2 ? [0, M(24.4) * s] : alongField(e, 0, M(20.6) * s);
+    }
+    if (Math.hypot(p.x - lift.x, p.z - lift.z) < 0.9 && e.grounded && p.y < 0.3 && !(lift.off > 0) && !e.launch) { e.launch = launchOf(lift); e.vy = lift.up; e.grounded = false; }
+    return alongField(e, lift.x, lift.z);
+  }
+  return alongField(e, g.x, g.z);
+}
 /* direction for an enemy heading to e.goal */
 function steer(e) {
   e.link = null;
+  if (SM) { const to = stationSteer(e); return [to[0] - e.pos.x, to[1] - e.pos.z]; }
   const g = e.goal, p = e.pos, up = !ASYM && g.y > 2.5 && Math.abs(g.z) > M(27.5) && Math.abs(g.x) < M(11);
   if (!e.lane || (p.y < 0.1 && Math.abs(p.z) < M(17))) e.lane = p.x >= 0 ? 1 : -1;
   const lane = onBaseRamp(p) ? Math.sign(p.x) : e.lane, here = Math.sign(p.z), side = Math.sign(g.z);
@@ -4473,7 +4813,7 @@ function noteDeath(at) { const now = performance.now(); deaths = deaths.filter(d
 /* every spot gets a score: out of enemy sight above all, then far from enemies, near team mates, away from recent deaths.
    One of the best few is picked, so spawns don't become predictable */
 function spawnSpots(end) { /* [group, x, z, facing] at one end of the map */
-  if (ASYM) return HG[end > 0 ? 'plus' : 'minus'].map(([g, x, z]) => [g, M(x), M(z), end > 0 ? 0 : Math.PI]);
+  if (ASYM || SM) return (SM ? SD : HG)[end > 0 ? 'plus' : 'minus'].map(([g, x, z]) => [g, M(x), M(z), end > 0 ? 0 : Math.PI]);
   return Object.entries(SPAWNS).flatMap(([group, l]) => l.map(k => [group, ...k])).concat(FORWARD.map(k => ['forward', ...k])).map(([g, x, z, f]) => [g, x, z * end, end > 0 ? f : f + Math.PI]);
 }
 function teamSpawn(side) {
@@ -4509,7 +4849,7 @@ function spawnBot(kind, name) {
   return e;
 }
 function placePlayer() {
-  const spot = teamMode() ? teamSpawn(0) : { x: 0, z: M(36), face: 0 };
+  const spot = teamMode() ? teamSpawn(0) : { x: 0, z: M(SM ? SD.home : 36), face: 0 };
   player.pos.set(spot.x, 0, spot.z); player.vy = 0; player.grounded = true; yaw = spot.face; pitch = 0;
 }
 /* both team modes: your brief spawn protection, and fallen bots coming back on their own side */
@@ -4571,7 +4911,7 @@ function updateCTF(dt) {
   for (const f of flags) { f.g.visible = liveFlag(f) && f.carrier !== player; f.g.position.copy(f.pos); }
 }
 /* flag runners each take one of three routes, left, middle or right, so they don't all come down the same street */
-const LANES = ASYM ? [[-26, -12], [0, -12], [24, -13]] : [[-24.3, 0], [0, 0], [24.3, 0]];
+const LANES = SM ? SD.lanes : ASYM ? [[-26, -12], [0, -12], [24, -13]] : [[-24.3, 0], [0, 0], [24.3, 0]];
 function viaFor(e, target) {
   if (e.via === undefined) { game.laneNext = ((game.laneNext ?? Math.floor(Math.random() * 3)) + 1 + (Math.random() < 0.35 ? 1 : 0)) % 3; e.via = game.laneNext; } /* a new route each life, spread across the team */
   if (e.via < 0) return target;
@@ -4639,7 +4979,7 @@ function flagRoundEnd(winner, why, delay = 0) {
 }
 /* ---------- king of the hill, core and breach ---------- */
 const HILL = { radius: 4.2, move: 60, win: 200 }, CORE_WIN = 100, CORE_ROUNDS = 2, /* Carrier: first to 100 orb seconds takes the round, best 2 of 3 */ ROUND = { time: 120, plant: 4, defuse: 8, fuse: 30, wins: 4 };
-const HILLS = (ASYM ? HG.hills : [[0, 3, 0], [-28, 3, -24], [28, 3, 24], [-32, 3, 0], [32, 3, 0], [0, 0, -16.5], [0, 0, 16.5]]).map(([x, y, z]) => new THREE.Vector3(M(x), y, M(z)));
+const HILLS = (SM ? SD.hills : ASYM ? HG.hills : [[0, 3, 0], [-28, 3, -24], [28, 3, 24], [-32, 3, 0], [32, 3, 0], [0, 0, -16.5], [0, 0, 16.5]]).map(([x, y, z]) => new THREE.Vector3(M(x), y, M(z)));
 const hill = (() => {
   const g = new THREE.Group(), gold = 0xffc93d;
   const wall = mesh(new THREE.CylinderGeometry(HILL.radius, HILL.radius, 2.2, 40, 1, true), new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }), 0, 1.1, 0, g);
@@ -4685,7 +5025,7 @@ const core = (() => {
   mesh(new THREE.IcosahedronGeometry(0.46, 1), new THREE.MeshBasicMaterial({ color: c, wireframe: true, transparent: true, opacity: 0.6 }), 0, 1.1, 0, g);
   mesh(boxGeo(0.16, 14, 0.16), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35 }), 0, 8.4, 0, g); /* beacon */
   scene.add(g); g.visible = false;
-  return { name: 'ORB', color: c, g, home: ASYM ? new THREE.Vector3(0, 0, M(2)) : new THREE.Vector3(0, 3, 0), pos: ASYM ? new THREE.Vector3(0, 0, M(2)) : new THREE.Vector3(0, 3, 0), carrier: null, away: 0 };
+  return { name: 'ORB', color: c, g, home: SM ? new THREE.Vector3(0, 2.4, M(2.5)) : ASYM ? new THREE.Vector3(0, 0, M(2)) : new THREE.Vector3(0, 3, 0), pos: SM ? new THREE.Vector3(0, 2.4, M(2.5)) : ASYM ? new THREE.Vector3(0, 0, M(2)) : new THREE.Vector3(0, 3, 0), carrier: null, away: 0 };
 })();
 const heldCore = mesh(new THREE.IcosahedronGeometry(0.03, 1), new THREE.MeshBasicMaterial({ color: 0xc36bff }), 0.1, -0.09, -0.25, camera);
 mesh(new THREE.IcosahedronGeometry(0.042, 1), new THREE.MeshBasicMaterial({ color: 0xc36bff, wireframe: true, transparent: true, opacity: 0.6 }), 0, 0, 0, heldCore); heldCore.visible = false;
@@ -4707,9 +5047,9 @@ const bomb = (() => {
   scene.add(g); g.visible = false;
   return { name: 'BOMB', color: 0xff8a3d, g, light, home: new THREE.Vector3(), pos: new THREE.Vector3(), carrier: null, away: 0, planted: false, plantT: 0, defuseT: 0 };
 })();
-const siteOf = side => { const e = endOf(side); return ASYM ? new THREE.Vector3(M(HG.bomb[0]) * e, 0, M(HG.bomb[1]) * e) : new THREE.Vector3(M(2), 0, M(34.5) * e); }; /* where the bomb waits, in the attackers' end */
+const siteOf = side => { const e = endOf(side); return ASYM || SM ? new THREE.Vector3(M((SM ? SD : HG).bomb[0]) * e, 0, M((SM ? SD : HG).bomb[1]) * e) : new THREE.Vector3(M(2), 0, M(34.5) * e); }; /* where the bomb waits, in the attackers' end */
 /* two bomb sites in each base, A and B, mirrored between the bases */
-const sitesOf = side => { const e = endOf(side); return ASYM ? HG.sites.map(([x, z]) => new THREE.Vector3(-M(x) * e, 0, -M(z) * e)) : [-1, 1].map(s => new THREE.Vector3(M(17) * s * e, 0, M(36) * e)); }; /* behind the trenches, between them and the back wall */
+const sitesOf = side => { const e = endOf(side); return ASYM || SM ? (SM ? SD : HG).sites.map(([x, z]) => new THREE.Vector3(-M(x) * e, 0, -M(z) * e)) : [-1, 1].map(s => new THREE.Vector3(M(17) * s * e, 0, M(36) * e)); }; /* behind the trenches, between them and the back wall */
 const SITE_NAMES = ['A', 'B'];
 const siteRings = [0, 1].map(() => { const m = mesh(new THREE.TorusGeometry(2.6, 0.07, 6, 48), flat(0xffffff), 0, 0.05, 0); m.rotation.x = Math.PI / 2; m.visible = false; return m; });
 const siteRing = { set visible(v) { siteRings.forEach(m => { m.visible = v; }); } }; /* both rings show and hide together */
@@ -4746,7 +5086,7 @@ function carryAlong(o, dt) {
   if (o === core) o.g.scale.setScalar(o.carrier && o.carrier !== player ? 0.6 : 1); /* hand-sized when someone carries it */
 }
 /* places to hold the orb: behind walls, cover and up on the decks, all reachable on foot */
-const HIDES = (ASYM ? HG.hides : [[-24, -17.3], [24, 17.3], [6, -12.3], [-6, 12.3], [24.3, 0], [-24.3, 0], [13.7, -16], [-13.7, 16], [0, 35.5], [14.5, 31], [-14.5, 31], [35, 35], [-35, -35], [32, 0], [-32, 0], [-28, -24], [28, 24], [-20.6, -10], [20.6, 10], [-20.6, 14], [20.6, -14], [0, 13.2], [0, -13.2], [-35, 35], [35, -35], [0, -35.5], [14.5, -31], [-14.5, -31], [-24, -19], [24, 19], [33, 12], [-33, -12]])
+const HIDES = (SM ? SD.hides : ASYM ? HG.hides : [[-24, -17.3], [24, 17.3], [6, -12.3], [-6, 12.3], [24.3, 0], [-24.3, 0], [13.7, -16], [-13.7, 16], [0, 35.5], [14.5, 31], [-14.5, 31], [35, 35], [-35, -35], [32, 0], [-32, 0], [-28, -24], [28, 24], [-20.6, -10], [20.6, 10], [-20.6, 14], [20.6, -14], [0, 13.2], [0, -13.2], [-35, 35], [35, -35], [0, -35.5], [14.5, -31], [-14.5, -31], [-24, -19], [24, 19], [33, 12], [-33, -12]])
   .map(([x, z]) => new THREE.Vector3(M(x), 0, M(z)));
 /* a bot carrying the orb: hold a spot, and when hunted or hit, run for cover away from the hunters */
 function carrierHide(c, dt) {
@@ -4915,7 +5255,7 @@ function dropBarrier() {
 }
 function givePower(type, who) { takePower({ type, g: { visible: true } }, who); }
 /* walls of light across the map that hold both teams in their own end until the barrier drops */
-const barrierZ = end => ASYM ? M(end > 0 ? 18 : 17) : M(26); /* how far from the middle each end's barrier stands */
+const barrierZ = end => SM ? M(SD.barrier) : ASYM ? M(end > 0 ? 18 : 17) : M(26); /* how far from the middle each end's barrier stands */
 const barriers = [1, -1].map(s => { const m = mesh(new THREE.PlaneGeometry(M(92), 8), new THREE.MeshBasicMaterial({ color: s > 0 ? 0x4da6ff : 0xff4d6d, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }), 0, 4, s * barrierZ(s)); m.visible = false; return m; });
 function tickBarrier(dt) {
   if (!(game.barrier > 0)) return;
@@ -5261,8 +5601,9 @@ function botTraverse(e, dt) {
   const p = e.pos;
   if (e.launch) {
     const l = e.launch, left = Math.max(l.left, 0.15); l.left -= dt;
-    physics(e, (l.tx - p.x) / left * dt, (l.tz - p.z) / left * dt, dt);
-    if (e.grounded && l.left < LAUNCH.time - 0.2) e.launch = null;
+    if (l.lift && p.y < l.ty + 0.4 && e.vy > 0) { const k = Math.min(1, dt * 12); physics(e, (l.px - p.x) * k, (l.pz - p.z) * k, dt); }
+    else physics(e, (l.tx - p.x) / left * dt, (l.tz - p.z) / left * dt, dt);
+    if (e.grounded && l.left < l.time - 0.2) e.launch = null;
     return true;
   }
   if (e.trav) {
@@ -5274,12 +5615,12 @@ function botTraverse(e, dt) {
       if (k >= 1) { p.y = groundAt(p.x, p.y + 0.3, p.z, 0.4); e.trav = null; e.vy = 0; e.grounded = true; }
     } else { /* ladder */
       const l = t.l; p.x = l.fx + l.nx * 0.45; p.z = l.fz + l.nz * 0.45; p.y += 3.2 * dt; e.vy = 0;
-      if (p.y >= l.top) { p.x = l.fx - l.nx * 1.1; p.z = l.fz - l.nz * 1.1; p.y = groundAt(p.x, l.top + 1, p.z, 0.4); e.trav = null; e.grounded = true; }
+      if (p.y >= l.top) { p.x = l.bx; p.z = l.bz; p.y = groundAt(p.x, l.top + 1, p.z, 0.4); e.trav = null; e.grounded = true; }
     }
     return true;
   }
   const k = e.link; if (!k || !e.grounded) return false;
-  if (k.kind === 'pad' && !(k.p.off > 0) && p.y < 0.3 && Math.abs(p.x - k.p.x) < 1 && Math.abs(p.z - k.p.z) < 1) { e.launch = { tx: k.p.tx, tz: k.p.tz, left: LAUNCH.time }; e.vy = LAUNCH.up; e.grounded = false; return true; }
+  if (k.kind === 'pad' && !(k.p.off > 0) && p.y < 0.3 && Math.abs(p.x - k.p.x) < 1 && Math.abs(p.z - k.p.z) < 1) { e.launch = launchOf(k.p); e.vy = k.p.up; e.grounded = false; return true; }
   if (k.kind === 'ladder' && Math.hypot(k.l.fx + k.l.nx * 0.45 - p.x, k.l.fz + k.l.nz * 0.45 - p.z) < 0.8) { e.trav = { kind: 'ladder', l: k.l }; return true; }
   if (k.kind === 'climb') {
     const [x, z] = centre(k.to), ty = heights[k.to];
@@ -5363,7 +5704,7 @@ function updateEnemies(dt) {
     if (team && !flagger && e.guns.length < MAX_GUNS) { /* take what you walk over; with only a pistol, go looking */
       let best = null, near = 30;
       for (const k of pickups.filter(k => k.wait <= 0).concat(drops)) {
-        if (e.guns.some(g => g.type === k.type) || k.y > 9) continue; /* bots can now climb, ride the pads and use the ladders */
+        if (e.guns.some(g => g.type === k.type) || k.y > (SM ? 3.75 : 9)) continue; /* Bulkhead: not the racks up on the bridges and decks */ /* bots can now climb, ride the pads and use the ladders */
         const gap = Math.hypot(k.x - e.pos.x, k.z - e.pos.z);
         if (gap < 1.4 && Math.abs(e.pos.y - k.y) < 1.2) {
           const lying = k.life !== undefined;
