@@ -394,7 +394,7 @@ const BOT_AIM = 0.8;
    (Firefight health comes from levelStats, and levels off after level 4).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.62b';
+const VERSION = 'Beta v0.7.62c';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2214,6 +2214,23 @@ function deflect(by, w, n = 1) { /* n: how many bullets of the shot hit the shie
   }
   beep(600, 0.1, 'square', 0.05);
 }
+/* online: a hit on someone else's body is sent to their machine, which owns their shield, so it says which gun and how many bullets it was.
+   Blasts, melee, burns and chained lightning say nothing, and go round a shield just as a bot's do */
+let bulletNow = null; /* [weapon, bullets], or 0 bullets for an overcharged orb */
+function asBullets(t, w, n, hit) { bulletNow = t.net ? [WEAPONS.indexOf(w), n] : null; try { return hit(); } finally { bulletNow = null; } }
+/* a hit sent by another machine: true if your raised shield stopped it, and sent it back */
+function shieldTook(m, by, from) {
+  const w = m.b && WEAPONS[m.b[0]]; if (!w || !from || !shieldStops(from, m.amt)) return false;
+  if (m.b[1] > 0) deflect(by, w, Math.min(m.b[1], w.pellets || 1));
+  else if (by) { const eye = eyeAt(), aim = chestOf(by).sub(eye).normalize(); fireOrb(eye.addScaledVector(aim, DEFLECT.ahead), aim, 0, true, null, player); }
+  return true;
+}
+/* is another player's raised shield between them and this shooter? Their machine has the last word; this is for what the shooter sees */
+function guarded(t, by) {
+  if (!t.net || !(t.guardHp > 0) || !by) return false;
+  const dx = by.pos.x - t.pos.x, dz = by.pos.z - t.pos.z, a = t.g.rotation.y;
+  return (Math.sin(a) * dx + Math.cos(a) * dz) / (Math.hypot(dx, dz) || 1) >= 0.5;
+}
 /* the look of it: a flash at the emitter, then bands of force rolling outward one after another */
 let waves = [];
 function shockwave(from, dir) {
@@ -3708,7 +3725,7 @@ function updateFlying(dt) {
     if (f.by === player) { playerHits(f.w, f.wi, new Map([[who, { damage: f.w.damage * fall * (head ? 2 : 1) * f.boost, head, fall }]]), false); return false; }
     dealer = f.by;
     const dmg = Math.round(versus(f.w, who, f.w.damage * fall * (head ? 2 : 1)));
-    if (who !== player) { damageBot(who, dmg, false, head); statusHit(f.w, who, f.by, f.w.damage); }
+    if (who !== player) { asBullets(who, f.w, 1, () => damageBot(who, dmg, false, head)); statusHit(f.w, who, f.by, f.w.damage); }
     else if (shieldStops(f.o, dmg)) deflect(f.by, f.w);
     else { hurt(dmg, f.o, head); statusHit(f.w, who, f.by, f.w.damage); }
     return false;
@@ -3779,7 +3796,7 @@ function tickStatus(who, dt) {
 }
 /* what a hit from one of the new guns does on top of its damage */
 function statusHit(w, target, by, base) {
-  if (!target || target.trap) return;
+  if (!target || target.trap || guarded(target, by)) return;
   if (w.flame) ignite(target, by);
   if (w.frost) chill(target, by);
   if (w.chain) chainZap(target, by, base * CHAIN.share);
@@ -5356,7 +5373,7 @@ function fireRound() {
     trapShot(o, d, best, w.damage * (game.shotBoost || 1));
     if (!target || (teamMode() && !target.side)) continue; /* stopped by a team mate */
     const falloff = falloffAt(w, best);
-    const h = hits.get(target) || { damage: 0, head: false };
+    const h = hits.get(target) || { damage: 0, head: false }; h.n = (h.n || 0) + 1;
     h.damage += over ? shieldOf(target) + w.overBonus : w.damage * falloff * (head ? 2 : 1) * (game.shotBoost || 1); /* overcharged: the whole shield, and a little more */ h.head = h.head || head; h.fall = falloff; hits.set(target, h);
   }
   if (w.kick) { game.recoil = Math.min(w.kickMax, (game.recoil || 0) + w.kick); game.settle = 0.2; } /* the next shot feels this one */
@@ -5366,11 +5383,12 @@ function fireRound() {
 /* your hits land: damage, hit ticks, kills and score */
 function playerHits(w, wi, hits, over) {
   for (const [target, h] of hits) {
-    target.seen = Math.max(target.seen, 0.2); game.hit = 0.1;
-    if (h.head) { game.headHit = 0.15; target.headAt = performance.now(); beep(1300, 0.06, 'triangle'); } else beep(1050, 0.03, 'triangle', 0.035); /* a soft tick for every body hit */
+    target.seen = Math.max(target.seen, 0.2);
+    if (guarded(target, player)) beep(1500, 0.04, 'square', 0.03); /* their shield took it: no hit marker, and it is coming back */
+    else if (game.hit = 0.1, h.head) { game.headHit = 0.15; target.headAt = performance.now(); beep(1300, 0.06, 'triangle'); } else beep(1050, 0.03, 'triangle', 0.035); /* a soft tick for every body hit */
     if (!over) h.damage = versus(w, target, h.damage);
     if (w.frost && target.frozenT > 0) h.damage *= FROST.shatter; /* frozen: this one shatters the ice */
-    const killed = damageBot(target, h.damage, true, h.head);
+    const killed = asBullets(target, w, h.n || 1, () => damageBot(target, h.damage, true, h.head));
     statusHit(w, target, player, w.damage * (h.fall || 1) * (game.shotBoost || 1)); /* the chain carries the same drop-off */
     if (killed) {
       killNotice(target, h.head, wi === SNIPER && !aiming()); /* from the hip with the sniper */
@@ -5681,8 +5699,8 @@ function updateOrbs(dt) {
     if (!struck || friend) continue; /* a team mate in the way soaks it up unharmed */
     const damage = shieldOf(struck) + w.overBonus; dealer = k.mine ? player : k.owner;
     if (struck === player) { if (shieldStops(p, damage)) fireOrb(p, k.owner ? chestOf(k.owner).sub(p) : k.dir.clone().negate(), 0, true, null, player); else hurt(damage, p.clone().addScaledVector(k.dir, -2)); }
-    else if (damageBot(struck, damage, k.mine) && k.mine && struck.side) { game.score += struck.tier.score * game.level; killNotice(struck); }
-    if (k.mine) game.hit = 0.15;
+    else if (asBullets(struck, w, 0, () => damageBot(struck, damage, k.mine)) && k.mine && struck.side) { game.score += struck.tier.score * game.level; killNotice(struck); }
+    if (k.mine && !guarded(struck, player)) game.hit = 0.15;
   }
 }
 function updateRockets(dt) {
@@ -7095,7 +7113,7 @@ function botRound(e, eye, to, target, range, over = false) {
   if (damage > 0 && w.frost && (target === player ? game : target).frozenT > 0) damage *= FROST.shatter; /* frozen: this one shatters the ice */
   if (damage > 0) {
     damage = Math.round(damage);
-    if (target !== player) { damageBot(target, damage, false, head); statusHit(w, target, e, w.damage); }
+    if (target !== player) { asBullets(target, w, landed, () => damageBot(target, damage, false, head)); statusHit(w, target, e, w.damage); }
     else if (shieldStops(eye, damage)) deflect(e, w, landed);
     else { hurt(damage, eye, head); statusHit(w, target, e, w.damage); }
   }
@@ -8580,11 +8598,11 @@ function hostMe(p, m) {
 function hostHit(p, m) { /* a joined player says they hit someone */
   const by = NET.ents.get(p.cid); if (!by || game.state !== 'play') return;
   dealer = by; causeNow = m.what ? { what: m.what, t: performance.now() } : null;
-  if (m.nid === 'H') { if (game.dead > 0) return; if (m.head) player.headAt = performance.now(); hurt(m.amt, by.pos.clone().setY(by.pos.y + 1.5), !!m.outright); return; }
+  if (m.nid === 'H') { if (game.dead > 0 || shieldTook(m, by, by.pos.clone().setY(by.pos.y + 1.5))) return; if (m.head) player.headAt = performance.now(); hurt(m.amt, by.pos.clone().setY(by.pos.y + 1.5), !!m.outright); return; }
   const t = NET.ents.get(m.nid) || allies.concat(enemies).find(e => e.nid === m.nid);
   if (!t || t.dead) return;
   if (m.head) t.headAt = performance.now();
-  damageBot(t, m.amt, false, !!m.outright);
+  bulletNow = t.net && m.b || null; damageBot(t, m.amt, false, !!m.outright); bulletNow = null; /* passed on to whoever owns them */
 }
 function hostDied(p, m) { /* a joined player went down: credit whoever did it, and score it for the other team */
   const e = NET.ents.get(p.cid); if (!e || game.state !== 'play') return;
@@ -8616,9 +8634,9 @@ function hostTick() { /* everyone's position, the score and the clock, twenty ti
 function netDamage(e, amount, mine, outright) {
   if (!(amount > 0)) return false;
   const what = causeNow && performance.now() - causeNow.t < 60 ? causeNow.what : null, head = !!(e.headAt && performance.now() - e.headAt < 60);
-  if (NET.client) { netSend({ t: 'hit', nid: e.nid, amt: Math.round(amount * 10) / 10, outright: !!outright, head, what }); return false; }
+  if (NET.client) { netSend({ t: 'hit', nid: e.nid, amt: Math.round(amount * 10) / 10, outright: !!outright, head, what, b: bulletNow }); return false; }
   const by = mine ? player : dealer, from = by ? (by === player ? player.pos : by.pos) : null;
-  netTo(e.net, { t: 'hurt', amt: Math.round(amount * 10) / 10, by: by ? (by === player ? 'H' : by.nid) : null, from: from ? [from.x, from.y + 1.5, from.z] : null, outright: !!outright, head, what });
+  netTo(e.net, { t: 'hurt', amt: Math.round(amount * 10) / 10, by: by ? (by === player ? 'H' : by.nid) : null, from: from ? [from.x, from.y + 1.5, from.z] : null, outright: !!outright, head, what, b: bulletNow });
   return false;
 }
 function netEnd(win, why) { netSend({ t: 'end', w: win ? 0 : 1, why }); clearInterval(NET.timer); NET.timer = null; }
@@ -8705,7 +8723,7 @@ function clientData(m) {
   if (m.t === 'fx') return netReplay(m.f);
   if (m.t === 'hurt') {
     if (game.state !== 'play' || game.dead > 0) return;
-    const by = m.by && NET.ents.get(m.by);
+    const by = m.by && NET.ents.get(m.by); if (shieldTook(m, by, m.from && new THREE.Vector3(...m.from))) return;
     dealer = by || null; causeNow = m.what ? { what: m.what, t: performance.now() } : null; NET.lastBy = m.by ? { nid: m.by, t: performance.now() } : NET.lastBy; /* remembered even if their body isn't in view */
     hurt(m.amt, m.from ? new THREE.Vector3(...m.from) : null, !!m.outright);
     return;
