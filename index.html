@@ -404,7 +404,7 @@ const BOT_AIM = 0.8;
    (Firefight health comes from levelStats, and levels off after level 4).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.87';
+const VERSION = 'Beta v0.7.91';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -1323,10 +1323,15 @@ function buildStation() {
       for (const [x, z, w, d] of [[-21.2, 0, 0.5, 6], [-12.8, 0, 0.5, 6], [-17, -5.3, 4, 0.5], [-17, 5.3, 4, 0.5]]) solid(x, z, w, d, 1.0, T, 7.3);
       solid(-16, 1.5, 1.6, 1.6, 1.3, COVER, 7.3); solid(-17, -1.8, 1.6, 1.6, 1.3, COVER, 7.3);
     });
+    /* second floor: a stack of two by the windows that look over the middle, and one more across the room, all set at an angle. There's room to walk right round each */
+    upTop(() => {
+      turned(-15.4, -0.5, 1.4, 1.4, 1.15, 0.38, COVER, 3.8); turned(-15.42, -0.46, 1.15, 1.15, 0.95, -0.22, COVER, 4.95);
+      turned(-16.95, 2.15, 1.35, 1.35, 1.15, -0.5, COVER, 3.8);
+    });
     strip(-17, 5.52, 9, 0.05, 0.1, 3.3); strip(-17, -5.52, 9, 0.05, 0.1, 3.3); strip(-12.48, 0, 0.05, 11, 0.1, 3.3);
     solid(-17.4, -3.8, 1.6, 1.2, 1.2, COVER); /* beside the north door, clear of its entryway */
     block(-16.5, 3.8, 2.4, 1, 0.9); mesh(boxGeo(M(2.4), 0.9, M(1)), mat(0x2a3248), M(-16.5), 0.45, M(3.8)); screen(-16.5, 1.4, 3.3, M(2.2), 0.6, Math.PI, 0.3);
-    [[-15, -2.6, 0.32, 0xd0563a], [-15.4, 0.4, 0.42, 0xd9a066, 1], [-15, 3, 0.3, 0x3f8fe0], [-17.6, 2.6, 0.24, 0x9b6bd8], [-17.8, -2.2, 0.26, 0x8fd8e8]].forEach(([x, z, r, c, ringed]) => hungPlanet(M(x), 6.35, M(z), r, c, 7, ringed)); /* worlds hung on the second floor */
+    [[-15, -2.6, 0.32, 0xd0563a], [-17, 0.4, 0.42, 0xd9a066, 1], [-15, 3, 0.3, 0x3f8fe0], [-17.6, 2.6, 0.24, 0x9b6bd8], [-17.8, -2.2, 0.26, 0x8fd8e8]].forEach(([x, z, r, c, ringed]) => hungPlanet(M(x), 6.35, M(z), r, c, 7, ringed)); /* worlds hung on the second floor */
     for (const k of [0, 1, 2]) screen(-20.42, 4.3, -2 + k * 2, M(1.1), 0.7, Math.PI / 2, 0, k === 1 ? 0x3dff88 : 0x2fd8ff); /* screens between the second-floor windows */
   }
   /* ---------- the long bridges to the corners, and the corner platforms ---------- */
@@ -1491,12 +1496,16 @@ function telescope(x, y, z, block) {
   for (let a = -2.2; a <= 5; a += 0.6) block((x + dir.x * a) / MAP, (z + dir.z * a) / MAP, 1.2 / MAP, 1.2 / MAP, 1.5, PIVOT + dir.y * a - 0.75);
 }
 /* the hull: ribs, light strips, alien slime running down it, and space outside */
-/* where the slime is: a patch of wall (x, z) facing out along (nx, nz), half as wide as `half`, from y0 up to y1 */
+/* where the slime is: a patch of wall (x, z) facing out along (nx, nz), from u0 to u1 along the wall and y0 up to y1, as drawn; bits: the pieces it's made of, each [u0, u1, y0, y1].
+   skin: how far out from that face you are stopped. The hull's ribs hold you HULL_SKIN off its plating, so slime there has to reach further */
+const HULL_SKIN = M(0.4);
 const SLIMES = [], SLIME = { dps: 2.5, time: 1.5, reach: 0.62 }; /* a third of the cinder's burn, and it stops 1.5 s after you step away */
 /* the slime someone's body is against, if any; more: how much further out to look */
 const slimeAt = (x, y, z, more = 0) => SLIMES.find(s => {
   const out = (x - s.x) * s.nx + (z - s.z) * s.nz;
-  return out > -0.2 && out < SLIME.reach + more && Math.abs((x - s.x) * s.nz - (z - s.z) * s.nx) < s.half + 0.3 + more && y < s.y1 && y + 1.8 > s.y0;
+  const u = (x - s.x) * s.nz - (z - s.z) * s.nx;
+  return out > -0.2 && out < s.skin + SLIME.reach + more && u > s.u0 - 0.2 - more && u < s.u1 + 0.2 + more && y < s.y1 && y + 1.8 > s.y0
+    && s.bits.some(([a, b, lo, hi]) => u > a - 0.2 - more && u < b + 0.2 + more && y < hi && y + 1.8 > lo);
 });
 function stationScenery() {
   const rib = mat(0x2c3346, { map: SKINS.pillar }), lit = flat(0x5ef2ff), dim = flat(0x2a7fa0);
@@ -1508,36 +1517,101 @@ function stationScenery() {
   /* alien slime: flat puddles of it stuck to the walls and running down in drips, with glowing spots */
   let seed = 5; const rnd = (a = 1, b = 0) => b + (seed = (seed * 16807) % 2147483647) / 2147483647 * (a - b);
   const wet = (c, e) => new THREE.MeshPhongMaterial({ color: c, emissive: e, specular: 0xb79be0, shininess: 70 });
-  const flesh = wet(0x4a2470, 0x24083a), vein = wet(0x7a3cc8, 0x3a1070), pod = flat(0xe27bff);
+  const TONES = [[wet(0x4a2470, 0x24083a), wet(0x7a3cc8, 0x3a1070), flat(0xe27bff)], [wet(0x5c1f6a, 0x2e0838), wet(0xa83cc0, 0x4c1064), flat(0xff8ae6)], [wet(0x35297e, 0x160d44), wet(0x6450dc, 0x2a1c84), flat(0xb59bff)]]; /* body, brighter runs and glowing spots: violet, plum and indigo */
   /* one puddle: a wobbly outline, nearly flat, swelling a little toward the middle. Drawn facing +z, then stood on the wall */
-  const puddle = (m, x, y, z, yaw, along, up, w, h, thick, wobble = 1) => {
+  const puddle = (m, spot, x, y, z, yaw, along, up, w, h, thick, wobble = 1, tilt = 0) => {
     const SEG = 36, RINGS = 5, at = [], uv = [], idx = [], a = rnd(6.3), b = rnd(6.3), c = rnd(6.3);
     for (let r = 0; r <= RINGS; r++) for (let i = 0; i <= SEG; i++) {
       const t = i / SEG * Math.PI * 2, k = r / RINGS, R = k * (1 + wobble * (0.16 * Math.sin(2 * t + a) + 0.13 * Math.sin(3 * t + b) + 0.08 * Math.sin(5 * t + c)));
-      at.push(Math.cos(t) * R * w, Math.sin(t) * R * h, thick * 0.55 * (1 - k ** 4)); uv.push(k, t);
+      const px = Math.cos(t) * R * w, py = Math.sin(t) * R * h; at.push(px * Math.cos(tilt) - py * Math.sin(tilt), px * Math.sin(tilt) + py * Math.cos(tilt), thick * 0.55 * (1 - k ** 4)); uv.push(k, t);
       if (r < RINGS && i < SEG) { const p = r * (SEG + 1) + i, q = p + SEG + 1; idx.push(p, q, q + 1, p, q + 1, p + 1); }
     }
+    const bit = [9, -9, 99, -9]; /* the patch burns wherever you can see it: remember how far this piece spreads */
+    for (let i = 0; i < at.length; i += 3) { const u = along + at[i], v = y + up + at[i + 1]; bit[0] = Math.min(bit[0], u); bit[1] = Math.max(bit[1], u); bit[2] = Math.min(bit[2], v); bit[3] = Math.max(bit[3], v); }
+    spot.bits.push(bit); spot.u0 = Math.min(spot.u0, bit[0]); spot.u1 = Math.max(spot.u1, bit[1]); spot.y0 = Math.min(spot.y0, bit[2]); spot.y1 = Math.max(spot.y1, bit[3]);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     mesh(g, m, x + Math.cos(yaw) * along, y + up, z - Math.sin(yaw) * along).rotation.y = yaw;
   };
-  const slime = (x, z, nx, nz, y, size) => { SLIMES.push({ x: M(x), z: M(z), nx, nz, half: 1.2 * size, y0: y - 1.4 * size, y1: y + 0.95 * size }); /* on a wall face at (x, z), facing out along (nx, nz) */
-    const yaw = Math.atan2(nx, nz), put = (m, lift, ...r) => puddle(m, M(x) + nx * lift, y, M(z) + nz * lift, yaw, ...r);
-    put(flesh, 0.01, 0, 0.2 * size, 1.25 * size, 0.75 * size, 0.05);
-    for (let i = 0; i < 3; i++) put(flesh, 0.012 + i * 0.002, rnd(0.9, -0.9) * size, rnd(0.8, -0.3) * size, rnd(0.6, 0.35) * size, rnd(0.5, 0.3) * size, 0.045);
-    for (let i = 0; i < 7; i++) { /* drips: long and thin, a fat bead at the bottom */
-      const along = (i - 3) / 3 * 1.05 * size + rnd(0.12, -0.12), len = Math.min(rnd(1.0, 0.35) * size, (y + 0.1 * size) / 2 - 0.1), w = rnd(0.1, 0.05) * size, m = i % 3 ? flesh : vein;
-      if (len < 0.1) continue;
-      put(m, 0.02, along, 0.1 * size - len, w, len, 0.04, 0.3); put(m, 0.022, along, 0.1 * size - len * 1.85, w * 1.5, w * 1.9, 0.055, 0.2);
-    }
-    for (let i = 0; i < 4; i++) put(vein, 0.045, rnd(0.8, -0.8) * size, rnd(0.6, -0.15) * size, rnd(0.42, 0.2) * size, rnd(0.22, 0.1) * size, 0.03); /* brighter runs over the top */
-    for (let i = 0; i < 6; i++) { const r = rnd(0.09, 0.04) * size; put(pod, 0.075, rnd(1.0, -1.0) * size, rnd(0.6, -0.2) * size, r, r * rnd(1.2, 0.8), 0.02, 0.4); }
+  /* one patch on a wall face at (x, z), facing out along (nx, nz): its middle at height y above `base` (the floor there), drawn as one of the designs below.
+     tone: which of the purples. The burn follows the pieces themselves (see puddle), so any shape or size works */
+  const slime = (x, z, nx, nz, y, size, design, tone = 0, base = 0) => {
+    const spot = { x: M(x), z: M(z), nx, nz, u0: 9, u1: -9, y0: 99, y1: -9, bits: [], skin: Math.abs(x) === 22 || Math.abs(z) === 32 ? HULL_SKIN : 0 }; SLIMES.push(spot);
+    const [flesh, vein, pod] = TONES[tone], yaw = Math.atan2(nx, nz); let lift = 0.008;
+    const put = (m, along, up, w, h, thick = 0.045, wobble = 1, tilt = 0) => { lift += 0.0016; const out = lift + (m === pod ? 0.05 : m === vein ? 0.02 : 0); puddle(m, spot, M(x) + nx * out, base + y, M(z) + nz * out, yaw, along, up, w, h, thick, wobble, tilt); };
+    const low = 0.08 - y; /* the floor, measured from the patch's middle */
+    const drip = (m, along, top, len, w) => { len = Math.min(len, top - low); if (len < 0.15) return; put(m, along, top - len / 2, w, len / 2, 0.04, 0.3); put(m, along, Math.max(low + w, top - len * 0.95), w * 1.6, w * 2, 0.055, 0.2); }; /* long and thin, a fat bead at the bottom */
+    const strand = (m, x0, y0, x1, y1, w) => put(m, (x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2, w, 0.04, 0.35, Math.atan2(y1 - y0, x1 - x0));
+    const glow = (along, up, r) => put(pod, along, up, r, r * rnd(1.2, 0.8), 0.02, 0.4);
+    ({
+      /* a puddle with a few runs down it */
+      ooze() {
+        put(flesh, 0, 0.2 * size, 1.25 * size, 0.7 * size);
+        for (let i = 0; i < 3; i++) put(flesh, rnd(0.9, -0.9) * size, rnd(0.8, -0.3) * size, rnd(0.6, 0.35) * size, rnd(0.5, 0.3) * size);
+        for (let i = 0; i < 6; i++) drip(i % 3 ? flesh : vein, ((i - 2.5) / 2.5 + rnd(0.12, -0.12)) * size, 0.1 * size, rnd(2, 0.8) * size, rnd(0.1, 0.05) * size);
+        for (let i = 0; i < 4; i++) put(vein, rnd(0.8, -0.8) * size, rnd(0.5, -0.1) * size, rnd(0.42, 0.2) * size, rnd(0.2, 0.1) * size, 0.03);
+        for (let i = 0; i < 6; i++) glow(rnd(1, -1) * size, rnd(0.6, -0.2) * size, rnd(0.09, 0.04) * size);
+      },
+      /* thrown at the wall: arms flung out all round, with loose drops past their ends */
+      splat() {
+        const arms = 11, fling = rnd(6.28); put(flesh, 0, 0, 0.66 * size, 0.55 * size, 0.06); put(flesh, Math.cos(fling) * 0.3 * size, Math.sin(fling) * 0.3 * size, 0.55 * size, 0.5 * size, 0.06); /* thrown harder one way than the others */
+        for (let i = 0; i < arms; i++) {
+          const a = (i + rnd(0.45, -0.45)) / arms * Math.PI * 2, r = rnd(0.95, 0.6) * (1 + 0.55 * Math.cos(a - fling)) * size, c = Math.cos(a), n = Math.sin(a), up = v => Math.max(low + 0.05, v);
+          strand(flesh, c * 0.3 * size, n * 0.3 * size, c * r, up(n * r), rnd(0.15, 0.08) * size); put(flesh, c * r, up(n * r), 0.13 * size, 0.13 * size, 0.05, 0.4);
+          if (i % 2) put(i % 4 === 1 ? vein : flesh, c * (r + 0.3 * size), up(n * (r + 0.3 * size)), 0.07 * size, 0.06 * size, 0.04, 0.4);
+        }
+        for (let i = 0; i < 4; i++) { const a = fling + (i - 1.5) * 0.6 + rnd(0.3, -0.3), r = rnd(0.95, 0.5) * size; strand(vein, 0, 0, Math.cos(a) * r, Math.max(low + 0.05, Math.sin(a) * r), 0.07 * size); }
+        put(vein, 0, 0, 0.32 * size, 0.24 * size, 0.03); for (let i = 0; i < 4; i++) glow(rnd(0.4, -0.4) * size, rnd(0.35, -0.35) * size, rnd(0.11, 0.05) * size);
+      },
+      /* a curtain: a ragged band along the top and long runs reaching for the floor */
+      curtain() {
+        for (let i = 0; i < 4; i++) put(flesh, (i - 1.5) * 0.62 * size, rnd(0.12, -0.08) * size, 0.55 * size, rnd(0.3, 0.2) * size);
+        for (let i = 0; i < 11; i++) { const k = (i - 5) / 5; drip(i % 4 === 1 ? vein : flesh, (k * 1.15 + rnd(0.06, -0.06)) * size, 0.05 * size, (2.7 - Math.abs(k) * 1.1) * rnd(1, 0.45) * size, rnd(0.11, 0.05) * size); }
+        put(vein, 0, 0.04 * size, 1.05 * size, 0.07 * size, 0.03);
+        for (let i = 0; i < 5; i++) glow((i - 2) * 0.45 * size, rnd(0.12, -0.04) * size, rnd(0.07, 0.04) * size);
+      },
+      /* growing up from the floor: a low mound, with feelers climbing out of it */
+      creep() {
+        for (let i = 0; i < 5; i++) { const h = [0.22, 0.42, 0.55, 0.36, 0.2][i] * size; put(flesh, (i - 2) * 0.62 * size, low + h * 0.8, 0.6 * size, h * 0.75, 0.07, 0.5); }
+        for (let i = 0; i < 6; i++) {
+          let a = (i - 2.5) * 0.42 * size, b = low + 0.45 * size, w = 0.1 * size; const lean = rnd(0.35, -0.35), m = i % 3 === 1 ? vein : flesh;
+          for (let k = 0; k < 3; k++) { const a2 = a + (lean + rnd(0.25, -0.25)) * 0.5 * size, b2 = b + rnd(0.65, 0.3) * size; strand(m, a, b, a2, b2, w); a = a2; b = b2 - 0.04; w *= 0.75; }
+          glow(a, b, 0.07 * size);
+        }
+        for (let i = 0; i < 3; i++) put(vein, (i - 1) * 0.7 * size, low + 0.3 * size, 0.3 * size, 0.1 * size, 0.03);
+      },
+      /* a web: knots of slime strung together, with bare wall showing between */
+      web() {
+        const at = [[0, 0]]; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + rnd(0.5, -0.5), r = (i % 2 ? rnd(1.5, 1.05) : rnd(0.8, 0.5)) * size; at.push([Math.cos(a) * r * 1.1, Math.max(low + 0.12, Math.sin(a) * r * 0.9)]); }
+        const sag = (m, [a, b], [c, d], w) => { const u = (a + c) / 2 + rnd(0.1, -0.1) * size, v = Math.max(low + 0.1, (b + d) / 2 - rnd(0.2, 0.02) * size); strand(m, a, b, u, v, w); strand(m, u, v, c, d, w * 0.85); }; /* strands hang a little slack */
+        for (let i = 1; i < 10; i++) { if (i % 2) sag(flesh, at[0], at[i], 0.1 * size); sag(i % 3 ? flesh : vein, at[i], at[i % 9 + 1], rnd(0.08, 0.04) * size); if (i % 3 === 0) sag(flesh, at[i], at[(i + 2) % 9 + 1], 0.035 * size); }
+        at.forEach(([a, b], i) => { const r = (i ? rnd(0.26, 0.09) : 0.4) * size; put(flesh, a, b, r * 1.25, r, 0.06, 1.3); if (i % 3 === 0) { put(vein, a, b, r * 0.7, r * 0.5, 0.03); glow(a, b, r * 0.28); } });
+        for (let i = 1; i < 10; i += 3) drip(flesh, at[i][0], at[i][1], rnd(0.8, 0.3) * size, 0.045 * size);
+      },
+      /* a cluster of round blisters, each with a light inside */
+      blisters() {
+        put(flesh, 0, -0.05 * size, 0.95 * size, 0.7 * size, 0.03); /* the skin they swell out of */
+        const at = [[rnd(0.35, -0.35), rnd(0.2, -0.2), rnd(0.46, 0.36)]];
+        for (let i = 0; i < 400 && at.length < 17; i++) { const r = at.length < 4 ? rnd(0.36, 0.26) : rnd(0.22, 0.07), a = rnd(6.28), d = rnd(1.05), p = [Math.cos(a) * d * 1.1, Math.sin(a) * d * 0.8, r]; if ((p[1] - r) * size > low && at.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > (q[2] + r) * 0.9)) at.push(p); }
+        at.forEach(([a, b, r], i) => { put(flesh, a * size, b * size, r * size, r * size, 0.16 * r + 0.05, 0.12); if (i % 3 !== 2) put(vein, a * size, b * size, r * 0.72 * size, r * 0.72 * size, 0.04, 0.2); if (r > 0.12) glow((a + r * 0.15) * size, (b + r * 0.15) * size, r * 0.34 * size); });
+      },
+      /* dragged across the wall: long slanting streaks, thinning out to one side */
+      smear() {
+        const way = tone % 2 ? -1 : 1, at = (k, off) => [(-0.95 + k * 2.3) * way * size, (-0.35 + k * 0.75 + off) * size];
+        for (let i = 0; i < 6; i++) { const k = i / 6, [a, b] = at(k, rnd(0.08, -0.08)), r = (0.62 - k * 0.5) * size; put(flesh, a, b, r * 1.25, r * 0.85, 0.055, 1, 0.32 * way); }
+        for (let i = 0; i < 9; i++) { const off = (i - 4) * 0.1, k = rnd(0.35), [a, b] = at(k, off), [c, d] = at(k + rnd(0.75, 0.35), off * 0.6); strand(i % 3 === 1 ? vein : flesh, a, b, c, d, rnd(0.1, 0.04) * size); }
+        for (let i = 0; i < 6; i++) { const [a, b] = at(rnd(1.2, 0.85), rnd(0.25, -0.25)); put(flesh, a, b, rnd(0.11, 0.04) * size, rnd(0.07, 0.03) * size, 0.04, 0.4, 0.32 * way); }
+        for (let i = 0; i < 4; i++) { const [a, b] = at(i * 0.13 - 0.1, -0.25); drip(i === 1 ? vein : flesh, a, b, rnd(1.1, 0.4) * size, rnd(0.08, 0.05) * size); const [c, d] = at(i * 0.16, rnd(0.2, -0.2)); glow(c, d, rnd(0.09, 0.04) * size); }
+      }
+    })[design]();
   };
-  for (const s of [-1, 1]) { /* between the hull's ribs, so they lie flat on the plating */
-    for (const [z, y, k] of [[10, 1.9, 1.35], [14, 3.4, 1.1], [-6, 1.6, 1.2], [22, 2.6, 1.0]]) slime(-22 * s, z * s, s, 0, y, k);
-    for (const [x, y, k] of [[-16, 2.2, 1.3], [8, 4.7, 0.8]]) slime(x * s, -32 * s, 0, s, y, k);
-    slime(-9 * s, -8 * s, -s, 0, 2.8, 0.8); slime(9 * s, -6 * s, 0, s, 1.8, 0.7); /* on the big pillars */
-    slime(-22 * s, 2 * s, s, 0, 4.9, 0.7); slime(18.5 * s, 25.5 * s, 0, -s, 2.1, 1.0);
-  }
+  /* all where you can walk right up to them, and between the hull's ribs, so they lie flat on the plating */
+  for (const p of [
+    [-22, 22, 1, 0, 1.7, 1.0, 'creep', 1], [-22, 14, 1, 0, 2.5, 1.15, 'curtain', 0], [-22, 10, 1, 0, 1.6, 0.75, 'blisters', 2], [-22, -10, 1, 0, 2.3, 1.5, 'splat', 0], [-22, -18, 1, 0, 1.5, 0.55, 'ooze', 1],
+    [21, -10, -1, 0, 1.6, 1.0, 'web', 1], [21, -15, -1, 0, 1.5, 1.35, 'creep', 0], [21, -18.4, -1, 0, 1.7, 0.6, 'splat', 2], [22, 1.9, -1, 0, 1.7, 1.05, 'smear', 1], [22, -2, -1, 0, 1.1, 0.6, 'blisters', 0, 3.8],
+    [16, 32, 0, -1, 1.9, 1.25, 'web', 2], [-16, -32, 0, 1, 2.1, 1.3, 'ooze', 0], [-8, 32, 0, -1, 1.1, 0.65, 'splat', 1, 3.8], [8, -32, 0, 1, 1.5, 0.7, 'curtain', 2, 3.8],
+    [9, 8, 1, 0, 2.3, 0.66, 'curtain', 1], [-9, 6, 0, -1, 1.5, 0.5, 'splat', 0], [-9, -8.2, -1, 0, 1.7, 0.5, 'smear', 2], [9, -6, 0, 1, 1.4, 0.65, 'blisters', 1],
+    [-18.5, -25.5, 0, 1, 1.8, 0.85, 'smear', 0], [18.5, 25.5, 0, -1, 2.1, 0.95, 'ooze', 2]
+  ]) slime(...p);
   /* space: a ringed purple planet, a distant moon, and the station's far modules */
   const planet = mesh(new THREE.SphereGeometry(62, 48, 32), new THREE.ShaderMaterial({ fog: false,
     vertexShader: 'varying vec3 n; varying vec2 v; void main() { n = normalize(mat3(modelMatrix) * normal); v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -1681,7 +1755,7 @@ const ladderAt = p => ladders.find(l => {
   const rnd = (a = 1, b = 0) => b + (seed = (seed * 16807) % 2147483647) / 2147483647 * (a - b);
   /* buttresses and light strips round the inside of the outer wall */
   const buttress = ASYM ? mat(0x8a5548, { map: SKINS.brick }) : mat(0x59647f, { map: SKINS.pillar }), strip = new THREE.MeshBasicMaterial({ color: ASYM ? 0xffb45e : 0x5ef2ff }), cap = mat(ASYM ? 0x45403c : 0x3b4560);
-  if (SM) wallRibs(M(22), M(32), M(0.4)); else wallRibs(HALF, HALF, 0.3);
+  if (SM) wallRibs(M(22), M(32), HULL_SKIN); else wallRibs(HALF, HALF, 0.3);
   if (SM) stationScenery();
   else for (let side = 0; side < 4; side++) {
     const turn = side * Math.PI / 2, put = (geo, m, along, y, out) => { const o = mesh(geo, m, Math.cos(turn) * along + Math.sin(turn) * out, y, -Math.sin(turn) * along + Math.cos(turn) * out); o.rotation.y = turn; return o; };
@@ -2256,14 +2330,14 @@ function deflect(by, w, n = 1) { /* n: how many bullets of the shot hit the shie
   beep(600, 0.1, 'square', 0.05);
 }
 /* online: a hit on someone else's body is sent to their machine, which owns their shield, so it says which gun and how many bullets it was.
-   Blasts, melee, burns and chained lightning say nothing, and go round a shield just as a bot's do */
-let bulletNow = null; /* [weapon, bullets], or 0 bullets for an overcharged orb */
+   A melee says so too, as it breaks the shield. Blasts, burns and chained lightning say nothing, and go round a shield just as a bot's do */
+let bulletNow = null; /* [weapon, bullets], or 0 bullets for an overcharged orb; or 'melee' */
 function asBullets(t, w, n, hit) { bulletNow = t.net ? [WEAPONS.indexOf(w), n] : null; try { return hit(); } finally { bulletNow = null; } }
 /* a hit sent by another machine: true if your raised shield stopped it, and sent it back */
 function shieldTook(m, by, from) {
-  const w = m.b && WEAPONS[m.b[0]]; if (!w || !from || !shieldStops(from, m.amt)) return false;
-  if (m.b[1] > 0) deflect(by, w, Math.min(m.b[1], w.pellets || 1));
-  else if (by) { const eye = eyeAt(), aim = chestOf(by).sub(eye).normalize(); fireOrb(eye.addScaledVector(aim, DEFLECT.ahead), aim, 0, true, null, player); }
+  if (m.b === 'melee') return !!from && shieldStops(from, Infinity); /* one swing breaks it, and that is all the swing does */
+  const w = m.b && WEAPONS[m.b[0]], orb = w && !(m.b[1] > 0); if (!w || !from || !shieldStops(from, orb ? Infinity : m.amt)) return false; /* an overcharged orb breaks it outright */
+  if (!orb) deflect(by, w, Math.min(m.b[1], w.pellets || 1));
   return true;
 }
 /* is another player's raised shield between them and this shooter? Their machine has the last word; this is for what the shooter sees */
@@ -4274,7 +4348,7 @@ function switchMap(next) { /* the map is built when the page loads, so switching
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li>Pick a map at the top of the <b>Play</b> menu. <b>Bot settings</b> there turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li><li><b>Shoot a grenade</b> on the ground, or EMPs on their pickup, to <b>set it off</b>. So can everyone else.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Survive a round</b> and you keep your weapons, grenades and equipment for the next one. Power-ups never carry over.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li><b>The blast</b> kills <b>both teams</b> within <b>21 m</b>. Get behind something solid, like a crate.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
+  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li>Pick a map at the top of the <b>Play</b> menu. <b>Bot settings</b> there turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down. One <b>melee</b>, <b>EMP</b> or fully charged <b>energy pistol</b> shot breaks it.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li><li><b>Shoot a grenade</b> on the ground, or EMPs on their pickup, to <b>set it off</b>. So can everyone else.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Survive a round</b> and you keep your weapons, grenades and equipment for the next one. Power-ups never carry over.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li><b>The blast</b> kills <b>both teams</b> within <b>21 m</b>. Get behind something solid, like a crate.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -5660,10 +5734,14 @@ function behind(e) {
 function strike() {
   const hit = meleeTarget(MELEE.reach);
   if (!hit) return;
-  game.hit = 0.15; beep(90, 0.12, 'square', 0.15);
+  beep(90, 0.12, 'square', 0.15);
+  if (guarded(hit, player)) burstNoise(0.4, 'highpass', 1800, 0.3); /* it breaks their raised shield instead of hurting them */
+  else game.hit = 0.15;
   const stab = behind(hit);
   causeNow = { what: stab ? 'BACKSTAB' : heldObj() === core ? 'ORB' : 'MELEE', t: performance.now() };
-  if (damageBot(hit, stab || heldObj() === core ? 1e6 : MELEE.damage, true, heldObj() === core)) { game.score += hit.tier.score * game.level; killNotice(hit); if (stab) $('kill').textContent = 'BACKSTAB KILL'; }
+  bulletNow = hit.net ? 'melee' : null;
+  const killed = damageBot(hit, stab || heldObj() === core ? 1e6 : MELEE.damage, true, heldObj() === core); bulletNow = null;
+  if (killed) { game.score += hit.tier.score * game.level; killNotice(hit); if (stab) $('kill').textContent = 'BACKSTAB KILL'; }
   cleared();
 }
 function melee() {
@@ -5761,18 +5839,30 @@ function smoked(a, b) {
   return false;
 }
 const empMat = new THREE.MeshBasicMaterial({ color: 0x5ef2ff });
-function empBlast(at, side = 0, mine = true) { /* side, mine: whose it is, as in explode */
+function empFx(at) {
   const flash = mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, wireframe: true }), at.x, at.y, at.z);
   flash.scale.setScalar(EMP.radius / 6); blasts.push({ m: flash, t: 0.3 });
   if (!clip('emp', Math.max(0.2, 0.9 - at.distanceTo(player.pos) / 60))) { tone(1600, 80, 0.6, 0.15, 0, 'sawtooth'); burstNoise(0.5, 'highpass', 2500, 0.25); tone(60, 40, 0.5, 0.15); }
+}
+/* what an EMP does to a bot, and to you: online, each machine does it to its own */
+function empHit(e) {
+  if (e.shield > 0) shieldBreakFx(e);
+  if (e.net) { e.fullShield = Math.max(e.fullShield || 0, e.shield); e.shieldBack = EMP.calm + 1; } /* another player's: it recharges on their machine, so guess when for this copy */
+  e.shield = 0; e.calm = Math.max(e.calm || 0, EMP.calm); e.zapped = true; e.stun = EMP.stun;
+}
+function empYou() {
+  if (game.gear.type === 'shield') { useUp(); game.shieldUp = false; $('msg').textContent = 'ENERGY SHIELD FRIED BY EMP'; game.msg = 1.5; }
+  const had = game.shield > 0; game.shield = 0; game.calm = EMP.calm; game.hurt = 0.6; hurtSound(0, had, false); glitch(0.6);
+}
+function empBlast(at, side = 0, mine = true) { /* side, mine: whose it is, as in explode */
+  empFx(at); if (NET.on && game.state === 'play') netSend({ t: 'fx', f: ['e', at.x, at.y, at.z] });
   const inReach = p => p.distanceTo(at) < EMP.radius && rayWorld(at.clone().setY(at.y + 0.3), p.clone().setY(p.y + 1).sub(at).normalize(), p.distanceTo(at)) >= p.distanceTo(at) - 0.5;
-  for (const e of [...(side ? allies : enemies)]) if (inReach(e.pos)) { if (e.shield > 0) shieldBreakFx(e); e.shield = 0; e.calm = Math.max(e.calm || 0, EMP.calm); e.zapped = true; e.stun = EMP.stun; if (mine) game.hit = 0.15; }
+  for (const e of [...(side ? allies : enemies)]) if (inReach(e.pos)) { empHit(e); if (e.net) netEmp(e); if (mine) game.hit = 0.15; }
   /* it also fries equipment: shock traps go, an energy shield breaks, and jump pads go dead for a while */
   for (const t of [...traps]) if (t.pos.distanceTo(at) < EMP.radius) { shieldBreakFx({ pos: t.pos, tier: { size: 0.4 }, downed: 0 }); hitTrap(t, 1e9); }
   const you = (side || mine) && !(game.dead > 0) && inReach(player.pos);
-  if (you && game.gear.type === 'shield') { useUp(); game.shieldUp = false; $('msg').textContent = 'ENERGY SHIELD FRIED BY EMP'; game.msg = 1.5; }
   for (const p of PADS) if (Math.hypot(p.x - at.x, p.z - at.z) < EMP.radius) { p.off = EMP.padOff; p.lit.forEach(m => { m.visible = false; }); }
-  if (you) { const had = game.shield > 0; game.shield = 0; game.calm = EMP.calm; game.hurt = 0.6; hurtSound(0, had, false); glitch(0.6); }
+  if (you) empYou();
 }
 function explode(at, radius = CFG.fragRadius, power = CFG.fragDamage, side = 0, mine = true) {
   causeNow = { what: 'BLAST', t: performance.now() };
@@ -5881,9 +5971,9 @@ function updateOrbs(dt) {
     const friend = struck && (struck === player ? 0 : struck.side) === k.side && teamMode();
     if (!struck || friend) continue; /* a team mate in the way soaks it up unharmed */
     const damage = shieldOf(struck) + w.overBonus; dealer = k.mine ? player : k.owner;
-    if (struck === player) { if (shieldStops(p, damage)) fireOrb(p, k.owner ? chestOf(k.owner).sub(p) : k.dir.clone().negate(), 0, true, null, player); else hurt(damage, p.clone().addScaledVector(k.dir, -2)); }
+    if (struck === player) { if (!shieldStops(p, Infinity)) /* a raised shield takes all of it, and breaks */ hurt(damage, p.clone().addScaledVector(k.dir, -2)); }
     else if (asBullets(struck, w, 0, () => damageBot(struck, damage, k.mine)) && k.mine && struck.side) { game.score += struck.tier.score * game.level; killNotice(struck); }
-    if (k.mine && !guarded(struck, player)) game.hit = 0.15;
+    if (k.mine) { if (guarded(struck, player)) burstNoise(0.4, 'highpass', 1800, 0.3); else game.hit = 0.15; }
   }
 }
 function updateRockets(dt) {
@@ -6505,8 +6595,11 @@ function teamSpawn(side) {
   const end = endOf(side), now = performance.now();
   const foes = (side ? [...(game.dead > 0 ? [] : [player]), ...allies] : enemies).filter(f => f === player || !f.dead);
   const mates = (side ? enemies : [...(game.dead > 0 ? [] : [player]), ...allies]).filter(m => m === player || !m.dead);
-  let list = spawnSpots(end);
+  const all = spawnSpots(end), held = (x, z) => mates.some(m => Math.hypot(m.pos.x - x, m.pos.z - z) < 2.5); /* held: a team mate is standing there */
+  let list = all;
   if (game.opening && side === game.attack) { const back = Math.max(...list.map(k => Math.abs(k[2]))); list = list.filter(k => k[0] !== 'forward' && Math.abs(k[2]) >= back - M(2.5)); } /* a round's opening spawn: attackers start right back by their wall */
+  if (list.every(k => held(k[1], k[2]))) list = all.filter(k => k[0] !== 'forward' && !held(k[1], k[2])); /* no room left right at the back: anywhere else in the base */
+  if (!list.length) list = all;
   const spots = list.map(([group, x, z, face]) => {
     const at = new THREE.Vector3(x, 0, z), eye = at.clone().setY(1.6);
     let near = 999, seen = false;
@@ -6515,15 +6608,20 @@ function teamSpawn(side) {
       near = Math.min(near, range);
       if (range < 60 && rayWorld(eye, to.normalize(), range) >= range - 0.1) seen = true;
     }
-    const taken = mates.some(m => Math.hypot(m.pos.x - at.x, m.pos.z - at.z) < 2.5);
+    const taken = held(at.x, at.z);
     const mate = mates.length ? Math.min(...mates.map(m => Math.hypot(m.pos.x - at.x, m.pos.z - at.z))) : 30;
     const fresh = deaths.some(d => now - d.t < 10000 && Math.hypot(d.x - at.x, d.z - at.z) < 12);
     let score = Math.min(near, 40) - (seen ? 100 : 0) - (taken ? 50 : 0) - (fresh ? 25 : 0) + (mate > 4 && mate < 22 ? 8 : 0) + Math.random() * 6;
     if (group === 'forward' && (seen || near < 24)) score -= 200; /* forward spots only when clearly safe */
-    return { group, x: at.x, z: at.z, face, near, score };
+    return { group, x: at.x, z: at.z, face, near, score, taken };
   });
-  spots.sort((a, b) => b.score - a.score);
-  return spots[Math.floor(Math.random() * Math.min(3, spots.length))];
+  /* never inside a team mate: you would start the round looking out from inside their armour */
+  const open = spots.filter(s => !s.taken), pool = (open.length ? open : spots).sort((a, b) => b.score - a.score), pick = pool[Math.floor(Math.random() * Math.min(3, pool.length))];
+  for (let r = 1.5; pick.taken && r < 7; r += 1.5) for (let i = 0; i < 12; i++) { /* every spot is held: stand beside one */
+    const x = pick.x + Math.cos(i / 12 * Math.PI * 2) * r, z = pick.z + Math.sin(i / 12 * Math.PI * 2) * r;
+    if (!mates.some(m => Math.hypot(m.pos.x - x, m.pos.z - z) < 1.4) && !blocked(x, 0, z, 0.6) && !inTrench(x, z, 0.6) && groundAt(x, 0, z, 0.4) < 0.1 && Math.abs(x) < FX - 1 && Math.abs(z) < FZ - 1) return { ...pick, x, z };
+  }
+  return pick;
 }
 function spawnBot(kind, name) {
   const spot = teamSpawn(kind === 'red' ? 1 : 0), e = makeEnemy(spot.x, spot.z, kind);
@@ -8732,6 +8830,7 @@ function hostData(conn, m) {
   const p = NET.players.find(q => q.cid === conn.cid); if (!p) return;
   if (m.t === 'team') return hostSetTeam(p.cid, m.team);
   if (m.t === 'me') return hostMe(p, m);
+  if (m.t === 'emp') return hostEmp(m);
   if (m.t === 'hit') return hostHit(p, m);
   if (m.t === 'died') return hostDied(p, m);
   if (m.t === 'fx') { netReplay(m.f); netSend(m, conn); return; }
@@ -8798,6 +8897,7 @@ function netPuppetGone(e) { /* they died (or left): the body drops where it stoo
   e.dead = true; topple(e, false);
 }
 function updatePuppet(e, dt) { /* glide toward the last place we heard about, and swing the legs */
+  if (e.shieldBack > 0 && (e.shieldBack -= dt) <= 0) e.shield = e.fullShield;
   const bx = e.pos.x, bz = e.pos.z, k = Math.min(1, dt * 14);
   e.pos.x += (e.to.x - e.pos.x) * k; e.pos.y += (e.to.y - e.pos.y) * k; e.pos.z += (e.to.z - e.pos.z) * k;
   if (Math.hypot(e.to.x - e.pos.x, e.to.z - e.pos.z) > 6) e.pos.set(e.to.x, e.to.y, e.to.z); /* a respawn or teleport: jump there */
@@ -8821,6 +8921,14 @@ function hostHit(p, m) { /* a joined player says they hit someone */
   if (!t || t.dead) return;
   if (m.head) t.headAt = performance.now();
   bulletNow = t.net && m.b || null; damageBot(t, m.amt, false, !!m.outright); bulletNow = null; /* passed on to whoever owns them */
+}
+/* an EMP reached someone who isn't this machine's to change: tell whoever owns them */
+const netEmp = e => NET.host ? netTo(e.net, { t: 'emp' }) : netSend({ t: 'emp', nid: e.nid });
+function hostEmp(m) { /* a joined player's EMP */
+  if (game.state !== 'play') return;
+  if (m.nid === 'H') { if (!(game.dead > 0)) empYou(); return; }
+  const t = NET.ents.get(m.nid) || allies.concat(enemies).find(e => e.nid === m.nid);
+  if (t && !t.dead) { empHit(t); if (t.net) netEmp(t); }
 }
 function hostDied(p, m) { /* a joined player went down: credit whoever did it, and score it for the other team */
   const e = NET.ents.get(p.cid); if (!e || game.state !== 'play') return;
@@ -8939,6 +9047,7 @@ function clientData(m) {
   if (m.t === 'earn') { addCash('you', m.v); return; }
   if (m.t === 'revive') { if (game.downed > 0 && !(game.dead > 0)) revive(player); return; }
   if (m.t === 'fx') return netReplay(m.f);
+  if (m.t === 'emp') { if (game.state === 'play' && !(game.dead > 0)) empYou(); return; }
   if (m.t === 'hurt') {
     if (game.state !== 'play' || game.dead > 0) return;
     const by = m.by && NET.ents.get(m.by); if (shieldTook(m, by, m.from && new THREE.Vector3(...m.from))) return;
@@ -9065,7 +9174,8 @@ function netReplay(f) {
         const loud = Math.max(0.15, 1 - a.distanceTo(player.pos) / 50);
         if (!(w.flame && flameSound('net' + side, 0.3 * loud)) && !(f[1] === ROCKET && clip('rocket', 0.6 * loud)) && !(HUMAN_SHOT[f[1]] && clip(HUMAN_SHOT[f[1]][0], HUMAN_SHOT[f[1]][1] * 0.4 * loud)) && !(SHOT_CLIPS[f[1]] && clip(SHOT_CLIPS[f[1]], 0.32 * loud, 0.9 + Math.random() * 0.12))) beep(w.tone || 300, 0.08, 'square', 0.03 * loud);
       }
-    } else if (f[0] === 'b' && f[4]) bombFx(new THREE.Vector3(f[1], f[2], f[3]));
+    } else if (f[0] === 'e') empFx(new THREE.Vector3(f[1], f[2], f[3]));
+    else if (f[0] === 'b' && f[4]) bombFx(new THREE.Vector3(f[1], f[2], f[3]));
     else if (f[0] === 'b') {
       const flash = mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa23d, transparent: true }), f[1], f[2], f[3]);
       blasts.push({ m: flash, t: 0.3 }); boomSound(flash.position);
