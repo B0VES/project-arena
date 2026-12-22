@@ -394,7 +394,7 @@ const BOT_AIM = 0.8;
    (Firefight health comes from levelStats, and levels off after level 4).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.62';
+const VERSION = 'Beta v0.7.62b';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2199,6 +2199,21 @@ function shieldStops(from, damage) {
   if (game.gear.hp <= 0) { useUp(); game.shieldUp = false; burstNoise(0.4, 'highpass', 1800, 0.35); $('msg').textContent = 'ENERGY SHIELD BROKEN'; game.msg = 1.5; }
   return true;
 }
+/* every bullet the raised shield stops goes back as a bolt of your own, at what the gun that fired it deals.
+   It is aimed at where the shooter stands now and takes time to get there, so they can step out of its way */
+const DEFLECT = { speed: WEAPONS[PULSE].travel, scatter: 0.02, ahead: 0.95 /* metres from your eye to the shield */ };
+function deflect(by, w, n = 1) { /* n: how many bullets of the shot hit the shield */
+  if (!by || w.flame) return; /* fire is only soaked up */
+  const eye = eyeAt(), aim = chestOf(by).sub(eye), range = aim.length(); aim.normalize();
+  const o = eye.addScaledVector(aim, Math.min(DEFLECT.ahead, range / 2));
+  for (let i = 0; i < n; i++) {
+    const d = aim.clone(); for (const k of ['x', 'y', 'z']) d[k] += (Math.random() - 0.5) * 2 * DEFLECT.scatter; d.normalize();
+    const wall = rayWorld(o, d, 120), to = o.clone().addScaledVector(d, wall);
+    flying.push({ o: o.clone(), d, wall, s: 0, w, wi: -1, speed: DEFLECT.speed, boost: 1, by: player, deflected: true, bolt: plasmaBolt(o, to) });
+    netShot(PULSE, o, to); trapShot(o, d, wall, w.damage);
+  }
+  beep(600, 0.1, 'square', 0.05);
+}
 /* the look of it: a flash at the emitter, then bands of force rolling outward one after another */
 let waves = [];
 function shockwave(from, dir) {
@@ -3516,12 +3531,70 @@ function changeBody(e, robot) {
   const b = soldierBody({ armor: e.tier.suit, glow: e.side ? 0xff4d6d : 0x4da6ff, visor: e.tier.visor }, 'trooper', robot); e.g.add(...b.g.children); Object.assign(e.g.userData, b.g.userData); e.rig = b.rig; b.rig.g = e.g; e.robot = robot;
   if (camo) setBotCamo(e, camo); if (e.downed > 0) goLimp(e.g); else poseBot(e, 0);
 }
+/* ---------- the raised energy shield: a curved pane of light thrown forward by an emitter on the left forearm ---------- */
+/* one of these is held in front of your eyes, and one hangs on every other body that raises a shield. Its front faces +z */
+const PANE = { w: 1.5, h: 1.02, bendX: 0.2, bendY: 0.09, open: 9 /* how fast it unfolds */ };
+const paneZ = (x, y) => -PANE.bendX * (2 * x / PANE.w) ** 2 - PANE.bendY * (2 * y / PANE.h) ** 2; /* bulges toward the enemy */
+const paneGeo = (() => { const g = new THREE.PlaneGeometry(PANE.w, PANE.h, 24, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, paneZ(p.getX(i), p.getY(i))); return g; })();
+const PANE_EDGE = [[-0.86, 0.98], [0.86, 0.98], [1, 0.8], [1, -0.3], [0.62, -0.98], [-0.62, -0.98], [-1, -0.3], [-1, 0.8]].map(([x, y]) => [x * PANE.w / 2 * 0.97, y * PANE.h / 2 * 0.97]); /* cut corners, narrower at the foot */
+const paneSkin = (() => {
+  const W = 768, H = 522, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  const outline = () => { c.beginPath(); for (const [x, y] of PANE_EDGE) c.lineTo((x / PANE.w + 0.5) * W, (0.5 - y / PANE.h) * H); c.closePath(); };
+  c.save(); outline(); c.clip();
+  const g = c.createRadialGradient(W / 2, H * 0.52, 30, W / 2, H * 0.52, W * 0.56); g.addColorStop(0, '#ffffff1c'); g.addColorStop(0.6, '#ffffff3c'); g.addColorStop(1, '#ffffffa8'); c.fillStyle = g; c.fillRect(0, 0, W, H); /* clearest in the middle, so you can see where you are going */
+  const R = 34, w = R * Math.sqrt(3); c.lineWidth = 2;
+  for (let row = -1; row < 12; row++) for (let col = -1; col < 15; col++) {
+    const x = (col + (row & 1 ? 0.5 : 0)) * w, y = row * R * 1.5, far = Math.min(1, Math.hypot((x - W / 2) / W, (y - H / 2) / H) * 2);
+    c.strokeStyle = 'rgba(255,255,255,' + (0.1 + 0.55 * far * far).toFixed(3) + ')'; c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); } c.closePath(); c.stroke();
+  }
+  c.restore(); c.lineJoin = 'round'; c.strokeStyle = '#ffffff50'; c.lineWidth = 16; outline(); c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 5; outline(); c.stroke();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+})();
+function shieldRig(parent) {
+  const g = new THREE.Group(), c = GEAR.shield.color; g.visible = false; parent.add(g);
+  const pane = mesh(paneGeo, new THREE.MeshBasicMaterial({ color: 0x7cc4ff, map: paneSkin, transparent: true, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, g); pane.renderOrder = 2;
+  /* the light that throws it: a faint cone from the emitter to the rim, brightest at the emitter */
+  const n = PANE_EDGE.length, geo = new THREE.BufferGeometry(), col = new Float32Array((n + 1) * 3), idx = [];
+  col.set([0.5, 0.8, 1]); for (let i = 1; i <= n; i++) { col.set([0.02, 0.05, 0.09], i * 3); idx.push(0, i, i % n + 1); }
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
+  const beam = mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 0, 0, g); beam.frustumCulled = false; beam.renderOrder = 1;
+  /* the emitter: a cuff strapped round the forearm, which runs along y, with a lit lens on its outer face */
+  const cuff = new THREE.Group(), dark = mat(0x2a3346); g.add(cuff);
+  mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.13, 14), dark, 0, 0, 0, cuff); for (const y of [-0.05, 0.05]) mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.012, 14), flat(c), 0, y, 0, cuff);
+  const lens = mesh(new THREE.CylinderGeometry(0.042, 0.055, 0.05, 14), flat(0xd8f0ff), 0, 0, 0.1, cuff); lens.rotation.x = Math.PI / 2;
+  return { g, pane, beam, cuff, open: 0, lit: 0, hp: 1 };
+}
+/* up: raised or not; hp: 0 to 1, how much it has left; at: where the pane sits. The cuff is already on the arm */
+function drawShield(k, up, hp, at, dt) {
+  if (hp < k.hp - 1e-3 && up) k.lit = 1; k.hp = hp; k.lit = Math.max(0, k.lit - dt * 5);
+  k.open = THREE.MathUtils.clamp(k.open + (up ? dt : -dt) * PANE.open, 0, 1); k.g.visible = k.open > 0; if (!k.g.visible) return;
+  const o = k.open * k.open * (3 - 2 * k.open), from = new THREE.Vector3(0, 0, 0.12).applyQuaternion(k.cuff.quaternion).multiply(k.cuff.scale).add(k.cuff.position), t = performance.now() / 1000;
+  k.pane.position.lerpVectors(from, at, o); k.pane.scale.setScalar(Math.max(0.02, o));
+  const weak = hp < 0.3 ? 0.7 + 0.3 * Math.sin(t * 38) * Math.sin(t * 23) : 1; /* it stutters when it is about to go */
+  k.pane.material.opacity = Math.min(1, (0.55 + 0.35 * hp + 0.03 * Math.sin(t * 3)) * weak + 0.1 * k.lit); k.pane.material.color.setHex(0x7cc4ff).lerp(WHITE, 0.55 * k.lit); k.beam.material.opacity = (0.34 + 0.05 * Math.sin(t * 9)) * weak * o + 0.16 * k.lit;
+  const p = k.beam.geometry.attributes.position; p.setXYZ(0, from.x, from.y, from.z);
+  PANE_EDGE.forEach(([x, y], i) => p.setXYZ(i + 1, k.pane.position.x + x * o, k.pane.position.y + y * o, k.pane.position.z + paneZ(x, y) * o)); p.needsUpdate = true;
+}
+const WHITE = new THREE.Color(0xffffff);
+/* on a body: the left arm comes up across the chest and the pane hangs in front of it. drop: how far a crouch has sunk them */
+const GUARD = { hand: new THREE.Vector3(0.1, 1.4, 0.5), pane: new THREE.Vector3(0.06, 1.3, 0.86) };
+const guardHand = (grip, k, drop) => k > 0 ? grip.lerp(GUARD.hand.clone().setY(GUARD.hand.y - drop), k) : grip;
+function bodyShield(b, up, hp, drop, dt) { /* b: a bot, another player or your own soldier in third person */
+  if (!b.shieldRig) { if (!up) return; b.shieldRig = shieldRig(b.g); } const k = b.shieldRig; if (k.g.parent !== b.g) b.g.add(k.g);
+  if (up || k.open > 0) { /* strap the cuff to wherever the forearm is now */
+    const fore = b.rig.J.foreL; fore.updateWorldMatrix(true, false); const m = b.g.matrixWorld.clone().invert().multiply(fore.matrixWorld);
+    k.cuff.position.set(0, -0.14, 0).applyMatrix4(m); k.cuff.quaternion.setFromRotationMatrix(m);
+    const along = new THREE.Vector3(0, 1, 0).applyQuaternion(k.cuff.quaternion), front = new THREE.Vector3(0, 0, 1); front.addScaledVector(along, -front.dot(along)).normalize(); boneAlong(k.cuff, along.negate(), front); /* its lens turned to face the pane */
+  }
+  drawShield(k, up, hp, GUARD.pane.clone().setY(GUARD.pane.y - drop), dt);
+}
 /* bots and other players: posed last thing each frame, once their gun's place is settled */
 const LEFT_ORB = new THREE.Vector3(0.36, 1.02, 0.4);
 function poseBot(e, dt) {
   const rig = e.rig, H = HELD[e.heldType] || HELD[SIDEARM], ease = Math.min(1, dt * 10); if (dt > 0) { strideOf(rig, e.vx || 0, e.vz || 0, e.g.rotation.y, Math.hypot(e.vx || 0, e.vz || 0) * dt / e.tier.size, dt); rig.air += ((e.grounded || e.net ? 0 : 1) - rig.air) * ease; }
   const at = i => H.grip[i].clone().applyQuaternion(e.gun.quaternion).add(e.gun.position);
-  poseSoldier(rig, { along: core.carrier === e ? null : new THREE.Vector3(0, 0, 1).applyQuaternion(e.gun.quaternion), stride: rig.stride, run: e.run, sprint: e.sprinting, turn: rig.turn, air: rig.air, kneel: e.kneel, crouch: e.crouch }, at(0), core.carrier === e ? LEFT_ORB : at(1));
+  poseSoldier(rig, { along: core.carrier === e ? null : new THREE.Vector3(0, 0, 1).applyQuaternion(e.gun.quaternion), stride: rig.stride, run: e.run, sprint: e.sprinting, turn: rig.turn, air: rig.air, kneel: e.kneel, crouch: e.crouch }, at(0), core.carrier === e ? LEFT_ORB : guardHand(at(1), e.guard || 0, CROUCH_DROP * (e.crouch || 0)));
+  bodyShield(e, e.guardHp > 0 && !(e.downed > 0) && !e.dead, e.guardHp || 0, CROUCH_DROP * (e.crouch || 0), dt);
 }
 /* knocked out: legs fold and the free arm falls away; the gun stays in the right hand */
 function goLimp(g) {
@@ -3615,8 +3688,9 @@ function plasmaBolt(a, b, xbow = false) { /* xbow: a long thin bolt with an oran
 let flying = [];
 function updateFlying(dt) {
   if (game.state !== 'play') { flying = []; return; }
-  flying = flying.filter(f => {
-    const s1 = Math.min(f.wall, f.s + f.w.travel * dt), ray = new THREE.Ray(f.o, f.d), you = game.dead > 0 ? [] : [player];
+  const now = flying; flying = []; /* shots deflected during this pass join the list for the next one */
+  const left = now.filter(f => {
+    const s1 = Math.min(f.wall, f.s + f.speed * dt), ray = new THREE.Ray(f.o, f.d), you = game.dead > 0 ? [] : [player];
     const foes = f.by === player ? (teamMode() ? enemies.concat(allies) : enemies) : f.by.side ? [...you, ...allies] : enemies;
     const mates = f.by === player ? [] : (f.by.side ? enemies : [...you, ...allies]).filter(m => m !== f.by);
     let best = s1 + 1e-6, who = null, head = false, mate = false;
@@ -3626,17 +3700,20 @@ function updateFlying(dt) {
       if (h && h.dist >= f.s - 0.5) { best = h.dist; who = c; head = h.head; mate = mates.includes(c) || (f.by === player && teamMode() && !c.side); }
     }
     f.s = s1;
-    if (!who) { if (s1 < f.wall) return true; bulletMark(f.wi, f.o.clone().addScaledVector(f.d, f.wall), f.d); return false; }
+    if (!who) { if (s1 < f.wall) return true; bulletMark(f.deflected ? PULSE : f.wi, f.o.clone().addScaledVector(f.d, f.wall), f.d); return false; }
     scene.remove(f.bolt.g); f.bolt.time = 0; /* the bolt stops where it hit */
     if (mate) return false; /* a team mate in the way takes it, unharmed */
     const fall = falloffAt(f.w, best);
+    if (f.deflected) causeNow = { what: 'DEFLECTED', t: performance.now() };
     if (f.by === player) { playerHits(f.w, f.wi, new Map([[who, { damage: f.w.damage * fall * (head ? 2 : 1) * f.boost, head, fall }]]), false); return false; }
     dealer = f.by;
     const dmg = Math.round(versus(f.w, who, f.w.damage * fall * (head ? 2 : 1)));
     if (who !== player) { damageBot(who, dmg, false, head); statusHit(f.w, who, f.by, f.w.damage); }
-    else if (!shieldStops(f.o, dmg)) { hurt(dmg, f.o, head); statusHit(f.w, who, f.by, f.w.damage); }
+    else if (shieldStops(f.o, dmg)) deflect(f.by, f.w);
+    else { hurt(dmg, f.o, head); statusHit(f.w, who, f.by, f.w.damage); }
     return false;
   });
+  flying = left.concat(flying);
 }
 /* anyone taking damage flickers red round the body, burn ticks included; a shield that breaks bursts in red sparks with a crackle.
    Plain blending, not added light: added red turns pink or white against a bright wall */
@@ -4132,7 +4209,7 @@ function switchMap(next) { /* the map is built when the page loads, so switching
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li>Pick a map at the top of the <b>Play</b> menu. <b>Bot settings</b> there turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Blocks shots, slows you down.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
+  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li>Pick a map at the top of the <b>Play</b> menu. <b>Bot settings</b> there turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -4538,7 +4615,7 @@ function armBody(b, type) {
   if (b.hold) b.g.remove(b.hold);
   b.hold = new THREE.Group(); b.hold.add(heldGun(type)); b.hold.position.set(gunX(type), GUN_AT.y, GUN_SIZE[type][3]); b.hold.userData.type = type; b.g.add(b.hold); gripBody(b, {}); return b;
 }
-function gripBody(b, s) { const at = i => HELD[b.hold.userData.type].grip[i].clone().applyQuaternion(b.hold.quaternion).add(b.hold.position); poseSoldier(b.rig, { ...s, along: new THREE.Vector3(0, 0, 1).applyQuaternion(b.hold.quaternion) }, at(0), at(1)); }
+function gripBody(b, s) { const at = i => HELD[b.hold.userData.type].grip[i].clone().applyQuaternion(b.hold.quaternion).add(b.hold.position); poseSoldier(b.rig, { ...s, along: new THREE.Vector3(0, 0, 1).applyQuaternion(b.hold.quaternion) }, at(0), guardHand(at(1), s.guard || 0, s.drop || 0)); }
 const myColours = glow => ({ armor: LOOKS.armor[look.armor][1], pattern: LOOKS.armor[look.armor][3], visor: LOOKS.visor[look.visor][1], glow });
 /* the armory shows your own soldier, turning slowly, in the armour, glow and weapon skin you pick */
 const preview = { canvas: null, renderer: null, scene: null, camera: null, fig: null, spin: 0.6, raf: 0, mouse: false, rest: 0 };
@@ -4650,6 +4727,7 @@ function fanfare(win) {
 const CORPSE = { fall: 0.55, lie: 2.4, blink: 0.7 };
 let corpses = [];
 function topple(e, lying = false) {
+  if (e.shieldRig) e.g.remove(e.shieldRig.g);
   const g = e.g, size = e.tier.size;
   g.rotation.order = 'YXZ'; /* so the tip is forward or back from the way it faced */
   const at = e.pos.clone(); at.y += 0.5;
@@ -5265,7 +5343,7 @@ function fireRound() {
     }
     if (w.travel) { /* a slow bolt: what it hits is settled when it gets there */
       const to = o.clone().addScaledVector(d, best);
-      flying.push({ o: o.clone(), d: d.clone(), wall: best, s: 0, w, wi: game.weapon, boost: game.shotBoost || 1, by: player, bolt: flyingBolt(w, muzzle, to) });
+      flying.push({ o: o.clone(), d: d.clone(), wall: best, s: 0, w, wi: game.weapon, speed: w.travel, boost: game.shotBoost || 1, by: player, bolt: flyingBolt(w, muzzle, to) });
       netShot(game.weapon, muzzle, to); trapShot(o, d, best, w.damage * (game.shotBoost || 1));
       continue;
     }
@@ -5602,7 +5680,7 @@ function updateOrbs(dt) {
     const friend = struck && (struck === player ? 0 : struck.side) === k.side && teamMode();
     if (!struck || friend) continue; /* a team mate in the way soaks it up unharmed */
     const damage = shieldOf(struck) + w.overBonus; dealer = k.mine ? player : k.owner;
-    if (struck === player) { if (!shieldStops(p, damage)) hurt(damage, p.clone().addScaledVector(k.dir, -2)); }
+    if (struck === player) { if (shieldStops(p, damage)) fireOrb(p, k.owner ? chestOf(k.owner).sub(p) : k.dir.clone().negate(), 0, true, null, player); else hurt(damage, p.clone().addScaledVector(k.dir, -2)); }
     else if (damageBot(struck, damage, k.mine) && k.mine && struck.side) { game.score += struck.tier.score * game.level; killNotice(struck); }
     if (k.mine) game.hit = 0.15;
   }
@@ -6918,6 +6996,8 @@ function animateBot(e, bx, bz, dt) {
   if (e.kneel > 0.01) { e.gun.rotation.x = 0.9 * e.kneel; e.gun.position.y = GUN_AT.y - 0.5 * e.kneel; } /* down on one knee */
   e.crouch = (e.crouch || 0) + ((e.low && !e.busy && !(e.downed > 0) ? 1 : 0) - (e.crouch || 0)) * Math.min(1, dt * 14);
   e.gun.position.y -= CROUCH_DROP * e.crouch; /* another player, crouched or sliding */
+  e.guard = (e.guard || 0) + ((e.guardHp > 0 && !(e.downed > 0) ? 1 : 0) - (e.guard || 0)) * Math.min(1, dt * 14);
+  if (e.guard > 0.01) { e.gun.position.y -= 0.24 * e.guard; e.gun.rotation.x += 0.55 * e.guard; } /* behind a raised shield the gun hangs in the right hand */
 }
 /* who a bot is fighting: the nearest opponent it can see, otherwise the nearest one to go looking for */
 function pickTarget(e, eye) {
@@ -6988,7 +7068,7 @@ function botRound(e, eye, to, target, range, over = false) {
   const spread = (scoped ? w.aimedSpread ?? w.spread * (w.pellets ? 0.75 : 0.5) : w.spread) + (w.kick ? e.recoil * (scoped ? 0.6 : 1) : 0);
   const side = new THREE.Vector3(0, 1, 0).cross(aim).normalize(), up = aim.clone().cross(side).normalize();
   const mates = (e.side ? enemies : [...(game.dead > 0 ? [] : [player]), ...allies]).filter(m => m !== e && m !== target);
-  let damage = 0, head = false;
+  let damage = 0, head = false, landed = 0;
   for (let n = 0; n < (w.pellets || 1); n++) {
     const angle = Math.random() * Math.PI * 2, off = Math.sqrt(Math.random()) * spread;
     const d = aim.clone().addScaledVector(side, Math.cos(angle) * off).addScaledVector(up, Math.sin(angle) * off).normalize();
@@ -6996,7 +7076,7 @@ function botRound(e, eye, to, target, range, over = false) {
     const ray = new THREE.Ray(eye, d);
     if (w.travel && !over) { /* a slow bolt: what it hits is settled when it gets there */
       const from = eye.clone().addScaledVector(d, 0.8), to = eye.clone().addScaledVector(d, best);
-      flying.push({ o: eye.clone(), d: d.clone(), wall: best, s: 0, w, wi: e.weapon, boost: 1, by: e, bolt: flyingBolt(w, from, to) });
+      flying.push({ o: eye.clone(), d: d.clone(), wall: best, s: 0, w, wi: e.weapon, speed: w.travel, boost: 1, by: e, bolt: flyingBolt(w, from, to) });
       netShot(e.weapon, from, to, e.side); trapShot(eye, d, best, w.damage);
       continue;
     }
@@ -7006,6 +7086,7 @@ function botRound(e, eye, to, target, range, over = false) {
     else if (w.plasma || w.xbow) plasmaBolt(eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), w.xbow); else tracer(eye, eye.clone().addScaledVector(d, best), over ? 0x7dff4d : e.side ? 0xff4d6d : 0x4da6ff);
     netShot(e.weapon, eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), e.side);
     if (!struck) { trapShot(eye, d, best, w.damage); bulletMark(e.weapon, eye.clone().addScaledVector(d, best), d); continue; }
+    landed++;
     damage += over ? shieldOf(target) + w.overBonus : w.damage * falloffAt(w, best) * (struck === 'head' ? 2 : 1); head = head || struck === 'head';
   }
   if (w.kick) { e.recoil = Math.min(w.kickMax, e.recoil + w.kick); e.settle = 0.2; }
@@ -7015,7 +7096,8 @@ function botRound(e, eye, to, target, range, over = false) {
   if (damage > 0) {
     damage = Math.round(damage);
     if (target !== player) { damageBot(target, damage, false, head); statusHit(w, target, e, w.damage); }
-    else if (!shieldStops(eye, damage)) { hurt(damage, eye, head); statusHit(w, target, e, w.damage); }
+    else if (shieldStops(eye, damage)) deflect(e, w, landed);
+    else { hurt(damage, eye, head); statusHit(w, target, e, w.damage); }
   }
 }
 /* flankers swing wide of the target until they are close, so they come at it from the side */
@@ -7246,7 +7328,7 @@ function updateEnemies(dt) {
       beep(340, 0.08, 'triangle', 0.04);
       if (struck) {
         const damage = Math.round(S.damage * e.tier.damage);
-        if (target.trap) {} else if (target !== player) damageBot(target, damage); else if (!shieldStops(eye, damage)) hurt(damage, eye);
+        if (target.trap) {} else if (target !== player) damageBot(target, damage); else if (shieldStops(eye, damage)) deflect(e, { damage }); else hurt(damage, eye);
       }
     }
   }
@@ -7432,12 +7514,15 @@ function poseBody(dt) {
   const speed = player.grounded ? Math.hypot(game.vx || 0, game.vz || 0) : 0;
   b.run += (Math.min(1, speed / 5) - b.run) * ease; b.sprint += ((game.sprintT > 0 && speed > 6.6 ? 1 : 0) - b.sprint) * ease; b.air += ((player.grounded ? 0 : 1) - b.air) * ease; strideOf(b.rig, game.vx || 0, game.vz || 0, yaw + Math.PI, speed * dt / 0.92, dt);
   const face = yaw + Math.PI, m = elbowRoom(player.pos, face, 0.61, 1.1); g.position.x += m.x; g.position.z += m.z; /* shoulders clear of the wall */
-  const size = GUN_SIZE[game.weapon] || GUN_SIZE[0], drop = 0.62 * (BODY.thigh + BODY.shin) * (1 - crouch) / 0.4, up = (GUN_AT.y - drop) * 0.92; /* how far the hips sink in a crouch, and the gun with them */
-  const [back, tip] = tuckGun(Math.min(roomTo(g.position, up, face, 2), roomTo(g.position, up, face, 2, gunX(game.weapon))) / 0.92 - 0.06, size[3], 0.4 * size[2]);
+  const size = GUN_SIZE[game.weapon] || GUN_SIZE[0], drop = 0.62 * (BODY.thigh + BODY.shin) * (1 - crouch) / 0.4, gunUp = (GUN_AT.y - drop) * 0.92; /* how far the hips sink in a crouch, and the gun with them */
+  const [back, tip] = tuckGun(Math.min(roomTo(g.position, gunUp, face, 2), roomTo(g.position, gunUp, face, 2, gunX(game.weapon))) / 0.92 - 0.06, size[3], 0.4 * size[2]);
   b.hold.position.set(gunX(game.weapon) + Math.sin(b.rig.stride) * 0.04 * b.sprint, GUN_AT.y - drop - 0.17 * b.sprint, size[3] - back + 0.08 * (1 - crouch) / 0.4);
   b.hold.rotation.set(tip ? -tip : -pitch * 0.6 + 0.45 * b.sprint, 0.3 * b.sprint, 0); /* the gun tips up and down with your aim */
   if (game.hot > 0.01 && game.ochg != null) { b.hold.position.x += HOT.botShake * game.hot * tremble(1); b.hold.rotation.z = HOT.botShake * 2 * game.hot * tremble(5); }
-  gripBody(b, { stride: b.rig.stride, run: b.run, sprint: b.sprint, turn: b.rig.turn, air: b.air, crouch: (1 - crouch) / 0.4, pitch: -pitch * 0.6 });
+  const up = shieldRaised(), guard = b.guard = (b.guard || 0) + ((up ? 1 : 0) - (b.guard || 0)) * Math.min(1, dt * 14);
+  if (guard > 0.01) { b.hold.position.y -= 0.24 * guard; b.hold.rotation.x += 0.55 * guard; }
+  gripBody(b, { guard, drop, stride: b.rig.stride, run: b.run, sprint: b.sprint, turn: b.rig.turn, air: b.air, crouch: (1 - crouch) / 0.4, pitch: -pitch * 0.6 });
+  bodyShield(b, up, game.gear.hp / GEAR.shield.hp || 0, drop, dt);
 }
 function withThirdPerson(draw) {
   if (!thirdView()) { draw(); return; }
@@ -7746,7 +7831,6 @@ function updateHud() {
   $('th').style.background = thrusting ? (game.charging ? (game.airCharge && !player.grounded && game.floated > CFG.floatTime - 0.4 && Math.floor(game.time * 10) % 2 ? '#ff4d6d' : game.charge >= 1 ? '#fff' : '#ffa23d') : '') : '#' + GEAR[kit.type].color.toString(16).padStart(6, '0');
   $('gearlabel').textContent = GEAR[kit.type].name;
   drawGear(kit);
-  barrier.visible = game.shieldUp && game.state === 'play'; if (barrier.visible) barrier.material.opacity = 0.12 + 0.22 * kit.hp / GEAR.shield.hp;
   $('mag').textContent = game.reloading ? '--' : ammo().mag;
   const boosted = !game.reloading && ammo().boost > 0 && ammo().mag > 0; drawRounds();
   $('mag').style.color = boosted ? '#ffa23d' : ''; $('wname').textContent = weapon().name + (boosted ? ' \u00b7 BOOSTED' : '');
@@ -8264,7 +8348,7 @@ function frame(now) {
     models.forEach((m, i) => { m.visible = i === show; });
     gun.position.y = -0.22 - 0.5 * k; gun.rotation.x = -0.9 * k; gun.rotation.z = 0.35 * k;
   } else if (game.swapFrom !== undefined) { game.swapFrom = undefined; models.forEach((m, i) => { m.visible = i === game.weapon; }); }
-  poseArms();
+  poseArms(); showMyShield(dt);
   climbArms.visible = !!game.clamb;
   carried.visible = game.state !== 'menu' && heldObj() === red && !game.clamb; heldCore.visible = game.state !== 'menu' && heldObj() === core && !game.clamb; if (heldCore.visible) { const k = game.meleeT > 0 ? Math.sin(Math.PI * (1 - game.meleeT / MELEE.time)) : 0; heldCore.position.set(0.1 - 0.08 * k, -0.115 + 0.03 * k, -0.25 - 0.12 * k); heldCore.rotation.y += 0.02;
     const palm = heldCore.position.clone().add(V(0.006, -0.03, 0.008)).divideScalar(0.6); pointArm(orbArm, palm, palm.clone().add(V(0.2, -0.38, 0.5))); }
@@ -8288,10 +8372,20 @@ function frame(now) {
   holdGun(dt); withThirdPerson(drawView);
   requestAnimationFrame(frame);
 }
-/* the raised shield: a pane of light just in front of you */
-const barrier = mesh(new THREE.PlaneGeometry(1.5, 0.95), new THREE.MeshBasicMaterial({ color: GEAR.shield.color, transparent: true, opacity: 0.3, depthWrite: false, depthTest: false }), 0, -0.02, -0.95, camera);
-barrier.add(new THREE.LineSegments(new THREE.EdgesGeometry(barrier.geometry), new THREE.LineBasicMaterial({ color: 0x9fd4ff, depthTest: false })));
-barrier.visible = false;
+/* the raised shield as you see it: your left forearm comes up in front of you, and the pane is thrown out ahead of it */
+const shieldRaised = () => game.shieldUp && game.state !== 'menu' && !(game.dead > 0) && !(game.downed > 0) && !game.clamb;
+const shieldArmRig = new THREE.Group(); shieldArmRig.scale.setScalar(0.6); camera.add(shieldArmRig); const shieldArm = makeArm(-1, shieldArmRig); shieldArmRig.visible = false;
+const myShield = shieldRig(camera); myShield.g.rotation.y = Math.PI; myShield.cuff.scale.setScalar(0.62);
+function showMyShield(dt) {
+  const up = shieldRaised(), k = myShield, was = k.open; drawShield(k, up, game.gear.type === 'shield' ? game.gear.hp / GEAR.shield.hp : 0, V(0.03, -0.03, 1.02), dt);
+  shieldArmRig.visible = k.open > 0; if (!k.open) return; if (!was) burstNoise(0.18, 'bandpass', 1500, 0.08);
+  leftArm.visible = false; /* it has let go of the gun */
+  const o = 1 - (1 - k.open) ** 2, bob = Math.sin(game.stride || 0) * 0.008 * Math.min(1, Math.hypot(game.vx || 0, game.vz || 0) / 4), kick = 0.03 * k.lit;
+  const hand = V(-0.13, -0.16 - 0.4 * (1 - o) + bob, -0.6 + kick), elbow = V(-0.5, -0.36 - 0.4 * (1 - o) + bob, -0.4 + kick); pointArm(shieldArm, hand.clone().divideScalar(0.6), elbow.clone().divideScalar(0.6));
+  /* the cuff rides halfway down the forearm; the shield's own space is turned round to face forward */
+  const turn = v => v.set(-v.x, v.y, -v.z), along = turn(elbow.clone().sub(hand)).normalize(), front = V(0, 0, 1); front.addScaledVector(along, -front.dot(along)).normalize();
+  k.cuff.position.copy(V(-0.035, -0.02, 0.25).multiplyScalar(0.6).applyQuaternion(shieldArm.quaternion).add(hand)); turn(k.cuff.position); boneAlong(k.cuff, along, front);
+}
 gun.position.set(0.26, -0.22, -0.55);
 applyLook();
 startLevel(1); game.state = 'menu'; keyHints(); menu();
@@ -8454,6 +8548,7 @@ function netPuppet(nid, s, spawn) {
   if (s.w != null && s.w !== e.weapon) { e.weapon = s.w; showBotGun(e); }
   if (s.name) e.name = s.name;
   if (s.low !== undefined) e.low = !!s.low;
+  if (s.guard !== undefined) e.guardHp = Math.min(1, +s.guard || 0);
   if (s.dn !== undefined) { /* Breach: lying downed, with the marker team mates revive at */
     if (s.dn && !(e.downed > 0)) { clearDownMarker(e); e.mark = downMarker(e); e.downed = DOWN.bleed; goLimp(e.g); e.g.rotation.order = 'YXZ'; e.g.rotation.x = Math.PI / 2 * 0.9; }
     else if (!s.dn && e.downed > 0) { e.downed = 0; e.g.rotation.x = 0; clearDownMarker(e); }
@@ -8478,7 +8573,7 @@ function hostMe(p, m) {
   if (game.state !== 'play' && game.state !== 'buy') return;
   const e = NET.ents.get(p.cid);
   if (m.dead) return;
-  netPuppet(p.cid, { side: p.side, name: p.name, x: m.p[0], y: m.p[1], z: m.p[2], ry: m.ry, w: m.w, dn: m.dn, hol: m.h, body: m.b, hot: m.ht || 0, low: m.c || 0 });
+  netPuppet(p.cid, { side: p.side, name: p.name, x: m.p[0], y: m.p[1], z: m.p[2], ry: m.ry, w: m.w, dn: m.dn, hol: m.h, body: m.b, hot: m.ht || 0, low: m.c || 0, guard: m.sh || 0 });
   const q = NET.ents.get(p.cid); q.act = !!m.act;
   if (!e) { q.shielded = SPAWN_SAFE; p.back = false; }
 }
@@ -8501,11 +8596,12 @@ function hostDied(p, m) { /* a joined player went down: credit whoever did it, a
   netPuppetGone(e);
   scoreKill(1 - p.side);
 }
+const shieldLeft = () => shieldRaised() ? Math.max(0.01, Math.round(game.gear.hp / GEAR.shield.hp * 100) / 100) : 0; /* your raised shield, as others are told of it: how much it has left, or 0 when it is down */
 function hostTick() { /* everyone's position, the score and the clock, twenty times a second */
   if (!NET.host || game.state === 'menu') return;
   const r = v => Math.round(v * 100) / 100, ents = [];
-  for (const e of allies.concat(enemies)) if (!e.dead) ents.push([e.nid, e.side, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.g.rotation.y), e.weapon, e.name, e.net ? 1 : 0, e.downed > 0 ? 1 : 0, holstered(e, e.weapon), e.robot ? 1 : 0, r(botHeat(e)), e.low ? 1 : 0]);
-  if (!(game.dead > 0)) ents.push(['H', 0, r(player.pos.x), r(player.pos.y), r(player.pos.z), r(yaw + Math.PI), game.weapon, NET.name, 1, game.downed > 0 ? 1 : 0, gunsHeld().filter(t => t !== game.weapon), look.body, r(myHeat()), game.crouched ? 1 : 0]);
+  for (const e of allies.concat(enemies)) if (!e.dead) ents.push([e.nid, e.side, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.g.rotation.y), e.weapon, e.name, e.net ? 1 : 0, e.downed > 0 ? 1 : 0, holstered(e, e.weapon), e.robot ? 1 : 0, r(botHeat(e)), e.low ? 1 : 0, e.guardHp || 0]);
+  if (!(game.dead > 0)) ents.push(['H', 0, r(player.pos.x), r(player.pos.y), r(player.pos.z), r(yaw + Math.PI), game.weapon, NET.name, 1, game.downed > 0 ? 1 : 0, gunsHeld().filter(t => t !== game.weapon), look.body, r(myHeat()), game.crouched ? 1 : 0, shieldLeft()]);
   const snap = { t: 'snap', ents, kills: game.kills, time: Math.round(game.time * 10) / 10, cd: game.countdown };
   if (mode === 'koth') snap.hill = [game.hillAt, r(game.hillT), r(game.pts[0]), r(game.pts[1]), game.hillOwner, game.hillState === 'CONTESTED' ? 1 : 0];
   const who = c => !c ? null : c === player ? 'H' : c.nid;
@@ -8622,9 +8718,9 @@ function clientData(m) {
 function clientSnap(m) {
   if (game.state === 'menu') return;
   const seen = new Set();
-  for (const [nid, side, x, y, z, ry, w, name, human, dn, hol, body, hot, low] of m.ents) {
+  for (const [nid, side, x, y, z, ry, w, name, human, dn, hol, body, hot, low, guard] of m.ents) {
     if (nid === NET.cid) continue;
-    seen.add(nid); netPuppet(nid, { side, x, y, z, ry, w, name, human, dn, hol, body, hot, low: low || 0 });
+    seen.add(nid); netPuppet(nid, { side, x, y, z, ry, w, name, human, dn, hol, body, hot, low: low || 0, guard: guard || 0 });
   }
   for (const [nid, e] of [...NET.ents]) if (!seen.has(nid)) netPuppetGone(e);
   game.kills = NET.mirror ? [m.kills[1], m.kills[0]] : m.kills.slice();
@@ -8697,7 +8793,7 @@ function netBreachClient(dt) {
 function clientTick() {
   if (!NET.client || game.state === 'menu') return;
   const r = v => Math.round(v * 100) / 100;
-  netSend({ t: 'me', p: [r(player.pos.x), r(player.pos.y), r(player.pos.z)], ry: r(yaw + Math.PI), w: game.weapon, ht: r(myHeat()), b: look.body, c: game.crouched ? 1 : 0, h: gunsHeld().filter(t => t !== game.weapon), dead: game.dead > 0, dn: game.downed > 0 ? 1 : 0, act: !!keys.KeyR || !!pad.held[padMap.reload] });
+  netSend({ t: 'me', p: [r(player.pos.x), r(player.pos.y), r(player.pos.z)], ry: r(yaw + Math.PI), w: game.weapon, ht: r(myHeat()), b: look.body, c: game.crouched ? 1 : 0, sh: shieldLeft(), h: gunsHeld().filter(t => t !== game.weapon), dead: game.dead > 0, dn: game.downed > 0 ? 1 : 0, act: !!keys.KeyR || !!pad.held[padMap.reload] });
 }
 function netFeedRow(m) {
   const el = $('feed'); if (!el || game.state !== 'play') return;
