@@ -345,7 +345,7 @@ const BOT_AIM = 0.8;
    (except in Firefight, where tougher bots also come with more health as the waves go on).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.21';
+const VERSION = 'Beta v0.7.22';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -1881,6 +1881,21 @@ function shieldStops(from, damage) {
   if (game.gear.hp <= 0) { useUp(); game.shieldUp = false; burstNoise(0.4, 'highpass', 1800, 0.35); $('msg').textContent = 'ENERGY SHIELD BROKEN'; game.msg = 1.5; }
   return true;
 }
+/* every bullet the raised shield stops goes back as a bolt of your own, at what the gun that fired it deals.
+   It is aimed at where the shooter stands now and takes time to get there, so they can step out of its way */
+const DEFLECT = { speed: WEAPONS[PULSE].travel, scatter: 0.02, ahead: 0.95 /* metres from your eye to the shield */ };
+function deflect(by, w, n = 1) { /* n: how many bullets of the shot hit the shield */
+  if (!by || w.flame) return; /* fire is only soaked up */
+  const eye = eyeAt(), aim = chestOf(by).sub(eye), range = aim.length(); aim.normalize();
+  const o = eye.addScaledVector(aim, Math.min(DEFLECT.ahead, range / 2));
+  for (let i = 0; i < n; i++) {
+    const d = aim.clone(); for (const k of ['x', 'y', 'z']) d[k] += (Math.random() - 0.5) * 2 * DEFLECT.scatter; d.normalize();
+    const wall = rayWorld(o, d, 120), to = o.clone().addScaledVector(d, wall);
+    flying.push({ o: o.clone(), d, wall, s: 0, w, wi: -1, speed: DEFLECT.speed, boost: 1, by: player, deflected: true, bolt: plasmaBolt(o, to) });
+    netShot(PULSE, o, to); trapShot(o, d, wall, w.damage);
+  }
+  beep(600, 0.1, 'square', 0.05);
+}
 /* the look of it: a flash at the emitter, then bands of force rolling outward one after another */
 let waves = [];
 function shockwave(from, dir) {
@@ -2818,8 +2833,9 @@ function plasmaBolt(a, b, xbow = false) { /* xbow: a long thin bolt with an oran
 let flying = [];
 function updateFlying(dt) {
   if (game.state !== 'play') { flying = []; return; }
-  flying = flying.filter(f => {
-    const s1 = Math.min(f.wall, f.s + f.w.travel * dt), ray = new THREE.Ray(f.o, f.d), you = game.dead > 0 ? [] : [player];
+  const now = flying; flying = []; /* shots deflected during this pass join the list for the next one */
+  const left = now.filter(f => {
+    const s1 = Math.min(f.wall, f.s + f.speed * dt), ray = new THREE.Ray(f.o, f.d), you = game.dead > 0 ? [] : [player];
     const foes = f.by === player ? (teamMode() ? enemies.concat(allies) : enemies) : f.by.side ? [...you, ...allies] : enemies;
     const mates = f.by === player ? [] : (f.by.side ? enemies : [...you, ...allies]).filter(m => m !== f.by);
     let best = s1 + 1e-6, who = null, head = false, mate = false;
@@ -2833,13 +2849,16 @@ function updateFlying(dt) {
     scene.remove(f.bolt.g); f.bolt.time = 0; /* the bolt stops where it hit */
     if (mate) return false; /* a team mate in the way takes it, unharmed */
     const fall = falloffAt(f.w, best);
+    if (f.deflected) causeNow = { what: 'DEFLECTED', t: performance.now() };
     if (f.by === player) { playerHits(f.w, f.wi, new Map([[who, { damage: f.w.damage * fall * (head ? 2 : 1) * f.boost, head, fall }]]), false); return false; }
     dealer = f.by;
     const dmg = Math.round(versus(f.w, who, f.w.damage * fall * (head ? 2 : 1)));
     if (who !== player) { damageBot(who, dmg, false, head); statusHit(f.w, who, f.by, f.w.damage); }
-    else if (!shieldStops(f.o, dmg)) { hurt(dmg, f.o, head); statusHit(f.w, who, f.by, f.w.damage); }
+    else if (shieldStops(f.o, dmg)) deflect(f.by, f.w);
+    else { hurt(dmg, f.o, head); statusHit(f.w, who, f.by, f.w.damage); }
     return false;
   });
+  flying = left.concat(flying);
 }
 /* a shield taking hits flickers round the body; one that breaks bursts in sparks with a crackle */
 let shimmers = [];
@@ -3080,7 +3099,7 @@ function switchMap(next) { /* the map is built when the page loads, so switching
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Bulkhead:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li>Pick a map at the top of the <b>Play</b> menu.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Blocks shots, slows you down.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
+  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Bulkhead:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li>Pick a map at the top of the <b>Play</b> menu.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -3954,7 +3973,7 @@ function fireRound() {
     }
     if (w.travel) { /* a slow bolt: what it hits is settled when it gets there */
       const to = o.clone().addScaledVector(d, best);
-      flying.push({ o: o.clone(), d: d.clone(), wall: best, s: 0, w, wi: game.weapon, boost: game.shotBoost || 1, by: player, bolt: plasmaBolt(muzzle, to) });
+      flying.push({ o: o.clone(), d: d.clone(), wall: best, s: 0, w, wi: game.weapon, speed: w.travel, boost: game.shotBoost || 1, by: player, bolt: plasmaBolt(muzzle, to) });
       netShot(game.weapon, muzzle, to); trapShot(o, d, best, w.damage * (game.shotBoost || 1));
       continue;
     }
@@ -4290,7 +4309,7 @@ function updateOrbs(dt) {
     const friend = struck && (struck === player ? 0 : struck.side) === k.side && teamMode();
     if (!struck || friend) continue; /* a team mate in the way soaks it up unharmed */
     const damage = shieldOf(struck) + w.overBonus; dealer = k.mine ? player : k.owner;
-    if (struck === player) { if (!shieldStops(p, damage)) hurt(damage, p.clone().addScaledVector(k.dir, -2)); }
+    if (struck === player) { if (shieldStops(p, damage)) fireOrb(p, k.owner ? chestOf(k.owner).sub(p) : k.dir.clone().negate(), 0, true, null, player); else hurt(damage, p.clone().addScaledVector(k.dir, -2)); }
     else if (damageBot(struck, damage, k.mine) && k.mine && struck.side) { game.score += struck.tier.score * game.level; killNotice(struck); }
     if (k.mine) game.hit = 0.15;
   }
@@ -5542,7 +5561,7 @@ function botRound(e, eye, to, target, range, over = false) {
   const spread = (scoped ? w.aimedSpread ?? w.spread * (w.pellets ? 0.75 : 0.5) : w.spread) + (w.kick ? e.recoil * (scoped ? 0.6 : 1) : 0);
   const side = new THREE.Vector3(0, 1, 0).cross(aim).normalize(), up = aim.clone().cross(side).normalize();
   const mates = (e.side ? enemies : [...(game.dead > 0 ? [] : [player]), ...allies]).filter(m => m !== e && m !== target);
-  let damage = 0, head = false;
+  let damage = 0, head = false, landed = 0;
   for (let n = 0; n < (w.pellets || 1); n++) {
     const angle = Math.random() * Math.PI * 2, off = Math.sqrt(Math.random()) * spread;
     const d = aim.clone().addScaledVector(side, Math.cos(angle) * off).addScaledVector(up, Math.sin(angle) * off).normalize();
@@ -5550,7 +5569,7 @@ function botRound(e, eye, to, target, range, over = false) {
     const ray = new THREE.Ray(eye, d);
     if (w.travel && !over) { /* a slow bolt: what it hits is settled when it gets there */
       const from = eye.clone().addScaledVector(d, 0.8), to = eye.clone().addScaledVector(d, best);
-      flying.push({ o: eye.clone(), d: d.clone(), wall: best, s: 0, w, wi: e.weapon, boost: 1, by: e, bolt: plasmaBolt(from, to) });
+      flying.push({ o: eye.clone(), d: d.clone(), wall: best, s: 0, w, wi: e.weapon, speed: w.travel, boost: 1, by: e, bolt: plasmaBolt(from, to) });
       netShot(e.weapon, from, to, e.side); trapShot(eye, d, best, w.damage);
       continue;
     }
@@ -5560,6 +5579,7 @@ function botRound(e, eye, to, target, range, over = false) {
     else if (w.plasma || w.xbow) plasmaBolt(eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), w.xbow); else tracer(eye, eye.clone().addScaledVector(d, best), over ? 0x7dff4d : e.side ? 0xff4d6d : 0x4da6ff);
     netShot(e.weapon, eye.clone().addScaledVector(d, 0.8), eye.clone().addScaledVector(d, best), e.side);
     if (!struck) { trapShot(eye, d, best, w.damage); continue; }
+    landed++;
     damage += over ? shieldOf(target) + w.overBonus : w.damage * falloffAt(w, best) * (struck === 'head' ? 2 : 1); head = head || struck === 'head';
   }
   if (w.kick) { e.recoil = Math.min(w.kickMax, e.recoil + w.kick); e.settle = 0.2; }
@@ -5569,7 +5589,8 @@ function botRound(e, eye, to, target, range, over = false) {
   if (damage > 0) {
     damage = Math.round(damage);
     if (target !== player) { damageBot(target, damage, false, head); statusHit(w, target, e, w.damage); }
-    else if (!shieldStops(eye, damage)) { hurt(damage, eye, head); statusHit(w, target, e, w.damage); }
+    else if (shieldStops(eye, damage)) deflect(e, w, landed);
+    else { hurt(damage, eye, head); statusHit(w, target, e, w.damage); }
   }
 }
 /* flankers swing wide of the target until they are close, so they come at it from the side */
@@ -5778,7 +5799,7 @@ function updateEnemies(dt) {
       beep(340, 0.08, 'triangle', 0.04);
       if (struck) {
         const damage = Math.round(S.damage * e.tier.damage);
-        if (target.trap) {} else if (target !== player) damageBot(target, damage); else if (!shieldStops(eye, damage)) hurt(damage, eye);
+        if (target.trap) {} else if (target !== player) damageBot(target, damage); else if (shieldStops(eye, damage)) deflect(e, { damage }); else hurt(damage, eye);
       }
     }
   }
