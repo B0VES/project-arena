@@ -394,7 +394,7 @@ const BOT_AIM = 0.8;
    (Firefight health comes from levelStats, and levels off after level 4).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.61';
+const VERSION = 'Beta v0.7.62';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -2608,7 +2608,11 @@ const AMBIENCE = [[], [['gridlock', 1.4]]]; /* by map: [file, loudness] layers *
 const MUSIC_FADE = 2.5; /* seconds of crossfade where a track loops or hands over to the next */
 const loadVol = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); if (v >= 0 && v <= 1) return v; } catch (e) {} return d; };
 let musicVol = loadVol('musicVol', 0.2), ambVol = loadVol('ambVol', 0.2);
-const music = { want: null, duck: 1, ok: false, chans: [] };
+const music = { want: null, duck: 1, ok: false, chans: [], resume: null };
+/* switching maps reloads the page: the menu music picks up where it was instead of stopping. Browsers that still allow sound
+   after a reload carry straight on; the others carry on from the same spot at the next tap or key */
+try { const r = JSON.parse(sessionStorage.getItem('musicAt') || 'null'); sessionStorage.removeItem('musicAt'); if (r && Date.now() - r.at < 15000) { music.resume = r; music.ok = true; } } catch (e) {}
+addEventListener('pagehide', () => { try { const t = musicChan.tracks.filter(x => x.up).pop(); if (t && !t.el.paused) sessionStorage.setItem('musicAt', JSON.stringify({ name: t.name, t: t.el.currentTime, at: Date.now() })); } catch (e) {} });
 function setMusic(set, duck = 1) { music.want = set; music.duck = duck; }
 /* a channel plays one file at a time, crossfading into the next file (or the same one again) before the end */
 function chan(folder, pick, level) { const c = { folder, pick, level, set: null, tracks: [], last: null, queue: [] }; music.chans.push(c); return c; }
@@ -2617,7 +2621,8 @@ function chanStart(c, name) {
   /* through Web Audio so the volume works on iPhone too; a page opened from disk can't, so it uses the element's own volume */
   if (audio && location.protocol !== 'file:') { try { t.src = audio.createMediaElementSource(t.el); t.g = audio.createGain(); t.g.gain.value = 0; t.src.connect(t.g); t.g.connect(audio.destination); } catch (e) { t.g = null; } }
   t.el.volume = t.g ? 1 : 0;
-  const p = t.el.play(); if (p && p.catch) p.catch(() => { chanDrop(c, t); music.ok = false; music.chans.forEach(x => { x.set = null; }); }); /* blocked until a tap or key: try again then */
+  const r = music.resume; if (r && c === musicChan && r.name === name) { t.el.currentTime = r.t + Math.min(2, (Date.now() - r.at) / 1000); t.v = 0.8; } /* no fade in: it never stopped */
+  const p = t.el.play(); if (p && p.then && r && c === musicChan) p.then(() => { music.resume = null; }, () => {}); if (p && p.catch) p.catch(() => { chanDrop(c, t); music.ok = false; music.chans.forEach(x => { x.set = null; }); }); /* blocked until a tap or key: try again then */
   c.tracks.push(t); c.last = name;
 }
 function chanDrop(c, t) {
