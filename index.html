@@ -404,7 +404,7 @@ const BOT_AIM = 0.8;
    (Firefight health comes from levelStats, and levels off after level 4).
    aim: spread multiplier; react: delay multiplier; sight: metres they can spot you; hear: metres they hear you;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use */
-const VERSION = 'Beta v0.7.91';
+const VERSION = 'Beta v0.7.92';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45 }, /* a small step up from Recruit */
@@ -4238,7 +4238,7 @@ const game = { state: 'menu', level: 1, score: 0, levelScore: 0 };
 let yaw = 0, pitch = 0, keys = {}, firing = false, aimHeld = false;
 
 function startLevel(level) {
-  flipEnds = NET.client && NET.mirror; /* online, on the red team: your base is the far end */ game.level = level; game.levelScore = game.score; game.time = CFG.time; game.recoil = 0;
+  game.regroup = performance.now(); flipEnds = NET.client && NET.mirror; /* online, on the red team: your base is the far end */ game.level = level; game.levelScore = game.score; game.time = CFG.time; game.recoil = 0;
   Object.assign(game, { downed: 0, revive: 0, hp: 100, shield: 100, strafe: 0, sprintPad: false, stowed: null, lean: 0, hits: [], stride: 0, dead: 0, lunge: null, meleeT: 0, meleeWait: 0, lastGun: null, launch: null, leftFlag: false, lowerT: 0, airSprint: false, slideBuf: 0, landT: 0, sprintUsed: 0, sprintCool: 0, sprintSpent: false, sprintOn: false, wasMoving: false, eye: 1.65, crouched: false, crouchPressed: false, slideT: 0, slideWait: 0, slideX: 0, slideZ: 0, dashT: 0, dashCd: 0, dashX: 0, dashZ: 0, dashV: 0, charging: false, charge: 0, kickT: 0, kickX: 0, kickZ: 0, kicked: false, pull: 0, frags: CFG.frags, throwT: 0, throwWait: 0, clamb: null, ladder: null, grap: null, jumped: false, jumpPressed: false, burst: 0, burstT: 0, pumping: false, headHit: 0, bloom: 0, sprintT: 0, cool: 0, reloading: 0, calm: 0, navTick: 0, msg: 2.5, hurt: 0, hit: 0 });
   loadout(); clearFragDrops(); resetPickups(); [...drops].forEach(removeDrop); resetGear(); rockets.forEach(k => scene.remove(k.m)); rockets = [];
   { const at = spawnPlace(0, M(SM ? SD.home : 36), 0); player.pos.set(at.x, 0, at.z); yaw = at.face; } player.vy = 0; game.stairs = game.stairsV = 0; player.grounded = true; pitch = 0; keys = {}; firing = false; aimHeld = false;
@@ -6591,16 +6591,45 @@ function spawnPlace(x, z, face) {
   pick = pick || spare || { x, z, face };
   viewCache.set(key, pick); return pick;
 }
-function teamSpawn(side) {
+/* Nobody may ever appear on top of anybody else. Three things see to it:
+   - a spot with a body near it, on either team, is held, and isn't used while any other is free (teamSpawn)
+   - online, every machine picks for itself, and can't see who is appearing at that same moment. So the spots are dealt out: each player in a team
+     has their own share of them (seat), and the bots, which the host places, have what is left
+   - should two still meet, one of them steps aside at once (unstack) */
+const bodiesBut = who => [...(who === player || game.dead > 0 ? [] : [player]), ...allies.concat(enemies).filter(e => e !== who && !e.dead)];
+const nearBody = (bodies, x, z, r) => bodies.some(m => { const p = m.net && m.to || m.pos; return Math.hypot(p.x - x, p.z - z) < r; });
+function stepAside(at, bodies) { /* the nearest free place to stand beside a spot, or the spot itself if it is clear */
+  if (!nearBody(bodies, at.x, at.z, 1.4)) return at;
+  for (let r = 1.5; r < 9; r += 1.5) for (let i = 0; i < 12; i++) {
+    const x = at.x + Math.cos(i / 12 * Math.PI * 2) * r, z = at.z + Math.sin(i / 12 * Math.PI * 2) * r;
+    if (!nearBody(bodies, x, z, 1.4) && !blocked(x, 0, z, 0.6) && !inTrench(x, z, 0.6) && groundAt(x, 0, z, 0.4) < 0.1 && Math.abs(x) < FX - 1 && Math.abs(z) < FZ - 1) return { ...at, x, z };
+  }
+  return at;
+}
+/* who: the player, a network id, or nothing for a bot. Gives which of the numbered spots are theirs, and how many shares there are */
+function seat(side, who) {
+  if (!NET.on) return { of: 1, mine: () => true };
+  const cid = who === player ? (NET.host ? 'H' : NET.cid) : who, me = NET.players.find(p => p.cid === cid);
+  const team = NET.players.filter(p => p.side === (me ? me.side : side)), of = Math.max(3, team.length), at = team.indexOf(me);
+  return { of, mine: i => me ? i % of === at : i % of >= team.length };
+}
+const starting = () => performance.now() - (game.regroup || 0) < 1000; /* a match or round is just starting: where the others were last heard of means nothing */
+function unstack() { /* online: you have only just appeared, and so has someone else, in the same place. The host and the bots stay put, and of two joined players the first */
+  if (!NET.client || game.dead > 0 || !game.landed || performance.now() - game.landed.t > 4000 || Math.hypot(player.pos.x - game.landed.x, player.pos.z - game.landed.z) > 0.3) return;
+  const bodies = bodiesBut(player), on = bodies.find(e => nearBody([e], player.pos.x, player.pos.z, 0.7) && Math.abs(e.pos.y - player.pos.y) < 1.5);
+  if (!on || (on.human && on.nid !== 'H' && String(on.nid) > String(NET.cid))) return;
+  const to = stepAside({ x: player.pos.x, z: player.pos.z }, bodies); player.pos.x = to.x; player.pos.z = to.z; Object.assign(game.landed, { x: to.x, z: to.z });
+}
+function teamSpawn(side, who) {
   const end = endOf(side), now = performance.now();
   const foes = (side ? [...(game.dead > 0 ? [] : [player]), ...allies] : enemies).filter(f => f === player || !f.dead);
-  const mates = (side ? enemies : [...(game.dead > 0 ? [] : [player]), ...allies]).filter(m => m === player || !m.dead);
-  const all = spawnSpots(end), held = (x, z) => mates.some(m => Math.hypot(m.pos.x - x, m.pos.z - z) < 2.5); /* held: a team mate is standing there */
+  const mates = (side ? enemies : [...(game.dead > 0 || who === player ? [] : [player]), ...allies]).filter(m => m === player || !m.dead);
+  const bodies = bodiesBut(who).filter(b => !(b.net && starting())), share = seat(side, who), all = spawnSpots(end), held = (x, z) => nearBody(bodies, x, z, 2.5); /* held: someone is standing there */
   let list = all;
   if (game.opening && side === game.attack) { const back = Math.max(...list.map(k => Math.abs(k[2]))); list = list.filter(k => k[0] !== 'forward' && Math.abs(k[2]) >= back - M(2.5)); } /* a round's opening spawn: attackers start right back by their wall */
-  if (list.every(k => held(k[1], k[2]))) list = all.filter(k => k[0] !== 'forward' && !held(k[1], k[2])); /* no room left right at the back: anywhere else in the base */
+  if (list.length < share.of || list.every(k => held(k[1], k[2]))) list = all.filter(k => k[0] !== 'forward' && !held(k[1], k[2])); /* no room left right at the back: anywhere else in the base */
   if (!list.length) list = all;
-  const spots = list.map(([group, x, z, face]) => {
+  const spots = list.map(([group, x, z, face], i) => {
     const at = new THREE.Vector3(x, 0, z), eye = at.clone().setY(1.6);
     let near = 999, seen = false;
     for (const f of foes) {
@@ -6613,15 +6642,12 @@ function teamSpawn(side) {
     const fresh = deaths.some(d => now - d.t < 10000 && Math.hypot(d.x - at.x, d.z - at.z) < 12);
     let score = Math.min(near, 40) - (seen ? 100 : 0) - (taken ? 50 : 0) - (fresh ? 25 : 0) + (mate > 4 && mate < 22 ? 8 : 0) + Math.random() * 6;
     if (group === 'forward' && (seen || near < 24)) score -= 200; /* forward spots only when clearly safe */
-    return { group, x: at.x, z: at.z, face, near, score, taken };
+    return { group, x: at.x, z: at.z, face, near, score, taken, mine: share.mine(i) };
   });
-  /* never inside a team mate: you would start the round looking out from inside their armour */
-  const open = spots.filter(s => !s.taken), pool = (open.length ? open : spots).sort((a, b) => b.score - a.score), pick = pool[Math.floor(Math.random() * Math.min(3, pool.length))];
-  for (let r = 1.5; pick.taken && r < 7; r += 1.5) for (let i = 0; i < 12; i++) { /* every spot is held: stand beside one */
-    const x = pick.x + Math.cos(i / 12 * Math.PI * 2) * r, z = pick.z + Math.sin(i / 12 * Math.PI * 2) * r;
-    if (!mates.some(m => Math.hypot(m.pos.x - x, m.pos.z - z) < 1.4) && !blocked(x, 0, z, 0.6) && !inTrench(x, z, 0.6) && groundAt(x, 0, z, 0.4) < 0.1 && Math.abs(x) < FX - 1 && Math.abs(z) < FZ - 1) return { ...pick, x, z };
-  }
-  return pick;
+  const best = l => Math.max(...l.map(k => k.score)), open = spots.filter(k => !k.taken), own = open.filter(k => k.mine);
+  /* your own share of the spots, unless someone would see you appear there and not elsewhere. When everyone starts at once, always your own */
+  const pool = (own.length && (starting() || best(own) > best(open) - 40) ? own : open.length ? open : spots).sort((a, b) => b.score - a.score);
+  return stepAside(pool[Math.floor(Math.random() * Math.min(3, pool.length))], bodies);
 }
 function spawnBot(kind, name) {
   const spot = teamSpawn(kind === 'red' ? 1 : 0), e = makeEnemy(spot.x, spot.z, kind);
@@ -6632,8 +6658,8 @@ function spawnBot(kind, name) {
   return e;
 }
 function placePlayer() {
-  const spot = teamMode() ? teamSpawn(0) : spawnPlace(0, M(SM ? SD.home : 36), 0);
-  player.pos.set(spot.x, 0, spot.z); player.vy = 0; game.stairs = game.stairsV = 0; player.grounded = true; yaw = spot.face; pitch = 0;
+  const spot = teamMode() ? teamSpawn(0, player) : stepAside(spawnPlace(0, M(SM ? SD.home : 36), 0), bodiesBut(player));
+  player.pos.set(spot.x, 0, spot.z); player.vy = 0; game.stairs = game.stairsV = 0; player.grounded = true; yaw = spot.face; pitch = 0; game.landed = { x: spot.x, z: spot.z, t: performance.now() };
 }
 /* both team modes: your brief spawn protection, and fallen bots coming back on their own side */
 const SPAWN_SAFE = 2; /* seconds of spawn protection, ended early by shooting; none in Breach, where you only live once */
@@ -6673,8 +6699,8 @@ function updateCTF(dt) {
     }
     if (liveFlag(other) && !other.carrier) for (const e of free.slice(0, runners)) e.objective = viaFor(e, other.pos);
     else if (mode === 'oneflag' && liveFlag(own) && atHome(own) && free.length) { /* one defender minds the flag from a few metres off, moving between spots; the rest go hunting */
-      const g = free[0]; if (!g.guard || (g.guardT = (g.guardT || 0) - dt) <= 0) { g.guard = guardPoint(own.home); g.guardT = 5 + Math.random() * 5; }
-      g.objective = g.guard;
+      const g = free[0]; if (!g.post || (g.guardT = (g.guardT || 0) - dt) <= 0) { g.post = guardPoint(own.home); g.guardT = 5 + Math.random() * 5; }
+      g.objective = g.post; /* (not `guard`: that is how far a bot's shield is raised) */
     }
   }
   const near = (a, to, r) => Math.hypot(a.x - to.x, a.z - to.z) < r && Math.abs(a.y - to.y) < 0.9;
@@ -6727,7 +6753,7 @@ const ONE_FLAG = { time: 180, wins: 3 };
 /* round modes online: the host runs the rounds and tells everyone which side attacks; a joined player sees its own team as side 0 */
 const roundSide = () => NET.client ? netSideView(NET.round ? NET.round.attack : (game.roundN - 1) % 2) : (game.roundN - 1) % 2;
 const endsFlip = () => ASYM ? game.attack === 1 : NET.client && NET.mirror; /* Gridlock: the defenders always hold the keep; online, the red team starts at the far end */
-function roundReset() { /* bots go; real players' bodies stay, and their owners respawn themselves */
+function roundReset() { game.regroup = performance.now(); /* bots go; real players' bodies stay, and their owners respawn themselves */
   const keep = e => NET.on && e.net;
   allies.concat(enemies).forEach(e => { if (keep(e)) { if (e.downed > 0) { e.downed = 0; e.g.rotation.x = 0; } clearDownMarker(e); return; } scene.remove(e.g); clearDownMarker(e); });
   allies = allies.filter(keep); enemies = enemies.filter(keep); game.waiting = [];
@@ -7265,7 +7291,7 @@ function reinforce(dt) {
   if (mode !== 'firefight' || !(game.reserve || []).length || botsFrozen || enemies.length >= levelStats(game.level).field || (game.reinT -= dt) > 0) return;
   const eye = chestOf(player), far = ([x, z]) => Math.hypot(x - player.pos.x, z - player.pos.z);
   const hidden = ([x, z]) => { const d = new THREE.Vector3(x, 1.2, z).sub(eye), r = d.length(); return rayWorld(eye, d.normalize(), r) < r - 0.5; };
-  const free = game.foeSpots.filter(([x, z]) => !enemies.some(e => Math.hypot(e.pos.x - x, e.pos.z - z) < 2)).sort((a, b) => far(b) - far(a));
+  const free = game.foeSpots.filter(([x, z]) => !nearBody(bodiesBut(null), x, z, 2)).sort((a, b) => far(b) - far(a));
   const good = free.filter(s => far(s) > REINFORCE.away && hidden(s)), spot = good.length ? good[Math.floor(Math.random() * good.length)] : free[0];
   if (!spot) return;
   enemies.push(makeEnemy(...spot, game.reserve.pop())); game.reinT = REINFORCE.gap;
@@ -8870,7 +8896,7 @@ function hostStart() {
 function netPuppet(nid, s, spawn) {
   let e = NET.ents.get(nid);
   if (!e) {
-    const side = NET.host ? s.side : netSideView(s.side), at = spawn ? teamSpawn(side) : { x: s.x, z: s.z };
+    const side = NET.host ? s.side : netSideView(s.side), at = spawn ? teamSpawn(side, nid) : { x: s.x, z: s.z };
     e = makeEnemy(at.x, at.z, side ? 'red' : 'blue'); e.pos.y = spawn ? 0 : s.y;
     Object.assign(e, { net: NET.host ? nid : true, nid, human: NET.host || !!s.human, name: s.name || 'Player', to: { x: at.x, y: e.pos.y, z: at.z, ry: s.ry || 0 } });
     e.g.rotation.y = s.ry || 0;
@@ -9028,7 +9054,7 @@ function clientData(m) {
     clearInterval(NET.timer); NET.timer = setInterval(clientTick, NET_RATE);
     return;
   }
-  if (m.t === 'snap') return clientSnap(m);
+  if (m.t === 'snap') { clientSnap(m); unstack(); return; }
   if (m.t === 'round') { /* the host started a round: this side's job, and everyone back to their own end */
     if (game.state === 'menu') return;
     NET.round = m; game.wins = NET.mirror ? [m.wins[1], m.wins[0]] : m.wins.slice();
