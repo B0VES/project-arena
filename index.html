@@ -91,8 +91,8 @@ button:hover{background:var(--c);color:var(--ink)}
 #scope svg{display:none;position:absolute;left:50%;top:50%;width:79vmin;height:79vmin;transform:translate(-50%,-50%);fill:none}
 #scope.low::before,#scope.low::after,#scope.low u{display:none}
 #scope.low i{-webkit-mask-image:radial-gradient(circle at center,transparent 0 39.5vmin,#000 40vmin);mask-image:radial-gradient(circle at center,transparent 0 39.5vmin,#000 40vmin)}
-#scope.low b{width:80vmin;height:80vmin;border-width:1.2vmin}
-#scope.cryo b{border-color:#12303f;box-shadow:0 0 0 2px #9fe8ff99,inset 0 0 3vmin #bff1ff80;background:radial-gradient(circle,transparent 62%,#c9f3ff1f 66%,#dff8ff66 71%)}
+#scope.low b{width:80vmin;height:80vmin;border-width:max(2px,.3vmin);box-shadow:inset 0 0 2.2vmin #000b}
+#scope.cryo b{border-color:#1b4152;box-shadow:0 0 0 1px #9fe8ff66,inset 0 0 1.6vmin #bff1ff80;background:radial-gradient(circle,transparent 65%,#c9f3ff1a 68%,#dff8ff4d 71%)}
 #scope.br .br,#scope.cryo .cryo{display:block}
 #medals{left:0;right:0;top:calc(50% - 170px);display:flex;justify-content:center;gap:22px;pointer-events:none}
 .medal{display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:bold;font-size:14px;letter-spacing:2px;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000;white-space:nowrap;animation:medal 2.6s forwards}
@@ -352,15 +352,15 @@ body.touch #carry{top:calc(117px + env(safe-area-inset-top,0px))}body.touch #msg
 .mvpfacts{display:flex;flex-wrap:wrap;gap:6px 24px;margin:10px 0 8px}.mvpfacts span{font:600 11px 'Orbitron',monospace;letter-spacing:1px;color:#b9cbe0}.mvpfacts b{display:block;font:700 24px/1.1 'Oxanium',monospace;letter-spacing:0;color:#fff}
 .mvpinfo small{font:600 12px 'Orbitron',monospace;letter-spacing:.5px;color:#d5eefb}
 .honours{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 14px;text-align:left;text-shadow:none}
-.honour{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#070c1ad9;border-left:3px solid #ffd76a;min-width:0}.honour.me{background:#123a52e6;outline:1px solid #5ef2ff}
-.laurel{flex:none;width:46px;height:46px;color:#ffd76a;filter:drop-shadow(0 0 5px #ffb30080)}#panel.result h4{margin:0;font:700 12px 'Orbitron',monospace;letter-spacing:4px;color:#ffd76a}.honour>span:last-child{min-width:0}.honour i{display:block;font:700 13px 'Orbitron',monospace;color:#ffd76a}.honour b{font:700 15px 'Oxanium',monospace;overflow-wrap:anywhere}.honour small{display:block;font:500 13px 'Oxanium',monospace;color:#cfdbe6}
+.honour,.rhonor{--w:#ffcf4a;--wg:#ffb30080}.silver{--w:#c9d6e6;--wg:#9fc4ff50}.honour{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#070c1ad9;border-left:3px solid var(--w);min-width:0}.honour.me{background:#123a52e6;outline:1px solid #5ef2ff}
+.laurel{flex:none;width:46px;height:46px;color:var(--w);filter:drop-shadow(0 0 5px var(--wg))}#panel.result h4{margin:0;font:700 12px 'Orbitron',monospace;letter-spacing:4px;color:#ffd76a}.honour>span:last-child{min-width:0}.honour i{display:block;font:700 13px 'Orbitron',monospace;color:var(--w)}.honour b{font:700 15px 'Oxanium',monospace;overflow-wrap:anywhere}.honour small{display:block;font:500 13px 'Oxanium',monospace;color:#cfdbe6}
 .mvpmini{font:800 10px 'Orbitron',monospace;letter-spacing:1px;margin-left:8px;padding:2px 5px;background:#ffe45c;color:#1a1300}
 @media (max-width:560px){.mvpfig{width:104px}#panel.result .mvp{gap:10px}.mvpfacts{gap:4px 14px}.mvpfacts b{font-size:19px}.honours .honour{flex-direction:column;align-items:flex-start;gap:4px}.honour{padding:6px}.laurel{width:34px;height:34px}}
 @media (prefers-reduced-motion:reduce){#finale,#finale *{animation:none!important}}
 .endtabs{display:flex;gap:4px;margin:0 0 4px;text-shadow:none}#panel.result .endtabs button{margin:0;min-height:34px;padding:4px 10px;font:700 13px 'Orbitron',monospace;letter-spacing:1px;color:#b9cbe0;background:#0b1020cc;border:0;border-bottom:3px solid #ffffff30;clip-path:none;cursor:pointer}#panel.result .endtabs .endtab{flex:1}#panel.result .endtabs .on{color:#fff;background:#16324de6;border-color:var(--c)}.endtab b{margin-left:5px;padding:1px 6px;background:#ffd76a;color:#1a1300;font-size:12px}
 #panel.result .endtabs .endgo{flex:0 0 44px;width:44px;min-width:0;padding:0;font-size:30px;line-height:.8;color:var(--c)}.endgo.prev::before{content:"\2039"}.endgo.next::before{content:"\203a"}body.pad .endgo{font-size:13px!important}body.pad .prev::before{content:"LB"}body.pad .next::before{content:"RB"}#panel.result .endtabs button:is(:hover,:focus-visible){color:#fff;background:#24517ae6}#panel.result .endtabs button:focus:not(:focus-visible){outline:0}
 .endviews{display:grid}.endview{grid-area:1/1;min-width:0;visibility:hidden}.endview.on{visibility:visible}.endview .endstats table{margin:0}.endview .honours{margin:3px 0 0;gap:5px}.endview .honour{padding:4px 8px}.endview .laurel{width:38px;height:38px}.endview p{margin:10px}.endview .honour>span{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:baseline}.endview .honour i{grid-column:1/-1}.endview .honour b{font-size:14px}
-.rhonor{display:inline-flex;align-items:center;gap:4px;font:600 11px 'Orbitron',monospace;color:#ffd76a}.rhonor .laurel{width:22px;height:22px;filter:none}
+.rhonor{display:inline-flex;align-items:center;gap:4px;font:600 11px 'Orbitron',monospace;color:var(--w)}.rhonor .laurel{width:22px;height:22px;filter:none}
 /* everyone's kills, assists, deaths and OBJ are on screen without scrolling: under the MVP where there is height for it, beside the MVP where there isn't */
 @media (max-height:979px){
 #panel.result{max-width:1120px;padding-top:min(22px,2.5vh)}#panel.result h1{font-size:clamp(28px,min(11vw,11vh),84px);line-height:1.1}#panel.result .why{font-size:clamp(12px,2.4vh,18px);margin:3px 0}#panel.result .final{font-size:clamp(18px,4.2vh,32px);line-height:1.15;margin:3px 0}
@@ -488,7 +488,7 @@ const BOT_AIM = 0.8;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use;
    slide: how often they take a chance to slide, from Veteran up, where they start fighting with tactics;
    gear: how often they take a chance to use equipment (thrust, grapple and the rest), from Regular up */
-const VERSION = 'Beta v0.7.123';
+const VERSION = 'Beta v0.7.126';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3, slide: 0, gear: 0 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45, slide: 0, gear: 0.3 }, /* a small step up from Recruit */
@@ -5325,7 +5325,7 @@ const HONOURS = () => [
   ['Field Medic', 'cross', r => r.rv, 1, n => times(n, 'revive')],
   ['Guardian', 'shield', r => r.ck, 1, n => times(n, 'carrier kill')],
   ['Headhunter', 'target', r => r.hs, 2, n => times(n, 'headshot kill')],
-  ['Rampage', 'flame', r => r.best, 3, n => times(n, 'kill') + ' in one life'],
+  ['Rampage', 'flame', r => r.best, 5, n => times(n, 'kill') + ' in one life'],
   ['Wingman', 'wings', r => r.a, 2, n => times(n, 'assist')],
   ['Heavy Hitter', 'burst', r => r.dmg, 200, n => Math.round(n).toLocaleString('en-US') + ' damage'],
   ['Long Shot', 'scope', r => r.far, 25, n => Math.round(n) + ' m kill'],
@@ -5333,22 +5333,32 @@ const HONOURS = () => [
   ['Up Close', 'fist', r => r.ml, 2, n => times(n, 'melee kill')],
   ['Hard to Kill', 'heart', r => r.k + r.a >= 3 ? -r.d : NaN, -Infinity, n => n ? times(-n, 'death') : 'Never died']
 ];
+/* drawn on a 48 by 48 square, each one centred in the wreath and in its own colours */
 const HONOUR_ICONS = {
-  x2: '<text x="12" y="18" text-anchor="middle" font-family="Oxanium,monospace" font-size="17" font-weight="800">\u00d72</text>',
-  x3: '<text x="12" y="18" text-anchor="middle" font-family="Oxanium,monospace" font-size="17" font-weight="800">\u00d73</text>',
-  x4: '<text x="12" y="18" text-anchor="middle" font-family="Oxanium,monospace" font-size="14" font-weight="800">\u00d74+</text>',
-  hip: '<circle cx="12" cy="12" r="8.500" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M5 19L19 5" stroke="currentColor" stroke-width="2.800"/>',
-  flag: '<path d="M6 3v18M6 4h12l-3 4 3 4H6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>', crown: '<path d="M3 8l5 4 4-7 4 7 5-4-2 11H5z"/>',
-  orb: '<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10" ry="4" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-25 12 12)"/>', bomb: '<circle cx="10.500" cy="14" r="7"/><path d="M15.500 9l3-3M18 3v2M21 6h-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-  cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>', shield: '<path d="M12 2l8 3v7c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V5z"/>',
-  target: '<circle cx="12" cy="12" r="7.500" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.600"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2.200"/>',
-  flame: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.500-7 1.500 1 2 2 2.200 3.500C12 8.500 12.500 5 12 2z"/>', wings: '<path d="M11 8v11C6 18 2 14 1 6c4 2 7 1 10 2zM13 8v11c5-1 9-5 10-13-4 2-7 1-10 2z"/>',
-  burst: '<path d="M12 1l2.500 6.500L21 5l-2.500 6.500L23 15l-6.500.5L16 22l-4-5-4 5-.5-6.500L1 15l4.500-3.500L3 5l6.500 2.500z"/>', scope: '<path d="M2 12h20M12 2v20" stroke="currentColor" stroke-width="1.600"/><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.200"/><circle cx="12" cy="12" r="2"/>',
-  blast: '<circle cx="12" cy="12" r="4.500"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4 4l3 3M17 17l3 3M20 4l-3 3M7 17l-3 3" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>', fist: '<path d="M5 10V6h3V4h4v1h3v1h3v2h2v7l-4 6H8l-4-5v-6z"/>', heart: '<path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7-10 13z"/>'
+  flag: '<g transform="translate(15.32 12.64) scale(0.980)"><path d="M6 4h12l-3 4 3 4H6z" fill="#4db2ff"/><path d="M6 3v18" fill="none" stroke="#e8f1ff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>',
+  crown: '<g transform="translate(10.67 11.05) scale(1.111)"><path d="M3 8l5 4 4-7 4 7 5-4-2 11H5z" fill="#ffe14a"/><circle cx="12" cy="15.5" r="1.9" fill="#ff4d6d"/><circle cx="7.6" cy="15.8" r="1.2" fill="#4db2ff"/><circle cx="16.4" cy="15.8" r="1.2" fill="#4db2ff"/></g>',
+  orb: '<g transform="translate(11.26 11.66) scale(1.062)"><circle cx="12" cy="12" r="5" fill="#c36bff"/><circle cx="10.4" cy="10.4" r="1.5" fill="#f0dcff"/><ellipse cx="12" cy="12" rx="10" ry="4" fill="none" stroke="#e3b8ff" stroke-width="1.800" transform="rotate(-25 12 12)"/></g>',
+  bomb: '<g transform="translate(11.03 12.67) scale(0.968)"><circle cx="10" cy="14.5" r="7.7" fill="#c3d0e2"/><circle cx="10" cy="14.5" r="6.3" fill="#39465f"/><circle cx="7.5" cy="12" r="1.7" fill="#a9b9d0"/><rect x="-2.300" y="-1.700" width="4.600" height="3.400" rx=".7" fill="#c3d0e2" transform="translate(15.400 9.100) rotate(45)"/><path d="M16.300 8.200c1-1.700 2.200-2 3.400-1.700" fill="none" stroke="#e0b27a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M20.600 2l.9 2.500 2.500-.6-1.500 2.100 2 1.700-2.600.3.1 2.700-1.700-2-2 1.700.5-2.600-2.500-.8 2.400-1.100-.9-2.400 2.200 1.300z" fill="#ffb52e"/><circle cx="20.7" cy="6.3" r="1.2" fill="#fff3b0"/></g>',
+  x4: '<g transform="translate(8.05 11.35) scale(1.074)"><text x="12" y="18" text-anchor="middle" font-family="Oxanium" font-size="17" font-weight="800" fill="#ff6aa8">\u00d7<tspan fill="none">3</tspan></text><path fill-rule="evenodd" fill="#ff6aa8" d="M16.900 6.300H19.900V11.900H21.600V13.900H19.900V18H17.500V13.900H12.300V12ZM17.500 8.700L15 11.900H17.500Z"/><path d="M24.100 6.300v4.600M21.800 8.600h4.600" fill="none" stroke="#ff6aa8" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" style="stroke-linecap:butt"/></g>',
+  hip: '<g transform="translate(12.26 12.66) scale(0.978)"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#ff6bd6" stroke-width="2.4"/><path d="M5 19L19 5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/></g>',
+  x3: '<g transform="translate(10.97 11.37) scale(1.074)"><text x="12" y="18" text-anchor="middle" font-family="Oxanium" font-size="17" font-weight="800" fill="#ff7a3d">\u00d73</text></g>',
+  x2: '<g transform="translate(10.97 11.37) scale(1.074)"><text x="12" y="18" text-anchor="middle" font-family="Oxanium" font-size="17" font-weight="800" fill="#ffd23d">\u00d72</text></g>',
+  cross: '<g transform="translate(11.67 12.07) scale(1.028)"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#ff5c86"/></g>',
+  shield: '<g transform="translate(11.72 12.12) scale(1.024)"><path d="M12 2l8 3v7c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V5z" fill="#3f9bff"/><path d="M12 5l5 2v5c0 3.300-2.200 5.700-5 7z" fill="#a5d3ff"/></g>',
+  target: '<g transform="translate(13.60 14.00) scale(0.867)"><circle cx="12" cy="12" r="7.5" fill="none" stroke="#ff4d5e" stroke-width="2.2"/><circle cx="12" cy="12" r="2.6" fill="#fff"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" fill="none" stroke="#ff4d5e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g>',
+  flame: '<g transform="translate(10.61 12.10) scale(1.116)"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.500-7 1.500 1 2 2 2.200 3.500C12 8.500 12.500 5 12 2z" fill="#ff7a1f"/><path d="M12 11c.6 2 2.800 2.800 2.800 5.200a2.800 2.800 0 0 1-5.600 0c0-2 1.600-2.600 2.800-5.200z" fill="#ffe14a"/></g>',
+  wings: '<g transform="translate(12.47 14.25) scale(0.961)"><g transform="translate(12 0) scale(1 1)"><path d="M2.600 17.500V10.200C4.200 6.200 7.600 4 12.200 3.600c.1 2.300-.6 3.900-1.700 5 .3 1.900-.7 3.400-2.200 4.100.1 1.700-1.100 2.900-2.700 3.200-.7 1-1.700 1.500-3 1.600z" fill="#38e39a"/><path d="M4 11.700C5.700 9.600 7.900 8.700 10.500 8.600M4.200 14.600c1.200-1.200 2.500-1.800 4.100-1.900" fill="none" stroke="#0c5a3d" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(12 0) scale(-1 1)"><path d="M2.600 17.500V10.200C4.200 6.200 7.600 4 12.200 3.600c.1 2.300-.6 3.900-1.700 5 .3 1.900-.7 3.400-2.200 4.100.1 1.700-1.100 2.900-2.700 3.200-.7 1-1.700 1.500-3 1.600z" fill="#5dffb0"/><path d="M4 11.700C5.700 9.600 7.900 8.700 10.500 8.600M4.200 14.600c1.200-1.200 2.500-1.800 4.100-1.900" fill="none" stroke="#0c5a3d" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g><circle cx="12" cy="13" r="2.3" fill="#f2fff9"/></g>',
+  burst: '<g transform="translate(13.95 14.30) scale(0.838)"><g transform="translate(1.5 3.5)"><path d="M0 8.600C0 4.600 1.300 1.700 3 0c1.700 1.700 3 4.600 3 8.600z" fill="#ff8a4a"/><rect y="9.400" width="6" height="7.400" fill="#ffd23d"/><rect x="1" y="9.400" width="1.500" height="7.400" fill="#fff0a8"/><rect x="-.4" y="17.600" width="6.800" height="2" rx=".5" fill="#e0a21f"/></g><g transform="translate(9 1)"><path d="M0 8.600C0 4.600 1.300 1.700 3 0c1.700 1.700 3 4.600 3 8.600z" fill="#ff8a4a"/><rect y="9.400" width="6" height="7.400" fill="#ffd23d"/><rect x="1" y="9.400" width="1.500" height="7.400" fill="#fff0a8"/><rect x="-.4" y="17.600" width="6.800" height="2" rx=".5" fill="#e0a21f"/></g><g transform="translate(16.5 3.5)"><path d="M0 8.600C0 4.600 1.300 1.700 3 0c1.700 1.700 3 4.600 3 8.600z" fill="#ff8a4a"/><rect y="9.400" width="6" height="7.400" fill="#ffd23d"/><rect x="1" y="9.400" width="1.500" height="7.400" fill="#fff0a8"/><rect x="-.4" y="17.600" width="6.800" height="2" rx=".5" fill="#e0a21f"/></g></g>',
+  scope: '<g transform="translate(12.61 13.01) scale(0.949)"><path d="M2 12h20M12 2v20" fill="none" stroke="#5ef2ff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="12" r="9" fill="none" stroke="#5ef2ff" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" fill="#ff4d5e"/></g>',
+  blast: '<g transform="translate(12.41 12.57) scale(0.966)"><circle cx="6" cy="9.5" r="4.6" fill="#ff5a2e"/><circle cx="18" cy="9.5" r="4.6" fill="#ff5a2e"/><circle cx="9.2" cy="6.3" r="4.6" fill="#ff5a2e"/><circle cx="14.8" cy="6.3" r="4.6" fill="#ff5a2e"/><rect x="5" y="7" width="14" height="7.1" rx="2" fill="#ff5a2e"/><path d="M9 13h6l.6 4.200 2 1.300H6.400l2-1.300z" fill="#ff5a2e"/><circle cx="6.2" cy="20.2" r="2.5" fill="#ff5a2e"/><circle cx="17.8" cy="20.2" r="2.5" fill="#ff5a2e"/><circle cx="12" cy="20" r="2.8" fill="#ff5a2e"/><circle cx="6" cy="9.5" r="2.8999999999999995" fill="#ffb02e"/><circle cx="18" cy="9.5" r="2.8999999999999995" fill="#ffb02e"/><circle cx="9.2" cy="6.3" r="2.8999999999999995" fill="#ffb02e"/><circle cx="14.8" cy="6.3" r="2.8999999999999995" fill="#ffb02e"/><rect x="6.7" y="7.85" width="10.6" height="4.55" rx="2" fill="#ffb02e"/><path d="M10.800 11h2.400l.5 6.200 1.800 3.400H8.500l1.800-3.400z" fill="#ffb02e"/><circle cx="9.3" cy="7.2" r="1.5" fill="#fff0a8"/><circle cx="13.6" cy="6.2" r="1.9" fill="#fff0a8"/></g>',
+  fist: '<g transform="translate(11.30 10.78) scale(1.050)"><path d="M7.500 15h9.500v6.500a1 1 0 0 1-1 1H8.500a1 1 0 0 1-1-1z" fill="#8a63e6"/><rect x="3.500" y="8" width="17" height="10" rx="3.500" fill="#b18cff"/><rect x="3.5" y="4.3" width="4.250" height="9.200" rx="2" fill="#c9adff" stroke="#2c1d57" stroke-width=".9"/><rect x="7.75" y="3" width="4.250" height="9.200" rx="2" fill="#c9adff" stroke="#2c1d57" stroke-width=".9"/><rect x="12" y="3" width="4.250" height="9.200" rx="2" fill="#c9adff" stroke="#2c1d57" stroke-width=".9"/><rect x="16.25" y="4.3" width="4.250" height="9.200" rx="2" fill="#c9adff" stroke="#2c1d57" stroke-width=".9"/><rect x="3.200" y="11.600" width="11.500" height="4.600" rx="2.300" fill="#c9adff" stroke="#2c1d57" stroke-width="1"/></g>',
+  heart: '<g transform="translate(12.36 13.16) scale(0.970)"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7-10 13z" fill="#ff4d6d"/><circle cx="7" cy="7.6" r="1.7" fill="#ffc2cd"/></g>'
 };
-/* honors are gold: the picture inside a laurel wreath. The medals won while playing are the coloured hexagons (badge), so the two never look alike */
+const GOLD = new Set(['flag', 'crown', 'orb', 'bomb', 'x4', 'x3', 'flame']); /* these win the match or are hard to do; the rest have a silver wreath */
+const wreath = icon => GOLD.has(icon) ? '' : ' silver';
+/* honors are a picture inside a gold or silver laurel wreath. The medals won while playing are the coloured hexagons (badge), so the two never look alike */
 const LAUREL = [1, -1].map(way => [0, 1, 2, 3, 4, 5].map(i => { const a = (152 - i * 25) * Math.PI / 180, x = 24 + way * 20 * Math.sin(a), y = 24 - 20 * Math.cos(a); return '<ellipse cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="2.100" ry="5" transform="rotate(' + (way * (152 - i * 25 + 62)).toFixed(0) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"/>'; }).join('')).join('');
-const honourIcon = icon => '<svg class="laurel" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">' + LAUREL + '<svg x="13" y="12" width="22" height="22" viewBox="0 0 24 24">' + HONOUR_ICONS[icon] + '</svg></svg>';
+const honourIcon = icon => '<svg class="laurel" viewBox="0 0 48 48" aria-hidden="true"><g fill="currentColor">' + LAUREL + '</g>' + HONOUR_ICONS[icon] + '</svg>';
 function honours(winners) { /* winners: the side that won. Returns the MVP's row and every honor earned */
   const rows = [...stats.values()].map(r => ({ r, pts: matchPoints(r) })).sort((a, b) => b.pts - a.pts || (b.r.side === winners) - (a.r.side === winners) || a.r.d - b.r.d);
   const list = HONOURS().map(([name, icon, by, least, say]) => {
@@ -5360,11 +5370,11 @@ function honours(winners) { /* winners: the side that won. Returns the MVP's row
   return { mvp, second: mvp && rows[1] && rows[1].pts > 0 ? rows[1] : null, list };
 }
 /* the MVP's card shows three honors at most, the hardest to earn first */
-const BEST_FIRST = ['Flag Runner', 'Hill King', 'Orb Keeper', 'Bomb Expert', 'Overkiller', 'No-Scope Ace', 'Triple Threat', 'Rampage', 'Double Trouble', 'Headhunter', 'Field Medic', 'Guardian', 'Long Shot', 'Blast Master', 'Up Close', 'Heavy Hitter', 'Wingman', 'Hard to Kill'];
+const BEST_FIRST = ['Flag Runner', 'Hill King', 'Orb Keeper', 'Bomb Expert', 'Overkiller', 'Triple Threat', 'Rampage', 'No-Scope Ace', 'Double Trouble', 'Headhunter', 'Field Medic', 'Guardian', 'Long Shot', 'Blast Master', 'Up Close', 'Heavy Hitter', 'Wingman', 'Hard to Kill'];
 const bestFirst = (a, b) => BEST_FIRST.indexOf(a.name) - BEST_FIRST.indexOf(b.name);
 const mineRow = r => r.name === nameOf(player);
 const honourName = r => '<b class="' + (r.side ? 'r' : 'b') + '">' + esc(r.name) + '</b>';
-const honourTile = (m, name) => '<div class="honour' + (name && mineRow(m.r) ? ' me' : '') + '">' + honourIcon(m.icon) + '<span><i>' + m.name + '</i>' + name + '<small>' + m.text + '</small></span></div>';
+const honourTile = (m, name) => '<div class="honour' + wreath(m.icon) + (name && mineRow(m.r) ? ' me' : '') + '">' + honourIcon(m.icon) + '<span><i>' + m.name + '</i>' + name + '<small>' + m.text + '</small></span></div>';
 const shownHonors = (h, r) => h.list.filter(m => m.r === r).sort(bestFirst).slice(0, 3); /* at most three beside a name */
 function honoursHtml(h) { /* the MVP and the runner-up */
   if (!h.mvp) return '';
@@ -5373,7 +5383,7 @@ function honoursHtml(h) { /* the MVP and the runner-up */
   const best = shownHonors(h, r);
   return '<div class="mvp ' + (r.side ? 'red' : 'blue') + (mineRow(r) && r.name !== 'You' ? ' me' : '') + '"><div class="mvpfig"></div><div class="mvpinfo"><span class="mvptag">MVP</span><div class="mvpname">' + esc(r.name) + '</div><div class="mvppts"><b>' + h.mvp.pts.toLocaleString('en-US') + '</b> points</div><div class="mvpfacts">' +
     facts.map(([n, l]) => '<span><b>' + n + '</b>' + l + '</span>').join('') + '</div>' + (gun ? '<small>Weapon of choice: ' + esc({ BLAST: 'EXPLOSIVES' }[gun[0]] || gun[0]) + '</small>' : '') + '</div>' + (best.length ? '<div class="mvpmedals"><h4>HONORS</h4>' + best.map(m => honourTile(m, '')).join('') + '</div>' : '') + '</div>' +
-    (two ? '<div class="runnerup ' + (two.r.side ? 'red' : 'blue') + (mineRow(two.r) ? ' me' : '') + '"><i>Runner-up</i>' + honourName(two.r) + '<span>' + two.pts.toLocaleString('en-US') + ' points</span><span>' + times(two.r.k, 'kill') + ', ' + times(two.r.a, 'assist') + ', ' + times(two.r.d, 'death') + '</span>' + shownHonors(h, two.r).map(m => '<span class="rhonor" title="' + m.text + '">' + honourIcon(m.icon) + m.name + '</span>').join('') + '</div>' : '');
+    (two ? '<div class="runnerup ' + (two.r.side ? 'red' : 'blue') + (mineRow(two.r) ? ' me' : '') + '"><i>Runner-up</i>' + honourName(two.r) + '<span>' + two.pts.toLocaleString('en-US') + ' points</span><span>' + times(two.r.k, 'kill') + ', ' + times(two.r.a, 'assist') + ', ' + times(two.r.d, 'death') + '</span>' + shownHonors(h, two.r).map(m => '<span class="rhonor' + wreath(m.icon) + '" title="' + m.text + '">' + honourIcon(m.icon) + m.name + '</span>').join('') + '</div>' : '');
 }
 /* under (or beside) the MVP, one at a time: the scoreboard, or every honor that isn't up there already, yours first */
 function endTabs(h, board) {
@@ -9087,13 +9097,13 @@ function xbowDrops() {
 }
 /* what is etched on the low-zoom scopes. The middle is left clear for the reticle */
 {
-  const both = (d, w, c, o = 1) => '<path d="' + d + '" stroke="#04070fb0" stroke-width="' + (w + 0.7) + '"/><path d="' + d + '" stroke="' + c + '" stroke-width="' + w + '" opacity="' + o + '"/>';
+  const both = (d, w, c, o = 1) => '<path d="' + d + '" stroke="#04070fb0" stroke-width="' + (w + 0.4) + '"/><path d="' + d + '" stroke="' + c + '" stroke-width="' + w + '" opacity="' + o + '"/>';
   const turned = (d, by) => by.map(a => '<g transform="rotate(' + a + ')">' + d + '</g>').join('');
   /* burst rifle: heavy posts, fine lines with range ticks, and orange arcs in threes like its reticle */
-  $('scope').querySelector('.br').innerHTML = turned('<path d="M0 98V66" stroke="#070a12" stroke-width="2.6"/><path d="M0 66V17" stroke="#070a12" stroke-width=".5"/><path d="M-3.500 28H3.500M-2.500 40H2.500M-3.500 52H3.500" stroke="#070a12" stroke-width=".5"/>', [0, 90, 270])
-    + turned(both('M-34 -86A92.500 92.500 0 0 1 34 -86', 1, '#ffa23d', 0.95), [0, 120, 240]);
+  $('scope').querySelector('.br').innerHTML = turned('<path d="M0 99V72" stroke="#070a12" stroke-width="1.2"/><path d="M0 72V17" stroke="#070a12" stroke-width=".5"/><path d="M-3.500 28H3.500M-2.500 40H2.500M-3.500 52H3.500" stroke="#070a12" stroke-width=".5"/>', [0, 90, 270])
+    + turned(both('M-34 -86A92.500 92.500 0 0 1 34 -86', 0.5, '#ffa23d', 0.95), [0, 120, 240]);
   /* cryo repeater: six frost crystals growing in from the rim, and short ice-blue ticks round the middle */
-  $('scope').querySelector('.cryo').innerHTML = turned(both('M0 -97V-68M0 -90L-7 -97M0 -90L7 -97M0 -82L-6.500 -88.500M0 -82L6.500 -88.500M0 -75L-4 -79M0 -75L4 -79', 0.8, '#c9f3ff') + both('M0 -34V-24', 0.7, '#9fe8ff'), [0, 60, 120, 180, 240, 300]);
+  $('scope').querySelector('.cryo').innerHTML = turned(both('M0 -99V-84M0 -94L-3.500 -97.500M0 -94L3.500 -97.500M0 -89L-2.500 -91.500M0 -89L2.500 -91.500', 0.4, '#c9f3ff') + both('M0 -31V-25', 0.4, '#9fe8ff'), [0, 60, 120, 180, 240, 300]);
 }
 let reticleKey = '';
 const RETICLE_BLOOM = 2.5; /* firing scatter is drawn at two and a half times its size, or it is too small to notice */
