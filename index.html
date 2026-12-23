@@ -488,7 +488,7 @@ const BOT_AIM = 0.8;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use;
    slide: how often they take a chance to slide, from Veteran up, where they start fighting with tactics;
    gear: how often they take a chance to use equipment (thrust, grapple and the rest), from Regular up */
-const VERSION = 'Beta v0.7.122';
+const VERSION = 'Beta v0.7.123';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3, slide: 0, gear: 0 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45, slide: 0, gear: 0.3 }, /* a small step up from Recruit */
@@ -5319,7 +5319,7 @@ const HONOURS = () => [
   ...(OBJ_MEDALS[mode] ? [[OBJ_MEDALS[mode][0], OBJ_MEDALS[mode][1], r => r.o, OBJ_MEDALS[mode][2], OBJ_MEDALS[mode][3]]] : []),
   /* the most of a medal won while playing. Headshots, assists and kill streaks have theirs below */
   ['No-Scope Ace', 'hip', r => r.ns, 2, n => times(n, 'no-scope kill')],
-  ['Overkill', 'x4', r => r.m4, 1, n => times(n, 'quad kill or better', 'quad kills or better')],
+  ['Overkiller', 'x4', r => r.m4, 1, n => times(n, 'quad kill or better', 'quad kills or better')],
   ['Triple Threat', 'x3', r => r.m3, 2, n => times(n, 'triple kill')],
   ['Double Trouble', 'x2', r => r.m2, 3, n => times(n, 'double kill')],
   ['Field Medic', 'cross', r => r.rv, 1, n => times(n, 'revive')],
@@ -5360,7 +5360,7 @@ function honours(winners) { /* winners: the side that won. Returns the MVP's row
   return { mvp, second: mvp && rows[1] && rows[1].pts > 0 ? rows[1] : null, list };
 }
 /* the MVP's card shows three honors at most, the hardest to earn first */
-const BEST_FIRST = ['Flag Runner', 'Hill King', 'Orb Keeper', 'Bomb Expert', 'Overkill', 'No-Scope Ace', 'Triple Threat', 'Rampage', 'Double Trouble', 'Headhunter', 'Field Medic', 'Guardian', 'Long Shot', 'Blast Master', 'Up Close', 'Heavy Hitter', 'Wingman', 'Hard to Kill'];
+const BEST_FIRST = ['Flag Runner', 'Hill King', 'Orb Keeper', 'Bomb Expert', 'Overkiller', 'No-Scope Ace', 'Triple Threat', 'Rampage', 'Double Trouble', 'Headhunter', 'Field Medic', 'Guardian', 'Long Shot', 'Blast Master', 'Up Close', 'Heavy Hitter', 'Wingman', 'Hard to Kill'];
 const bestFirst = (a, b) => BEST_FIRST.indexOf(a.name) - BEST_FIRST.indexOf(b.name);
 const mineRow = r => r.name === nameOf(player);
 const honourName = r => '<b class="' + (r.side ? 'r' : 'b') + '">' + esc(r.name) + '</b>';
