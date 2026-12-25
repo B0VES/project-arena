@@ -78,6 +78,8 @@ button:hover{background:var(--c);color:var(--ink)}
 #carry{top:16%;left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 14px;background:#7a1620d9;border:2px solid var(--r);color:#fff;font-size:15px;letter-spacing:1px}
 #rebuy{position:fixed;left:50%;top:66%;transform:translateX(-50%);z-index:6;padding:9px 20px;border:2px solid #7dff9b;border-radius:6px;background:rgba(4,20,14,.78);color:#7dff9b;font:700 17px 'Orbitron',monospace;text-align:center;white-space:nowrap;cursor:pointer;touch-action:manipulation}#rebuy[hidden]{display:none}#rebuy small{display:block;margin-top:3px;font-size:12px;font-weight:400;color:#d6ffe2}
 #use{top:58%;width:100%;text-align:center;font-size:16px;color:#5dff9b}
+body.touch #use{left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 440px - 2*max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));font-size:13px;line-height:1.35;text-wrap:balance}
+body.touch.playing #msg{font-size:12px;letter-spacing:1px} /* between the thumbs: it never reaches the buttons */
 #scope{inset:0}
 /* outside the lens: the same view, dimmed and out of focus */
 #scope i{position:absolute;inset:0;background:#04071299;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
@@ -208,7 +210,7 @@ body.glitch #visor{background:repeating-linear-gradient(0deg,rgba(255,60,80,.09)
 /* touch screens: stick on the left, buttons on the right, drag anywhere else to look */
 #touchpad{position:fixed;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);z-index:4;display:none;touch-action:none}
 body.touch.playing #touchpad{display:block}
-.tb{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#0b102066;border:2px solid #5ef2ff88;color:#dff;font-size:10px;font-weight:bold;letter-spacing:1px;box-sizing:border-box;text-shadow:0 1px 2px #000}
+.tb{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#0b102066;border:2px solid #5ef2ff88;color:#dff;font-size:10px;font-weight:bold;letter-spacing:1px;box-sizing:border-box;text-shadow:0 1px 2px #000;text-align:center;line-height:1.15}
 .tb.on{background:#5ef2ff55;border-color:#fff}
 #t-fire{width:76px;height:76px;right:14px;bottom:82px;border-color:#ff4d6dcc;font-size:13px}
 #t-jump{width:60px;height:60px;right:22px;bottom:12px}
@@ -419,7 +421,7 @@ body.touch #carry{top:calc(117px + env(safe-area-inset-top,0px))}body.touch #msg
 <div class="hud" id="ammo">
   <svg id="icon0" viewBox="0 0 120 44" aria-label="Pulse rifle"><path fill="#fff" d="M4 14h20l6-6h48v6h38v7H82l-4 7H62l-6 14H44l4-14H30l-8 8H4z"/><rect x="36" y="13" width="36" height="5" fill="#5ef2ff"/></svg>
   <svg id="icon1" viewBox="0 0 120 44" aria-label="Sidearm" style="display:none"><path fill="#fff" d="M44 10h62v12H78l-3 6H66l-5 14H47l6-20h-9z"/><rect x="60" y="14" width="30" height="4" fill="#e8ff3a"/></svg>
-  <svg id="icon2" viewBox="0 0 120 44" aria-label="Burst rifle" style="display:none"><path fill="#fff" d="M4 16h30v-6h40v6h42v6H84l-4 6H66l-4 14H52l3-14H36l-4 12H18l2-12H4z"/><rect x="40" y="3" width="28" height="5" fill="#ffa23d"/></svg>
+  <svg id="icon2" viewBox="0 0 120 44" aria-label="Burst rifle" style="display:none"><path fill="#fff" d="M4 14l8-4h62l8 4h20v3h14v6h-14v3H80l-4 3H62l-5 12H46l4-12H38v13H24V29l-14 3H4z"/><rect x="46" y="2" width="28" height="5" fill="#ffa23d"/></svg>
   <svg id="icon3" viewBox="0 0 120 44" aria-label="Pump shotgun" style="display:none"><path fill="#fff" d="M2 18l26-6h88v6H62v4h-6l-8 4-10 14H28l6-12-32 6z"/><rect x="70" y="21" width="30" height="7" fill="#ff4d6d"/></svg>
   <svg id="icon4" viewBox="0 0 120 44" aria-label="Sniper rifle" style="display:none"><path fill="#fff" d="M2 20l24-4h40v-2h52v4H70v6H56l-3 12h-8l2-12H36l-8 6H6z"/><rect x="34" y="6" width="34" height="6" fill="#5dff9b"/></svg>
   <svg id="icon5" viewBox="0 0 120 44" aria-label="Rocket launcher" style="display:none"><path fill="#fff" d="M6 10h14v4h82v-4h14v22h-14v-4H62l-4 12h-9l2-12H20v4H6z"/><rect x="44" y="4" width="18" height="7" fill="#ffa23d"/><rect x="24" y="19" width="74" height="5" fill="#ff4d4d"/></svg>
@@ -475,7 +477,7 @@ const WEAPONS = [
   /* a lightning bolt that jumps from whoever it hits to every opponent close by them, at reduced damage */
   { name: 'VOLT CASTER', auto: false, mag: 10, reserve: 40, damage: 40, fireDelay: 0.45, reload: 1.7, jam: 0.7, spread: 0.007, near: 12, far: 35, floor: 0.35, /* full damage to 12 m, 35% from 35 m */ tone: 700, zoom: 1.3, chain: true }
 ];
-const PULSE = 0, SIDEARM = 1, BURST = 2, SNIPER = 4, ROCKET = 5, ENERGY = 6, XBOW = 7, CINDER = 8, CRYO = 9, VOLT = 10;
+const PULSE = 0, SIDEARM = 1, BURST = 2, SHOTGUN = 3, SNIPER = 4, ROCKET = 5, ENERGY = 6, XBOW = 7, CINDER = 8, CRYO = 9, VOLT = 10;
 /* burning: dps for time seconds, refreshed by each touch; fire patches last patch seconds over patchR metres.
    frost: each stack slows by slow, max stacks freeze for freeze seconds; stacks start fading hold seconds after the last hit, one every fade seconds.
    chain: the bolt jumps radius metres from whoever it hits, at share of the damage */
@@ -496,7 +498,7 @@ const BOT_AIM = 0.8;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use;
    slide: how often they take a chance to slide, from Veteran up, where they start fighting with tactics;
    gear: how often they take a chance to use equipment (thrust, grapple and the rest), from Regular up */
-const VERSION = 'Beta v0.7.147';
+const VERSION = 'Beta v0.7.148';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3, slide: 0, gear: 0 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45, slide: 0, gear: 0.3 }, /* a small step up from Recruit */
@@ -567,6 +569,58 @@ if (RW) Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 44, bottom
 const mat = (c, extra) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, extra));
 const glassy = m => { m.userData.glass = true; return m; }; /* marks a material as glass: shots crack it */
 function mesh(geo, m, x, y, z, parent) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); (parent || scene).add(o); return o; }
+/* ---------- models made outside the game. Each has a folder in models/: shape.json (its parts, each a gzipped list of points stored as steps
+   from one to the next) and webp pictures (color, bumps, surface). If one can't be fetched the game builds its own simpler version instead ---------- */
+async function unpackPart({ v, i, geo }) { /* v points, i corners */
+  const raw = new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(geo), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); let at = 0;
+  const steps = (n, count, out) => { for (let k = 0; k < n; k++) { let was = 0; for (let j = 0; j < count; j++) { const z = raw[at + j] | raw[at + count + j] << 8; was += (z >> 1) ^ -(z & 1); out[j * n + k] = was; } at += count * 2; } return out; };
+  const pos = Float32Array.from(steps(3, v, new Int16Array(v * 3)), x => x / 16000), nor = new Int8Array(v * 3); for (let k = 0; k < 3; k++) { let was = 0; for (let j = 0; j < v; j++) nor[j * 3 + k] = was += raw[at + j]; at += v; }
+  const uv = steps(2, v, new Uint16Array(v * 2)), index = steps(1, i, new Uint16Array(i)), g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(nor, x => x / 127), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); g.setIndex(new THREE.BufferAttribute(index, 1));
+  if (at < raw.length) { const tint = new THREE.Color(), col = new Float32Array(v * 3); for (let j = 0; j < v; j++) tint.setRGB(raw[at + j * 3] / 255, raw[at + j * 3 + 1] / 255, raw[at + j * 3 + 2] / 255, THREE.SRGBColorSpace).toArray(col, j * 3); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+  return g;
+}
+/* kept in the browser once downloaded, so switching maps, which reloads the page, doesn't fetch them all again */
+const MODEL_STORE = 'arena-models-a6ab11a5e0', modelStore = Promise.race([new Promise(r => setTimeout(r, 1500, null)), (async () => {
+  try { for (const k of await caches.keys()) if (k.startsWith('arena-models-') && k !== MODEL_STORE) await caches.delete(k); return await caches.open(MODEL_STORE); } catch (e) { return null; }
+})()]);
+const modelFile = async (path, signal) => {
+  const store = await modelStore, had = store && await store.match('models/' + path).catch(() => null); if (had) return had;
+  const r = await fetch('models/' + path, { signal }); if (!r.ok) throw new Error(path + ' ' + r.status); if (store) store.put('models/' + path, r.clone()).catch(() => {}); return r;
+};
+const picturesDue = []; /* every model picture asked for, so we can tell when they have all arrived */
+/* models only some maps use, by map */
+const MAP_MODELS = { 1: ['car/shape.json', 'car/color.webp', 'car/bumps.webp', 'car/surface.webp'] };
+let preloaded = false;
+async function preloadMaps() { /* the other maps' models, one file at a time, ready for whichever map is next */
+  if (preloaded) return; preloaded = true; await artLoaded;
+  for (const k in MAP_MODELS) if (+k !== MAP_ID) for (const f of MAP_MODELS[k]) await modelFile(f).then(r => r.arrayBuffer()).catch(() => {});
+}
+/* a picture that fills itself in once it arrives; `ready` settles when it has */
+function modelPicture(path, colour, signal) {
+  const t = new THREE.Texture(); t.flipY = false; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = COARSE ? 2 : 8;
+  t.ready = (async () => { const url = URL.createObjectURL(await (await modelFile(path, signal)).blob()), im = new Image(); im.src = url; try { await im.decode(); } finally { URL.revokeObjectURL(url); } t.image = im; t.needsUpdate = true; })();
+  t.ready.catch(e => console.warn('model picture missing:', e.message)); picturesDue.push(t.ready); return t;
+}
+/* -> { color, <part>: geometry, ... }, or null. Gives up after 30 s, so wait for it before the long work of building a map: that would use up the time */
+async function loadModel(name) {
+  const late = AbortSignal.timeout(30000); try { const color = modelPicture(name + '/color.webp', true, late), shape = await (await modelFile(name + '/shape.json', late)).json(), m = { color, name }; for (const k in shape) m[k] = shape[k].geo ? await unpackPart(shape[k]) : shape[k]; await color.ready; return m; }
+  catch (e) { console.warn('using the built-in', name + ':', e.message); return null; }
+}
+/* one folder a gun, in the order of WEAPONS; the burst rifle has its own code */
+const GEAR_KINDS = ['frag', 'smoke', 'emp', 'thrust', 'trap', 'grapple', 'shield', 'cover', 'revive', 'health', 'ammo'], gearLoading = Promise.all(GEAR_KINDS.map(k => loadModel('gear-' + k)));
+const [RIFLE, CAR, ...GUN_MODELS] = await Promise.all([loadModel('burst-rifle'), ASYM ? loadModel('car') : null, ...['pulse-rifle', 'sidearm', null, 'shotgun', 'sniper-rifle', 'rocket-launcher', 'energy-pistol', 'arc-crossbow', 'cinder-projector', 'cryo-repeater', 'volt-caster'].map(n => n && loadModel(n))]); /* the car is only on Gridlock */
+/* grenades and equipment: kind -> { body, look }. `facing` and `glow` are as for the guns */
+const GEAR_MODELS = {};
+(await gearLoading).forEach((G, i) => {
+  if (!G) return; const kind = GEAR_KINDS[i], pic = (f, colour) => modelPicture(G.name + '/' + f + '.webp', colour);
+  const look = COARSE ? new THREE.MeshLambertMaterial({ map: G.color }) : new THREE.MeshStandardMaterial({ map: G.color, normalMap: pic('facing'), normalMapType: THREE.ObjectSpaceNormalMap, envMapIntensity: 0.6, roughness: 1, metalness: 0.85 });
+  if (!COARSE) look.roughnessMap = look.metalnessMap = pic('surface');
+  if (kind !== 'smoke') { look.emissive = new THREE.Color(0xffffff); look.emissiveMap = pic('glow', true); look.emissiveIntensity = kind === 'frag' ? 1.3 : 0.8; }
+  G.body.computeBoundingBox(); GEAR_MODELS[kind] = { body: G.body, look };
+});
+/* one of them, `size` times its own size, or null if its files didn't arrive */
+function gearMesh(kind, parent, size = 1, x = 0, y = 0, z = 0) { const G = GEAR_MODELS[kind]; if (!G) return null; const m = mesh(G.body, G.look, x, y, z, parent); m.scale.setScalar(size); return m; }
 const boxGeo = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 /* a box with rounded edges and corners, smoothly shaded: for people and guns, so they don't look like stacked blocks.
    k: how round, as a share of the thinnest side (0.5 is as round as it gets) */
@@ -1070,6 +1124,16 @@ const wallRibs = (wx, wz, out) => {
 };
 /* crates that stand at an angle: as they are drawn, for keeping bodies out of their corners (see keepOut) */
 const turnedBoxes = [];
+/* shotBoxes: turned boxes that stop shots exactly where they are drawn. tyres: rubber, which shows no bullet marks */
+const shotBoxes = [], tyres = [];
+const onTyre = p => tyres.some(t => { const x = p.x - t.at.x, z = p.z - t.at.z; return Math.hypot(x * t.c - z * t.s, p.y - t.at.y) < t.r && Math.abs(x * t.s + z * t.c) < 0.25; });
+const inShotBox = v => shotBoxes.some(b => { const x = v.x - b.x, z = v.z - b.z; return v.y > b.y0 && v.y < b.y1 && Math.abs(x * b.c - z * b.s) < b.hx && Math.abs(x * b.s + z * b.c) < b.hz; });
+/* upright blocks filling the inside of a turned box, kept far enough in that its real faces (see keepOut) are always what you touch first */
+function slices(b) {
+  const L = b.hx - 0.22, S = b.hz - 0.22, corners = [[L, S], [L, -S], [-L, -S], [-L, S]].map(([u, v]) => [u * b.c + v * b.s, -u * b.s + v * b.c]), end = Math.max(...corners.map(q => q[0])), n = Math.ceil(end * 2 / 0.3), w = end * 2 / n;
+  const span = x => { let lo = 1e9, hi = -1e9; corners.forEach(([x0, z0], i) => { const [x1, z1] = corners[(i + 1) % 4], t = (x - x0) / (x1 - x0); if (t >= 0 && t <= 1) { const z = z0 + (z1 - z0) * t; lo = Math.min(lo, z); hi = Math.max(hi, z); } }); return [lo, hi]; };
+  for (let i = 0; i < n; i++) { const x0 = -end + w * i + 1e-6, x1 = x0 + w - 2e-6, p = span(x0), q = span(x1), z0 = Math.max(p[0], q[0]), z1 = Math.min(p[1], q[1]); if (z1 - z0 > 0.1) solids.push({ x0: b.x + x0, x1: b.x + x1, y0: b.y0, y1: b.y1, z0: b.z + z0, z1: b.z + z1, turned: true }); }
+}
 /* ---------- Riftworks ----------
    Its layout, its art, and what only it has: the portal, the frost capsules, the cold of the ice cave and the drop */
 let riftPlan = null; /* the layout: S is every block, with its look */
@@ -1780,6 +1844,15 @@ function buildGridlock() {
   /* a burnt-out saloon abandoned across the street: no glass, a buckled bonnet, the boot sprung, a door hanging open and one wheel gone */
   {
     const yaw = 0.5, CX = -2.5, CZ = 6.5, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    if (CAR) {
+    /* what stops you and your shots: the body, the cabin and four wheels, measured off the model (metres from its middle) */
+    const part = (x0, x1, half, y0, y1) => { const mx = (x0 + x1) / 2; return { x: M(CX) + mx * cy, z: M(CZ) - mx * sy, hx: (x1 - x0) / 2, hz: half, c: cy, s: sy, y0, y1 }; };
+    const shell = [part(-2.26, 2.26, 0.92, 0.2, 1.04), part(-1.2, 0.75, 0.8, 1.04, 1.62)];
+    shell.forEach(slices); turnedBoxes.push(...shell); shotBoxes.push(...shell);
+    for (const x of [-1.21, 1.53]) { shotBoxes.push(part(x - 0.28, x + 0.28, 0.86, 0, 0.3)); for (const side of [-1, 1]) tyres.push({ at: new THREE.Vector3(M(CX) + x * cy + side * 0.8 * sy, 0.31, M(CZ) - x * sy + side * 0.8 * cy), c: cy, s: sy, r: 0.35 }); }
+    const g = new THREE.Group(); g.position.set(M(CX), 0, M(CZ)); g.rotation.y = yaw; g.name = 'car'; scene.add(g);
+    const paint = mat(0xffffff, { map: CAR.color, side: THREE.DoubleSide }), body = mesh(CAR.body, paint, 0, 0.1804 * 4.55 - 0.015, 0, g); paint.userData.car = 'body'; body.scale.setScalar(4.55); body.castShadow = body.receiveShadow = true;
+    } else { /* the built-in one */
     turned(CX, CZ, 3.8, 1.7, 1.0, yaw, 0, 0.3, true);
     turned(CX - 0.3 * cy, CZ + 0.3 * sy, 1.9, 1.5, 0.75, yaw, 0, 1.3, true);
     const g = new THREE.Group(); g.position.set(M(CX), 0, M(CZ)); g.rotation.set(-0.05, yaw, -0.035, 'YXZ'); g.name = 'car'; scene.add(g);
@@ -1821,6 +1894,7 @@ function buildGridlock() {
     { const d = new THREE.CylinderGeometry(0.15, 0.15, 0.03, 20), h = new THREE.CylinderGeometry(0.07, 0.07, 0.12, 12); d.rotateX(Math.PI / 2); h.rotateX(Math.PI / 2); put('chrome', d, 1.42, 0.30, -0.94); put('char', h, 1.42, 0.30, -0.98); box('brick', 0.24, 0.13, 0.42, 1.42, 0.08, -0.88, 0, 0.2, 0); }
     const looks = { paint: mat(0x4f6d7a, { side: THREE.DoubleSide }), char: mat(0x3a2f29, { side: THREE.DoubleSide }), rubber: mat(0x161617), chrome: mat(0x8a8f94), brick: mat(0x7d4436) };
     for (const k in piles) { looks[k].userData.car = k; const one = new THREE.BufferGeometry(); for (const n of ['position', 'normal']) { const all = new Float32Array(piles[k].reduce((t, q) => t + q.attributes[n].array.length, 0)); let o = 0; for (const q of piles[k]) { all.set(q.attributes[n].array, o); o += q.attributes[n].array.length; } one.setAttribute(n, new THREE.BufferAttribute(all, 3)); } mesh(one, looks[k], 0, 0, 0, g); }
+    }
   }
   /* scaffolding: narrow plank walks high up the sides, with only a few boards to hide behind. Quick routes, but you're out in the open */
   {
@@ -3056,8 +3130,8 @@ const packs = (RW ? RD.packs : SM ? SD.packs : ASYM ? HG.packs : [[-18, -10], [1
   x = M(x); z = M(z);
   const px = x + nx * M(off) + nx * 0.25, pz = z + nz * M(off) + nz * 0.25;
   m.position.set(px, 1.2, pz); m.rotation.y = Math.atan2(nx, nz); scene.add(m);
-  mesh(boxGeo(0.9, 0.9, 0.5), mat(0xffffff), 0, 0, 0, m);
-  mesh(boxGeo(0.6, 0.18, 0.54), green, 0, 0, 0, m); mesh(boxGeo(0.18, 0.6, 0.54), green, 0, 0, 0, m);
+  const made = gearMesh('health', m); if (made) { made.rotation.y = Math.PI; made.position.z = -0.25 + made.geometry.boundingBox.max.z; }
+  else { mesh(boxGeo(0.9, 0.9, 0.5), mat(0xffffff), 0, 0, 0, m); mesh(boxGeo(0.6, 0.18, 0.54), green, 0, 0, 0, m); mesh(boxGeo(0.18, 0.6, 0.54), green, 0, 0, 0, m); }
   /* beacon: up to 5 m, stopping at the underside of any roof or ceiling above it */
   const ceil = solids.reduce((lo, s) => px > s.x0 - 0.1 && px < s.x1 + 0.1 && pz > s.z0 - 0.1 && pz < s.z1 + 0.1 && s.y0 > 1.8 ? Math.min(lo, s.y0) : lo, Infinity);
   const top = Math.min(5.5, ceil - 1.2 - 0.02);
@@ -3146,7 +3220,8 @@ void main(){vec3 n=normalize(d);float h=n.y,s=max(dot(n,normalize(vec3(52.,46.,3
         crate: real({ map: box('#ad4a21'), normalMap: frames, normalScale: two, wear: 0.6 }), ramp: real({ set: 'tread', color: 0xffb93a, map: tread, metal: 0.05, wear: 0, mix: 0.4, emissive: 0x1a0f02 }),
         plate: real({ set: 'steel', color: 0x8792a0, metal: 0.15, wear: 0.6 }), pillar: real({ set: 'steel', color: 0xb9beC4, map: post, metal: 0.08, wear: 0.5 }),
         planks: { 0x8a6a45: real({ set: 'wood', color: 0x9d8c76, wear: 0 }), 0x9a7b50: real({ set: 'wood', color: 0xae9a80, wear: 0 }) }, timber: real({ set: 'wood', color: 0x6b5542, wear: 0 }), iron: real({ set: 'coat', color: 0x6b6f74, metal: 0.7 }), rail: real({ set: 'coat', color: 0xb4b2ae, metal: 0.95, roughness: 0.6 }),
-        car: { paint: real({ set: 'wreck', color: 0xffffff, side: 2, tags: ['FULLCOLOR', 'TRI', 'LOCAL'], wear: 0 }), char: real({ set: 'char', color: 0xffffff, side: 2, tags: ['FULLCOLOR', 'TRI', 'LOCAL'], wear: 0 }), rubber: real({ set: 'char', color: 0x5a5a5e, tags: ['FULLCOLOR', 'TRI', 'LOCAL'], wear: 0 }), chrome: real({ set: 'coat', color: 0x8d8580, metal: 0.85, tags: ['TRI', 'LOCAL'], wear: 0.6 }), brick: real({ set: 'brick', color: 0x8a7468, tags: ['FULLCOLOR'], wear: 0 }) },
+        car: CAR ? { body: new THREE.MeshStandardMaterial({ map: CAR.color, normalMap: modelPicture('car/bumps.webp'), roughnessMap: modelPicture('car/surface.webp'), metalness: 0, roughness: 1, side: THREE.DoubleSide }) }
+          : { paint: real({ set: 'wreck', color: 0xffffff, side: 2, tags: ['FULLCOLOR', 'TRI', 'LOCAL'], wear: 0 }), char: real({ set: 'char', color: 0xffffff, side: 2, tags: ['FULLCOLOR', 'TRI', 'LOCAL'], wear: 0 }), rubber: real({ set: 'char', color: 0x5a5a5e, tags: ['FULLCOLOR', 'TRI', 'LOCAL'], wear: 0 }), chrome: real({ set: 'coat', color: 0x8d8580, metal: 0.85, tags: ['TRI', 'LOCAL'], wear: 0.6 }), brick: real({ set: 'brick', color: 0x8a7468, tags: ['FULLCOLOR'], wear: 0 }) },
         pane: real({ set: 'coat', color: 0x0d1218, metal: 0.4, roughness: 0.22, wear: 0, bump: 0.15 }), glass: real({ set: 'coat', color: 0x8fb4c4, transparent: true, opacity: 0.16, side: 2, depthWrite: false, tags: ['GLASSY'], mix: 0.2, wear: 0, bump: 0 }),
         stack: real({ set: 'brick', color: 0x7d6a5e, tile: 7, wear: 0 }), stackRed: real({ set: 'slab', tags: ['CELLS', 'JOINTS'], color: 0x8c3a2b }), stackPale: real({ set: 'slab', tags: ['CELLS', 'JOINTS'], color: 0xe6e0d6 }), hull: real({ set: 'slab', tags: ['CELLS', 'JOINTS'], color: 0x5d544b, tile: 14 }),
         hills: [hill(true, '52.,36.', '.50,.49,.47', '.60,.57,.52', '.085,.080,.060', '.21,.18,.13'), hill(false, '52.,36.', '.50,.49,.47', '.60,.57,.52', '.085,.080,.060', '.21,.18,.13')] };
@@ -3192,8 +3267,8 @@ void main(){vec3 n=normalize(d);float s=max(dot(n,normalize(vec3(40.,62.,30.))),
 /* ammo crates */
 const crates = (RW ? RD.crates : SM ? SD.crates : ASYM ? HG.crates : [[-28, -24, 3], [28, 24, 3], [0, 0, 3], [-34.6, 34.6, 2], [34.6, -34.6, 2], [-38, 0, 0], [38, 0, 0]]).map(([x, z, y]) => {
   x = M(x); z = M(z);
-  const m = mesh(boxGeo(1.2, 0.8, 1.2), mat(0x2f8f5b, { emissive: 0x0a3a22, map: SKINS.crate }), x, y + 0.6, z);
-  mesh(boxGeo(1.25, 0.15, 1.25), new THREE.MeshBasicMaterial({ color: 0xe8ff3a }), 0, 0.1, 0, m);
+  let m = gearMesh('ammo', scene, 1, x, y + 0.62, z);
+  if (!m) { m = mesh(boxGeo(1.2, 0.8, 1.2), mat(0xa8801e, { emissive: 0x3a2a08, map: SKINS.crate }), x, y + 0.6, z); mesh(boxGeo(1.25, 0.15, 1.25), new THREE.MeshBasicMaterial({ color: 0xffd23d }), 0, 0.1, 0, m); }
   return { x, y, z, m, wait: 0 };
 });
 
@@ -3309,7 +3384,8 @@ let empPickups = [];
 function resetEmps() {
   if (!empPickups.length) empPickups = EMP_SPOTS.map(([x, y, z]) => {
     const g = new THREE.Group(); g.position.set(x, y + 0.45, z); scene.add(g);
-    for (const dx of [-0.17, 0.17]) { mesh(new THREE.SphereGeometry(0.2, 12, 8), empMat, dx, 0, 0, g); mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 20), flat(0xffffff), dx, 0, 0, g); } /* a pair */
+    for (const dx of [-0.26, 0.26]) gearMesh('emp', g, 1.25, dx);
+    if (!GEAR_MODELS.emp) for (const dx of [-0.17, 0.17]) { mesh(new THREE.SphereGeometry(0.2, 12, 8), empMat, dx, 0, 0, g); mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 20), flat(0xffffff), dx, 0, 0, g); } /* a pair */
     mesh(boxGeo(1, 0.08, 1), mat(0x222838), x, y + 0.04, z);
     return { x, y, z, g, wait: 0 };
   });
@@ -3322,7 +3398,7 @@ function updateEmps(dt) {
     k.g.rotation.y += dt * 2;
     if (!(game.dead > 0) && (game.emps || 0) < EMP.max && Math.hypot(player.pos.x - k.x, player.pos.z - k.z) < 1.3 && Math.abs(player.pos.y - k.y) < 1.5) {
       const got = Math.min(2, EMP.max - (game.emps || 0)); game.emps = (game.emps || 0) + got; k.wait = EMP.respawn; k.g.visible = false; beep(900, 0.15, 'square', 0.06);
-      $('msg').textContent = (got > 1 ? '2 EMP GRENADES' : 'EMP GRENADE') + (game.nade === 'emp' ? '' : ' \u00b7 T TO SELECT'); game.msg = 1.5;
+      $('msg').textContent = (got > 1 ? '2 EMP GRENADES' : 'EMP GRENADE') + (game.nade === 'emp' || inputMode === 'touch' ? '' : ' \u00b7 ' + kn('nadeType') + ' TO SELECT'); game.msg = 1.5;
     }
   }
 }
@@ -3379,6 +3455,7 @@ const GEAR_RESPAWN = 45, TRAP_HALF = 2, /* a trap covers 2 x 2 tiles */
 let gearItems = [], traps = [];
 function gearModel(type) {
   const g = new THREE.Group(), c = GEAR[type].color, dark = mat(0x222838);
+  if (GEAR_MODELS[type]) { gearMesh(type, g, type === 'cover' ? 0.26 : 1, 0, type === 'trap' ? -0.05 : type === 'cover' ? -0.2 : 0); return g; } /* a cover you can carry is a small one */
   if (type === 'thrust') { for (const x of [-0.14, 0.14]) { mesh(boxGeo(0.18, 0.42, 0.18), dark, x, 0, 0, g); mesh(boxGeo(0.12, 0.1, 0.12), flat(c), x, -0.26, 0, g); } }
   if (type === 'trap') { mesh(boxGeo(0.5, 0.1, 0.5), dark, 0, 0, 0, g); mesh(boxGeo(0.2, 0.14, 0.2), flat(c), 0, 0.08, 0, g); }
   if (type === 'grapple') { mesh(boxGeo(0.14, 0.14, 0.5), dark, 0, 0, 0, g); for (const a of [0, 2.1, 4.2]) { const p = mesh(boxGeo(0.05, 0.05, 0.22), flat(c), Math.cos(a) * 0.1, Math.sin(a) * 0.1, -0.3, g); p.rotation.set(Math.sin(a) * 0.5, -Math.cos(a) * 0.5, 0); } }
@@ -3590,8 +3667,9 @@ const coverSkin = (() => {
 })();
 function coverModel() {
   const g = new THREE.Group(), c = GEAR.cover.color, h = COVER_HIGH, dark = mat(0x2a3346);
-  mesh(boxGeo(2.8, 0.14, 0.45), dark, 0, 0.07, 0, g); mesh(boxGeo(2.6, 0.03, 0.16), flat(c), 0, 0.15, 0, g);
-  for (const x of [-1.35, 1.35]) { mesh(boxGeo(0.1, h, 0.2), dark, x, h / 2, 0, g); mesh(boxGeo(0.04, h - 0.2, 0.22), flat(c), x, h / 2, 0, g); }
+  const made = gearMesh('cover', g); if (made) made.scale.y = h / 1.56;
+  else { mesh(boxGeo(2.8, 0.14, 0.45), dark, 0, 0.07, 0, g); mesh(boxGeo(2.6, 0.03, 0.16), flat(c), 0, 0.15, 0, g); }
+  if (!made) for (const x of [-1.35, 1.35]) { mesh(boxGeo(0.1, h, 0.2), dark, x, h / 2, 0, g); mesh(boxGeo(0.04, h - 0.2, 0.22), flat(c), x, h / 2, 0, g); }
   mesh(boxGeo(2.6, 0.025, 0.05), flat(0xd8f4ff), 0, h - 0.0125, 0, g);
   const pane = new THREE.MeshBasicMaterial({ color: c, map: coverSkin, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
   g.userData.pane = mesh(new THREE.PlaneGeometry(2.6, h - 0.18), pane, 0, 0.16 + (h - 0.18) / 2, 0, g);
@@ -3647,7 +3725,7 @@ function layTrap(x, from, z, team, by) { /* team: 0 yours, 1 theirs; by: who put
   buildTrap(x, y, z, team, by, id); netFx(['t', id, x, y, z, netSideView(team), nidOf(by), roundTag()]);
 }
 function buildTrap(x, y, z, team, by, id) {
-  const g = gearModel('trap'); g.position.set(x, y + 0.06, z); scene.add(g);
+  const g = gearModel('trap'); g.position.set(x, y + 0.06, z); scene.add(g); if (GEAR_MODELS.trap) g.children[0].scale.setScalar(1.4);
   const side = TRAP_HALF * 2;
   mesh(boxGeo(side, 0.02, side), new THREE.MeshBasicMaterial({ color: GEAR.trap.color, transparent: true, opacity: 0.28, depthWrite: false }), 0, -0.02, 0, g);
   for (const i of [-1, 0, 1]) { /* the edges and the lines between its four tiles */
@@ -4025,6 +4103,11 @@ function rayWorld(o, d, max, bodies = false) { /* bodies: count the thin posts a
       }
     }
     if (ok && t0 <= t1) best = Math.min(best, t0);
+  }
+  for (const b of shotBoxes) {
+    const x = o.x - b.x, z = o.z - b.z; let t0 = 0, t1 = best;
+    for (const [from, go, lo, hi] of [[x * b.c - z * b.s, d.x * b.c - d.z * b.s, -b.hx, b.hx], [x * b.s + z * b.c, d.x * b.s + d.z * b.c, -b.hz, b.hz], [o.y, d.y, b.y0, b.y1]]) { const p = (lo - from) / (go || 1e-9), q = (hi - from) / (go || 1e-9); t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); }
+    if (t0 <= t1) best = t0;
   }
   return best;
 }
@@ -4649,6 +4732,7 @@ const mags = [
   part(10, 0.08, 0.14, 0.1, 0xe8ff3a, 0, -0.14, -0.06) /* the volt cell */
 ];
 const MAG_Y = mags.map(m => m.position.y);
+const magDown = i => i === CRYO && GUN_MODELS[CRYO] ? -0.6 : 1; /* which way it comes out: the cryo tank sits on top, so it lifts off */
 /* a missed active reload: the reload stops where it is, the gun bites and shudders, and the hands fight it until the jam time is up.
    Everything here is added on top of the reload pose and is back to nothing at both ends, so the reload carries on without a jump */
 const JAM_LOOK = { bite: 0.26, done: 0.8, roll: 0.16, kick: 0.05, shake: 0.012 }; /* bite, done: when the hands start and stop working it, as a share of the jam */
@@ -4697,15 +4781,15 @@ function poseJam(id, p, out) {
   else if (id === ROCKET && load.visible) { load.position.z += (0.42 + 0.14 * j.back - 0.015 * j.hit - load.position.z) * j.hold; load.position.x += 0.006 * shiver; m.position.y += 0.1 * j.hold; m.position.z -= 0.22 * j.hold; m.rotation.x -= 0.1 * j.hold; }
   else if (id === XBOW && p > 0.35 && p < 0.72) { load.position.z += 0.1 * j.back; load.position.x += 0.006 * shiver; }
   else if (id !== 3 && id !== ROCKET && id !== XBOW && out > 0.12) {
-    if (p < 0.38) load.position.y -= 0.07 * j.back * j.hold;
-    else { /* turned over to see what is wrong with it */ m.rotation.z += (-0.45 - m.rotation.z) * j.hold; m.rotation.x += 0.12 * j.hold; m.position.y += 0.07 * j.hold; load.visible = true; const y = MAG_Y[id] - 0.06 - 0.17 * j.back; load.position.y += (y - load.position.y) * j.hold; load.rotation.z = 0.12 * j.hold * (1 - j.hit); }
+    if (p < 0.38) load.position.y -= 0.07 * j.back * j.hold * magDown(id);
+    else { /* turned over to see what is wrong with it */ m.rotation.z += (-0.45 - m.rotation.z) * j.hold; m.rotation.x += 0.12 * j.hold; m.position.y += 0.07 * j.hold; load.visible = true; const y = MAG_Y[id] - (0.06 + 0.17 * j.back) * magDown(id); load.position.y += (y - load.position.y) * j.hold; load.rotation.z = 0.12 * j.hold * (1 - j.hit); }
   } else j.load = false;
   if (j.load) j.reach = 0;
   else { /* nothing in hand: the action is stuck part of the way open, and gets hauled back until it frees */
     j.reach = j.hold; const drag = 0.35 * j.hold + 0.65 * j.back * j.hold;
     if (id === 0) handle.position.z = Math.max(handle.position.z, 0.06 + 0.11 * drag);
     if (id === 1) slide.position.z = Math.max(slide.position.z, -0.1 + 0.1 * drag);
-    if (id === 3) pump.position.z = Math.max(pump.position.z, -0.3 + 0.14 * drag);
+    if (id === 3) pump.position.z = Math.max(pump.position.z, -0.3 + PUMP_BACK * drag);
     if (id === 4) bolt.position.z = Math.max(bolt.position.z, 0.1 + 0.13 * drag);
   }
   jamFx.position.copy(m.position); jamFx.quaternion.copy(m.quaternion);
@@ -4736,7 +4820,10 @@ function jamHands(id, left, right) {
   else at.z += id === 0 ? handle.position.z - 0.06 : id === 1 ? slide.position.z + 0.1 : id === 3 ? pump.position.z + 0.3 : 0.2 * j.back;
   left.lerp(at, j.reach);
 }
+const ROLL = [0.75, 0.7, 0.75, -0.6, 0.65, 0.5, 0.7, 0.4, 0.7, 0.75, 0.7].map((r, i) => GUN_MODELS[i] && [PULSE, SIDEARM, SNIPER, ENERGY, CINDER, VOLT].includes(i) ? -r : r); /* rolled so you see where the new magazine or cell goes in */
+const PUMP_BACK = GUN_MODELS[SHOTGUN] ? 0.1 : 0.14; /* how far the pump travels */
 function animateReload() {
+  if (rocketTip) { const a = game.ammo && game.ammo[ROCKET]; rocketTip.visible = !a || a.mag > 0 && !(game.weapon === ROCKET && game.reloading > 0) || game.weapon === ROCKET && animP() > 0.74; }
   const w = weapon(), p = animP(); /* 0 to 1 */
   const span = (a, b) => THREE.MathUtils.smoothstep(p, a, b);
   const tilt = span(0, 0.18) * (1 - span(0.85, 1));
@@ -4746,14 +4833,14 @@ function animateReload() {
   models.forEach((m, i) => {
     const on = i === id ? tilt : 0;
     /* rifles roll onto their side; pistol flips muzzle up; shotgun rolls to show the loading port */
-    m.rotation.set([0.15, 0.45, 0.2, 0.25, 0.2, 0.35, 0.45, 0.3, 0.2, 0.15, 0.2][i] * on, 0, [0.75, 0.7, 0.75, -0.6, 0.65, 0.5, 0.7, 0.4, 0.7, 0.75, 0.7][i] * on);
+    m.rotation.set([0.15, 0.45, 0.2, 0.25, 0.2, 0.35, 0.45, 0.3, 0.2, 0.15, 0.2][i] * on, 0, ROLL[i] * on);
     m.position.set([-0.1, -0.06, -0.1, -0.03, -0.08, -0.08, -0.06, -0.06, -0.1, -0.1, -0.1][i] * on, [0.03, 0.07, 0.03, 0.05, 0.03, 0.02, 0.07, 0.05, 0.03, 0.03, 0.03][i] * on, 0);
   });
   mags.forEach((m, i) => {
     if (i === 3) return;
     if (i === ROCKET) { m.position.x = 0; m.visible = id === ROCKET && p > 0.4 && p < 0.75; m.position.z = 0.62 - 0.5 * span(0.45, 0.72); return; /* all the way inside */ }
     if (i === XBOW) { m.position.x = 0; const a = game.ammo && game.ammo[XBOW]; m.visible = id === XBOW ? (p > 0 ? p > 0.35 : !!(a && a.mag)) : true; m.position.z = -0.2 + (id === XBOW && p > 0 ? 0.5 * (1 - span(0.35, 0.7)) : 0); m.position.y = MAG_Y[i]; return; }
-    m.position.y = MAG_Y[i] - (i === id ? 0.45 * out : 0); m.rotation.z = 0; /* a jam can leave it crooked */
+    m.position.y = MAG_Y[i] - (i === id ? 0.45 * out * magDown(i) : 0); m.rotation.z = 0; /* a jam can leave it crooked */
     m.visible = !(i === id && p > 0.42 && p < 0.53);
   });
   /* two shells are pushed in one after the other */
@@ -4767,7 +4854,7 @@ function animateReload() {
   /* the shotgun pumps after each shot and after reloading */
   const since = id === 3 && game.pumping ? 1 - Math.max(game.cool, 0) / w.fireDelay : 0;
   const stroke = x => x > 0 && x < 1 ? Math.sin(x * Math.PI) : 0;
-  pump.position.z = -0.3 + 0.14 * Math.max(stroke((since - 0.3) / 0.5), id === 3 ? stroke((p - 0.74) / 0.2) : 0);
+  pump.position.z = -0.3 + PUMP_BACK * Math.max(stroke((since - 0.3) / 0.5), id === 3 ? stroke((p - 0.74) / 0.2) : 0);
   poseJam(id, p, out);
 }
 /* Gun skins and fittings. Each face of a part gets a painted plate: lit top edge, shaded bottom, seams, screws and wear. */
@@ -4881,6 +4968,30 @@ const lit = color => new THREE.MeshBasicMaterial({ color });
   const moving = new Set([slide, pump, bolt, handle, ...mags]);
   for (const group of [...models, slide, pump]) combine(group.children.filter(o => o.isMesh && o.visible && !moving.has(o) && !o.children.length), group);
 }
+/* the burst rifle: the body, the magazine as a separate part so it still drops out, and a light copy for the ones other people carry */
+const rifleMat = !RIFLE ? null : COARSE ? mat(0xffffff, { map: RIFLE.color }) : new THREE.MeshStandardMaterial({ map: RIFLE.color, normalMap: modelPicture('burst-rifle/bumps.webp'), envMapIntensity: 0.6, roughness: 1, metalness: 0.85 });
+if (RIFLE) {
+  if (!COARSE) rifleMat.roughnessMap = rifleMat.metalnessMap = modelPicture('burst-rifle/surface.webp');
+  const m = models[BURST], load = mags[BURST]; for (const o of [...m.children]) if (o !== load) m.remove(o);
+  mesh(RIFLE.body, rifleMat, 0, 0, 0, m); load.geometry = RIFLE.mag; load.material = rifleMat; m.userData.far = RIFLE.far;
+}
+/* the other guns: a body, a light copy for the ones other people carry, and the parts that move, each put where the reload expects it.
+   `facing` is a picture of which way every spot of the full model faces, `glow` of the spots that light up */
+const gunMats = [];
+let rocketTip = null; /* the nose of the loaded rocket: gone once it is fired */
+GUN_MODELS.forEach((G, i) => {
+  if (!G) return;
+  const pic = (f, colour) => modelPicture(G.name + '/' + f + '.webp', colour), glows = ![SIDEARM, SHOTGUN, ROCKET, CINDER].includes(i);
+  const M = gunMats[i] = COARSE ? mat(0xffffff, { map: G.color }) : new THREE.MeshStandardMaterial({ map: G.color, normalMap: pic('facing'), normalMapType: THREE.ObjectSpaceNormalMap, envMapIntensity: 0.6, roughness: 1, metalness: 0.85 });
+  if (!COARSE) M.roughnessMap = M.metalnessMap = pic('surface');
+  if (glows) { M.emissive = new THREE.Color(0xffffff); M.emissiveMap = pic('glow', true); M.emissiveIntensity = 0.75; }
+  const m = models[i], moving = { slide, pump, bolt, mag: mags[i] }, keep = new Set(); for (const k in moving) if (G[k]) keep.add(moving[k]); if (i === SHOTGUN || i === ROCKET) keep.add(mags[i]); /* the loose shell and the fresh rocket stay as they were */
+  for (const o of [...m.children]) if (!keep.has(o)) m.remove(o);
+  mesh(G.body, M, 0, 0, 0, m); m.userData.far = G.far;
+  for (const k in moving) if (G[k]) { const o = moving[k]; [...o.children].forEach(c => o.remove(c)); o.geometry = G[k]; o.material = M; o.position.set(...G.place[k]); if (k === 'mag') MAG_Y[i] = o.position.y; }
+  if (G.tip) rocketTip = mesh(G.tip, M, 0, 0, 0, m);
+  if (i === ROCKET) mags[i].position.z = 0;
+});
 let enemies = [], tracers = [];
 /* cyborg arms: the group's origin is the hand, and the forearm runs along +z toward the elbow */
 const plate = mat(0x55617f), under = mat(0x1d2233), steel = mat(0x9aa6c2), glow = new THREE.MeshBasicMaterial({ color: 0x5ef2ff });
@@ -4915,7 +5026,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const GRIPS = [
   [V(0, -0.09, 0.15), V(-0.02, -0.09, -0.22)],
   [V(0, -0.13, 0.03), V(-0.04, -0.17, 0.02)],
-  [V(0, -0.11, -0.05), V(-0.02, -0.08, -0.27)],
+  RIFLE ? [V(0, -0.13, 0), V(-0.02, -0.09, -0.27)] : [V(0, -0.11, -0.05), V(-0.02, -0.08, -0.27)],
   [V(0, -0.08, 0.17), V(-0.02, -0.09, -0.3)],
   [V(0, -0.09, 0.14), V(-0.02, -0.08, -0.2)],
   [V(0, -0.15, -0.02), V(-0.06, -0.08, -0.36)],
@@ -4925,6 +5036,7 @@ const GRIPS = [
   [V(0, -0.1, 0.1), V(-0.02, -0.08, -0.22)],
   [V(0, -0.1, 0.1), V(-0.02, -0.09, -0.2)]
 ];
+GUN_MODELS.forEach((G, i) => { if (G) GRIPS[i] = G.hands.map(h => V(...h)); });
 const ELBOW_R = V(0.3, -0.55, 0.45), ELBOW_L = V(-0.6, -0.5, 0.25);
 function poseArms() {
   const id = game.weapon, w = weapon(), m = models[id];
@@ -4934,7 +5046,7 @@ function poseArms() {
   if (id === 3) left.z += pump.position.z + 0.3; /* left hand rides the pump */
   if (p > 0) { /* left hand leaves the gun to work the magazine or shells */
     const reach = THREE.MathUtils.smoothstep(p, 0.08, 0.2) * (1 - THREE.MathUtils.smoothstep(p, 0.74, 0.86));
-    const at = mags[id].position.clone(); at.y -= 0.08; if (id === ROCKET) at.z = Math.max(at.z + 0.06, 0.4); /* the palm pushes from behind and stays out of the tube */
+    const at = mags[id].position.clone(); at.y -= 0.08 * magDown(id); if (id === ROCKET) at.z = Math.max(at.z + 0.06, 0.4); /* the palm pushes from behind and stays out of the tube */
     left.lerp(at, reach);
   }
   const cycle = game.pumping ? 1 - Math.max(game.cool, 0) / w.fireDelay : 0;
@@ -5160,6 +5272,7 @@ const SHEEN = (() => {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = y / (H - 1), i = (y * W + x) * 4, up = Math.max(0, v - 0.5) * 2, sun = Math.exp(-(((x - 20) / 4) ** 2 + ((y - 25) / 3) ** 2)) * 7, strip = Math.exp(-(((x - 46) / 2) ** 2)) * (v > 0.45 && v < 0.85 ? 1.8 : 0), c = v < 0.5 ? [0.11, 0.12, 0.12] : [0.62 - 0.34 * up, 0.74 - 0.32 * up, 0.86 - 0.22 * up]; c.forEach((k, j) => { d[i + j] = k + sun * [1, 0.92, 0.78][j] + strip; }); d[i + 3] = 1; }
   const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 })();
+if (!COARSE) for (const m of [rifleMat, ...gunMats, ...Object.values(GEAR_MODELS).map(G => G.look)]) if (m) m.envMap = SHEEN;
 /* phones get plain paint; everything else gets a sheen */
 const finish = (color, rough, metal) => COARSE ? mat(color, { vertexColors: true }) : new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap: SHEEN, envMapIntensity: 0.6, vertexColors: true });
 const paints = new Map(), painted = (color, rough, metal) => { const k = [color, rough, metal].join(); if (!paints.has(k)) paints.set(k, finish(color, rough, metal)); return paints.get(k); };
@@ -5180,8 +5293,9 @@ const HELD = models.map((group, i) => {
   const back = group.matrixWorld.clone().invert();
   const tint = m => { if (!tints.has(m)) { const c = m.color.clone(); if (m.map && m.map.image) { dab.imageSmoothingQuality = 'high'; dab.drawImage(m.map.image, 0, 0, 1, 1); const [r, g, b] = dab.getImageData(0, 0, 1, 1).data; c.multiply(new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace)); } tints.set(m, c); } return tints.get(m); };
   group.traverse(o => { if (!o.isMesh || o === mags[3]) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(back.clone().multiply(o.matrixWorld)); g.computeBoundingBox(); box.union(g.boundingBox); parts.push([g, tint(o.material)]); });
+  if (group.userData.far) { parts.length = 0; parts.push([group.userData.far.toNonIndexed(), null]); } /* carried by someone else: the light copy, painted point by point */
   const [w, h, l] = GUN_SIZE[i] || GUN_SIZE[0], mid = box.getCenter(new THREE.Vector3()), k = 0.8 * l / (box.max.z - box.min.z), count = parts.reduce((n, [g]) => n + g.attributes.position.count, 0), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
-  let n = 0; for (const [g, c] of parts) { const p = g.attributes.position, q = g.attributes.normal; for (let j = 0; j < p.count; j++, n += 3) { pos.set([-(p.getX(j) - mid.x) * k / w, (p.getY(j) - mid.y) * k / h, -(p.getZ(j) - mid.z) * k / l], n); nor.set([-q.getX(j), q.getY(j), -q.getZ(j)], n); col.set([c.r, c.g, c.b], n); } }
+  let n = 0; for (const [g, c] of parts) { const p = g.attributes.position, q = g.attributes.normal; for (let j = 0; j < p.count; j++, n += 3) { pos.set([-(p.getX(j) - mid.x) * k / w, (p.getY(j) - mid.y) * k / h, -(p.getZ(j) - mid.z) * k / l], n); nor.set([-q.getX(j), q.getY(j), -q.getZ(j)], n); if (c) col.set([c.r, c.g, c.b], n); else { const t = g.attributes.color; col.set([t.getX(j), t.getY(j), t.getZ(j)], n); } } }
   const geo = new THREE.BufferGeometry(); for (const [name, list] of [['position', pos], ['normal', nor], ['color', col]]) geo.setAttribute(name, new THREE.BufferAttribute(list, 3));
   /* where each hand goes, from the grips you use yourself: in metres from the gun's middle */
   const grip = GRIPS[i].map(v => new THREE.Vector3(-(v.x - mid.x) * k, (v.y - mid.y) * k, -(v.z - mid.z) * k)); return { geo, grip, k, mid };
@@ -5327,7 +5441,7 @@ const MOTION = (() => {
   return {
     rope: pool(group(g => { mesh(rod, line, 0, 0, 0, g); mesh(rod, halo, 0, 0, 0, g).scale.set(3, 1, 3); })),
     hook: pool(group(g => { mesh(new THREE.ConeGeometry(0.06, 0.2, 6), line, 0, 0.06, 0, g); for (const a of [0, 2.1, 4.2]) { const p = mesh(boxGeo(0.035, 0.2, 0.035), line, Math.cos(a) * 0.09, -0.03, Math.sin(a) * 0.09, g); p.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); } })),
-    grip: pool(group(g => { mesh(boxGeo(0.1, 0.26, 0.1), steel, 0, 0.02, 0, g); mesh(boxGeo(0.115, 0.03, 0.115), line, 0, 0.12, 0, g); })),
+    grip: pool(group(g => { if (gearMesh('grapple', g, 0.7)) { g.children[0].rotation.x = Math.PI / 2; return; } mesh(boxGeo(0.1, 0.26, 0.1), steel, 0, 0.02, 0, g); mesh(boxGeo(0.115, 0.03, 0.115), line, 0, 0.12, 0, g); })),
     fire: pool(() => { const n = made++; return new THREE.Sprite(new THREE.SpriteMaterial({ map: puffs[n % 3], transparent: true, depthWrite: false, blending: n % 2 ? THREE.AdditiveBlending : THREE.NormalBlending })); }),
     hot: new THREE.Color(0xfff3b0), mid: new THREE.Color(0xffa826), cool: new THREE.Color(0xff4a12),
     up: new THREE.Vector3(0, 1, 0)
@@ -5708,7 +5822,7 @@ function tracer(a, b, color) {
    size: metres across; max: how many at once; glow: seconds it stays hot */
 const MARK_LIFE = 25, MARK_FAR = 60; /* MARK_FAR: shots landing farther than this from you leave none */
 const MARKS = {
-  [PULSE]: { size: 0.34, max: 60, glow: 1.6 }, [SIDEARM]: { size: 0.2, max: 40 }, [BURST]: { size: 0.24, max: 60, glow: 0.5 }, 3: { size: 0.17, max: 96 },
+  [PULSE]: { size: 0.56, max: 60, glow: 3.2 }, frag: { size: 2.6, max: 8, glow: 1.6 }, emp: { size: 2.4, max: 8, glow: 3 }, [SIDEARM]: { size: 0.2, max: 40 }, [BURST]: { size: 0.24, max: 60, glow: 0.5 }, 3: { size: 0.17, max: 96 },
   [SNIPER]: { size: 0.62, max: 20, glow: 0.8 }, [ROCKET]: { size: 2.8, max: 10, glow: 2.5 }, [ENERGY]: { size: 0.42, max: 40, glow: 2 }, [XBOW]: { size: 0.6, max: 16, glow: 2 },
   [CINDER]: { size: 1, max: 40, glow: 1.2 }, [CRYO]: { size: 0.55, max: 40, glow: 3 }, [VOLT]: { size: 0.8, max: 30, glow: 1.5 }
 };
@@ -5722,8 +5836,16 @@ const MARK_ART = (() => {
   const around = (n, f) => { for (let i = 0; i < n; i++) f(i / n * TAU + R(-0.15, 0.15), i); };
   const flake = (c, col, wide) => { c.strokeStyle = col; c.lineCap = 'round'; for (let i = 0; i < 6; i++) { c.save(); c.translate(64, 64); c.rotate(i * TAU / 6); c.lineWidth = wide; c.beginPath(); c.moveTo(0, 0); c.lineTo(54, 0); for (const at of [18, 31, 43]) { const l = (60 - at) * 0.4; c.moveTo(at, 0); c.lineTo(at + l, l); c.moveTo(at, 0); c.lineTo(at + l, -l); } c.stroke(); c.restore(); } };
   return {
-    [PULSE]: [c => { blot(c, 60, [[0, '#05070c'], [0.35, '#0b1018'], [0.42, '#5a6b80cc'], [0.55, '#141a2499'], [1, '#141a2400']]); }, /* a smooth melted pit with a raised lip */
-      c => blot(c, 46, [[0, '#ffffff'], [0.3, '#7cc8ff'], [0.65, '#2a7fd080'], [1, '#00000000']])],
+    [PULSE]: [c => { /* plasma burn: no hole. Uneven soot, a band of heat-blued metal and a shallow glazed patch */
+      const puff = (n, out, r0, r1, col) => { for (let i = 0; i < n; i++) { const a = R(0, TAU), d = R(0, out), x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, r = R(r0, r1), g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, col.slice(0, 7) + '00'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); } };
+      puff(14, 28, 14, 30, '#120d0c60'); around(11, a => { const d = R(18, 34), x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d; c.save(); c.translate(x, y); c.rotate(a); c.scale(1, R(0.2, 0.4)); const r = R(14, 26), g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, '#120d0c70'); g.addColorStop(1, '#120d0c00'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.restore(); }); /* soot, licked outwards */
+      puff(7, 20, 8, 17, '#4a3f8a58'); puff(6, 22, 6, 13, '#8a4a3a50'); /* heat colours, patchy */
+      rough(c, 15, 0.45, 13, '#0f0f14b0'); puff(6, 10, 4, 9, '#59647aa0'); },
+      c => { blot(c, 50, [[0, '#f4fdff'], [0.22, '#8fe6ff'], [0.5, '#2a8fe070'], [1, '#00000000']]); around(7, a => { const d = R(20, 34); c.strokeStyle = '#5ed8ffb0'; c.lineCap = 'round'; c.lineWidth = R(2, 5); c.beginPath(); c.moveTo(64, 64); c.lineTo(64 + Math.cos(a) * d, 64 + Math.sin(a) * d); c.stroke(); }); }],
+    frag: [c => { blot(c, 60, [[0, '#0a0806f0'], [0.35, '#14100ccc'], [0.7, '#1c160f60'], [1, '#1c160f00']]); around(16, a => crack(c, a, 16, R(34, 58), '#0a0806a0', R(3, 7), 0.15)); around(26, a => { const d = R(30, 60); c.fillStyle = '#060504e0'; c.beginPath(); c.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, R(0.8, 2.2), 0, TAU); c.fill(); }); rough(c, 14, 0.3, 12, '#3a332a'); rough(c, 9, 0.3, 10, '#050403'); }, /* soot thrown outwards, and a ring of little pits from the splinters */
+      c => blot(c, 30, [[0, '#ffc070'], [0.5, '#d0500070'], [1, '#00000000']])],
+    emp: [c => { blot(c, 58, [[0, '#10202cb0'], [0.6, '#10202c50'], [1, '#10202c00']]); c.strokeStyle = '#0a141cd0'; for (const r of [20, 38]) { c.lineWidth = 3; c.beginPath(); for (let i = 0; i <= 26; i++) { const a = i / 26 * TAU, q = r + R(-2, 2); c.lineTo(64 + Math.cos(a) * q, 64 + Math.sin(a) * q); } c.stroke(); } around(8, a => fork(c, 64, 64, a, 30, 3, '#0a141cd0', 1)); }, /* scorched rings and the tracks of the charge running out */
+      c => { around(8, a => fork(c, 64, 64, a, 32, 2.5, '#4de0ff', 1)); blot(c, 24, [[0, '#e8fdff'], [0.5, '#5ef2ff80'], [1, '#00000000']]); }],
     [SIDEARM]: [c => { rough(c, 46, 0.18, 14, '#c9c6bcb0'); rough(c, 30, 0.12, 14, '#4a4844'); rough(c, 20, 0.06, 18, '#000'); }], /* one neat hole in a chipped pale ring */
     [BURST]: [c => { around(7, a => crack(c, a, 14, R(38, 60), '#15120eee', 5)); rough(c, 25, 0.25, 11, '#6b5a40'); rough(c, 17, 0.12, 12, '#000'); }, /* a small deep hole with a star of cracks */
       c => blot(c, 34, [[0, '#fff0c0'], [0.4, '#ff9a2a'], [1, '#00000000']])],
@@ -5804,9 +5926,9 @@ function bulletMark(wi, p, d) {
   const back = p.clone().addScaledVector(d, -0.3);
   if (rayWorld(back, d, 0.6) >= 0.599) return;
   for (const c of covers) if (c.box.x0 - 0.05 < p.x && p.x < c.box.x1 + 0.05 && c.box.y0 - 0.05 < p.y && p.y < c.box.y1 + 0.05 && c.box.z0 - 0.05 < p.z && p.z < c.box.z1 + 0.05) { c.lit = 1; return; } /* deployable cover is energy: it flares and heals, no scar */
-  const f = markFace(p, d), now = performance.now() / 1000; if (!f) return;
+  const f = markFace(p, d), now = performance.now() / 1000; if (!f || onTyre(f.at)) return;
   if (f.n.dot(d) > 0) f.n.negate();
-  if (f.pane) return glassMark(wi, f.pane, f.n);
+  if (f.pane) return GLASS[wi] ? glassMark(wi, f.pane, f.n) : undefined;
   const set = markSet(wi);
   if (wi === CINDER) { const near = set.list.find(m => m && m.at.distanceToSquared(f.at) < 0.12); if (near) { near.t = now; return; } } /* flames keep one patch hot rather than piling up */
   let size = set.spec.size * (0.88 + Math.random() * 0.24);
@@ -5819,6 +5941,11 @@ function bulletMark(wi, p, d) {
   q.multiply(new THREE.Quaternion().setFromAxisAngle(MARK_Z, Math.random() * Math.PI * 2));
   const i = set.next; set.next = (i + 1) % set.spec.max;
   set.list[i] = { at: f.at.clone(), pos: f.at.clone().addScaledVector(f.n, 0.012 + 0.0002 * (i % 20)), q, size, t: now };
+}
+/* what a grenade leaves on the nearest surface, if it went off close to one. kind: frag or emp */
+function nadeMark(kind, at) {
+  let best = null; for (const [x, y, z] of [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { const d = new THREE.Vector3(x, y, z), o = at.clone().addScaledVector(d, -0.1), t = rayWorld(o, d, 1.3); if (t < 1.29 && (!best || t < best.t)) best = { t, d, p: o.addScaledVector(d, t) }; }
+  if (best) bulletMark(kind, best.p, best.d);
 }
 const markM = new THREE.Matrix4(), markS = new THREE.Vector3(), markC = new THREE.Color();
 function updateMarks() {
@@ -5974,7 +6101,10 @@ function startLevel(level) {
   if (mode === 'oneflag') { game.roundN = 0; startFlagRound(); }
 }
 
-const controls = '<details id="ctl" class="how"><summary>Controls</summary><p id="padhelp"><b>Xbox controller:</b> left stick move, right stick look, RT shoot, LT aim, A jump, B crouch or slide, X reload (hold to pick up), Y swap weapon, LB equipment (thrust: hold to charge), RB grenade, click right stick to melee, click left stick to sprint, Menu button pause, D-pad left or right cycle grenade types, D-pad up ping. In menus, pick with the D-pad and press A.</p><p><b>Touch screen:</b> put your left thumb anywhere on the left side to move (push to the edge to sprint) and drag on the right side to look. You can also drag the FIRE button to aim while you shoot. Tap CROUCH while sprinting to slide; on phones crouch is tap-to-toggle by default (change it in Settings). AIM toggles the sights, NADE throws (the arrows switch grenade type), RELOAD held picks things up, PING marks what you are aiming at, II pauses and the list button shows the scoreboard. Aim assist is stronger on touch than with a controller.</p><table id="kbtable"></table></details>';
+/* on a phone, unless a controller is in use: menus and messages name the buttons on the screen */
+const onPhone = () => COARSE && inputMode === 'touch', padHere = () => { try { return [...navigator.getGamepads()].some(Boolean); } catch (e) { return false; } };
+const byHand = (keys, thumbs) => onPhone() ? thumbs : keys;
+const controls = '<details id="ctl" class="how"><summary>Controls</summary><p id="padhelp"><b>Xbox controller:</b> left stick move, right stick look, RT shoot, LT aim, A jump, B crouch or slide, X reload (hold to pick up), Y swap weapon, LB equipment (thrust: hold to charge), RB grenade, click right stick to melee, click left stick to sprint, Menu button pause, D-pad left or right cycle grenade types, D-pad up ping. In menus, pick with the D-pad and press A.</p><p><b>Touch screen:</b> put your left thumb anywhere on the left side to move (push to the edge to sprint) and drag on the right side to look. You can also drag the FIRE button to aim while you shoot. Tap CROUCH while sprinting to slide; on phones crouch is tap-to-toggle by default (change it in Settings). AIM toggles the sights, the grenade button throws (\u21c4 beside it switches type), tap PICK UP to take a weapon, tap the weapon name at the top right to swap, PING marks what you are aiming at, II pauses and the list button shows the scoreboard.</p><table id="kbtable"></table></details>';
 /* the Back, Done or Cancel button of the screen on show, if it has one. B on a controller, Esc, and a click outside the window all press it.
    Leaving an online room is not a "back": it closes the room, so that takes a press of its own button */
 let backButton = null;
@@ -5991,6 +6121,7 @@ function show(title, body, buttons) {
   const help = $('panel').querySelector('#padhelp');
   if (help) help.innerHTML = '<b>Xbox controller:</b> left stick move, right stick look, ' + ACTIONS.map(([id, label]) => BUTTON_NAMES[padMap[id]] + ' ' + label.toLowerCase()).join(', ') + ', D-pad left or right cycle grenade types, Menu pause. In menus, pick with the D-pad, press A to choose and B to go back. Change buttons in Settings.';
   const ctl = $('panel').querySelector('#ctl'), kbt = $('panel').querySelector('#kbtable'); if (kbt) kbt.innerHTML = keyTable();
+  if (onPhone()) { if (help && !padHere()) help.remove(); if (kbt) kbt.remove(); }
   backButton = null;
   for (const [label, fn] of buttons) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; $('panel').appendChild(b); if (/^(Back|Done|Cancel)\b/.test(label)) backButton = b; } /* buttons go at the bottom, Back last */
   if (was >= 0 && oldTitle === title) { const now = [...$('panel').querySelectorAll('button, summary, input[type=range]')]; $('panel').scrollTop = scrolled; if (now[was]) now[was].focus({ preventScroll: true }); }
@@ -6057,7 +6188,7 @@ function switchMap(next) { /* the map is built when the page loads, so switching
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Green crates give <b>ammo</b>.</li><li>After a match you see the <b>final kill</b>, the <b>MVP</b> and runner-up (+' + XP.mvp + ' and +' + XP.second + ' XP; most points: kill 100, assist 50, headshot +25, carrier kill +25, revive 100, capture 300, plant or defuse 200, each second in the hill or with the orb 5) and the <b>Honors</b>, for the best at each thing over the whole match. <b>Medals</b> are the ones you get while playing, like Double Kill or No Scope.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li><b>Riftworks:</b> an <b>arctic station</b> on three floors, different at each end. The <b>portal</b> in the ice cave throws you out on the Perch, one way only. Shoot a <b>frost capsule</b> (white barrel with snowflakes) to hurt and freeze everyone near it. Stay in the <b>ice cave</b> over a minute and you slow down and lose health. <b>Falling off</b> kills you.</li><li>Pick a map at the top of the <b>Play</b> menu. Open <b>Bots</b> there to turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>Hold <b>R</b> at a rack to take its weapon.</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment (C)</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold C to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down. One <b>melee</b>, <b>EMP</b> or fully charged <b>energy pistol</b> shot breaks it.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li><li><b>Bots</b> on <b>Regular</b> and up use equipment too: they thrust, grapple, raise shields and lay <b>shock traps</b>, which drain <b>your</b> shields.</li></ul></details><details class="how"><summary>Grenades (V)</summary><ul><li><b>T</b> switches type (D-pad left or right on a controller).</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li><li><b>Shoot a grenade</b> on the ground, or EMPs on their pickup, to <b>set it off</b>. So can everyone else.</li></ul></details><details class="how"><summary>Pings (E)</summary><ul><li>Aim at something and press <b>E</b> or <b>middle click</b> (D-pad up on a controller, PING on a phone).</li><li>You and your team mates see the mark <b>through walls</b> and on the <b>minimap</b>.</li><li><b>Enemy:</b> marks where they <b>were</b>. It does not follow them. Lasts <b>6 s</b>.</li><li><b>Weapons, equipment, power-ups</b> and <b>objectives</b> (flags, hill, orb, bomb, sites) last <b>10 s</b>. So does any other spot.</li><li>Bots never ping.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds <b>R for 5 s</b> to revive. Hold crouch 1 s to bleed out.</li><li><b>Revive kit</b> ($500): press <b>C</b> within <b>3 m</b> of a downed mate to get them up <b>at once</b>. One use a round. Bots on <b>Regular</b> and up buy it too.</li><li><b>Buy</b> with <b>B</b> (View on a controller) for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Fall</b> and you drop everything. You come back with the sidearm: pick your gear up where you fell within <b>60 s</b>, or buy again for <b>10 s</b> with the money you have left.</li><li><b>Survive a round</b> and you keep your weapons, grenades and equipment for the next one. Power-ups never carry over.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. <b>Y</b> (D-pad down) drops the bomb for a mate.</li><li><b>Defuse:</b> hold <b>R for 8 s</b> before the <b>30 s</b> fuse ends.</li><li><b>The blast</b> kills <b>both teams</b> within <b>21 m</b>. Get behind something solid, like a crate.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
+  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Yellow ammo trays give <b>ammo</b>.</li><li>After a match you see the <b>final kill</b>, the <b>MVP</b> and runner-up (+' + XP.mvp + ' and +' + XP.second + ' XP; most points: kill 100, assist 50, headshot +25, carrier kill +25, revive 100, capture 300, plant or defuse 200, each second in the hill or with the orb 5) and the <b>Honors</b>, for the best at each thing over the whole match. <b>Medals</b> are the ones you get while playing, like Double Kill or No Scope.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li><b>Riftworks:</b> an <b>arctic station</b> on three floors, different at each end. The <b>portal</b> in the ice cave throws you out on the Perch, one way only. Shoot a <b>frost capsule</b> (white barrel with snowflakes) to hurt and freeze everyone near it. Stay in the <b>ice cave</b> over a minute and you slow down and lose health. <b>Falling off</b> kills you.</li><li>Pick a map at the top of the <b>Play</b> menu. Open <b>Bots</b> there to turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>' + byHand('Hold <b>R</b> at a rack to take its weapon.', 'Tap <b>PICK UP</b> at a rack to take its weapon.') + '</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment' + byHand(' (C)', '') + '</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold ' + byHand('C', '<b>SHIELD</b>') + ' to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down. One <b>melee</b>, <b>EMP</b> or fully charged <b>energy pistol</b> shot breaks it.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li><li><b>Bots</b> on <b>Regular</b> and up use equipment too: they thrust, grapple, raise shields and lay <b>shock traps</b>, which drain <b>your</b> shields.</li></ul></details><details class="how"><summary>Grenades' + byHand(' (V)', '') + '</summary><ul><li>' + byHand('<b>T</b> switches type (D-pad left or right on a controller).', '<b>\u21c4</b> beside the grenade button switches type.') + '</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li><li><b>Shoot a grenade</b> on the ground, or EMPs on their pickup, to <b>set it off</b>. So can everyone else.</li></ul></details><details class="how"><summary>Pings' + byHand(' (E)', '') + '</summary><ul><li>Aim at something and ' + byHand('press <b>E</b> or <b>middle click</b> (D-pad up on a controller, PING on a phone).', 'tap <b>PING</b>.') + '</li><li>You and your team mates see the mark <b>through walls</b> and on the <b>minimap</b>.</li><li><b>Enemy:</b> marks where they <b>were</b>. It does not follow them. Lasts <b>6 s</b>.</li><li><b>Weapons, equipment, power-ups</b> and <b>objectives</b> (flags, hill, orb, bomb, sites) last <b>10 s</b>. So does any other spot.</li><li>Bots never ping.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds ' + byHand('<b>R for 5 s</b>', '<b>REVIVE for 5 s</b>') + ' to revive. Hold crouch 1 s to bleed out.</li><li><b>Revive kit</b> ($500): ' + byHand('press <b>C</b>', 'tap <b>REVIVE</b>') + ' within <b>3 m</b> of a downed mate to get them up <b>at once</b>. One use a round. Bots on <b>Regular</b> and up buy it too.</li><li><b>Buy</b> ' + byHand('with <b>B</b> (View on a controller)', '(the green <b>TAP HERE TO BUY</b> button)') + ' for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Fall</b> and you drop everything. You come back with the sidearm: pick your gear up where you fell within <b>60 s</b>, or buy again for <b>10 s</b> with the money you have left.</li><li><b>Survive a round</b> and you keep your weapons, grenades and equipment for the next one. Power-ups never carry over.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. ' + byHand('<b>Y</b> (D-pad down)', 'Tapping the <b>bomb message</b>') + ' drops the bomb for a mate.</li><li><b>Defuse:</b> hold ' + byHand('<b>R for 8 s</b>', '<b>DEFUSE for 8 s</b>') + ' before the <b>30 s</b> fuse ends.</li><li><b>The blast</b> kills <b>both teams</b> within <b>21 m</b>. Get behind something solid, like a crate.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -6130,7 +6261,7 @@ const save = (key, value) => { try { localStorage.setItem(key, value); } catch (
 function settingsMenu(back = settingsBack, focus = -1) {
   settingsBack = back;
   const redraw = i => settingsMenu(back, document.activeElement && document.activeElement.tagName === 'BUTTON' ? i : -1);
-  show('Settings', '<h2>Controls</h2><p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Bot level:</b> 1 (Recruit) to 5 (Elite). Higher levels aim better, react faster, spot and hear you from further away, call out where you are to their team, dodge more, flank, fall back to cover when hurt and throw more grenades. Health never changes, except in Firefight.<br><b>Invert look Y-axis:</b> pushing the mouse or right stick up looks down. Aim left and right is unchanged.<br><b>Gyro aim (phones):</b> turn and tilt the phone to fine-tune your aim, while your thumb still drags for big turns. Always, or only while aiming down sights. On iPhone, allow motion access when asked.<br><b>Touch look acceleration:</b> slow drags turn finely, quick flicks turn further.</p><h2>Look sensitivity</h2><p class="sliders"><label><span>Horizontal (X)</span><input type="range" id="sensX" min="0.2" max="3" step="0.1"><b id="sensXv"></b></label><label><span>Vertical (Y)</span><input type="range" id="sensY" min="0.2" max="3" step="0.1"><b id="sensYv"></b></label><small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small></p><h2>Audio</h2><p class="sliders"><label><span>Music volume</span><input type="range" id="musicVol" min="0" max="1" step="0.05"><b id="musicVolv"></b></label><label><span>Ambience volume (map sounds)</span><input type="range" id="ambVol" min="0" max="1" step="0.05"><b id="ambVolv"></b></label></p><h2>Game</h2><p><b>Bots:</b> paused enemies stop moving and shooting.<br><b>Bot difficulty:</b> Easy, Normal, Hard or Elite. Harder bots aim truer, react sooner and, on Elite, hit harder.</p>' + (COARSE ? '' : '<p><b>Graphics:</b> Medium and High give every map realistic surfaces, light and shadows. Low is the simple look, and the fastest. Auto starts high and steps down if the game runs slowly. Other maps look the same on every level for now.</p>'), [
+  show('Settings', '<h2>Controls</h2><p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Bot level:</b> 1 (Recruit) to 5 (Elite). Higher levels aim better, react faster, spot and hear you from further away, call out where you are to their team, dodge more, flank, fall back to cover when hurt and throw more grenades. Health never changes, except in Firefight.<br><b>Invert look Y-axis:</b> ' + byHand('pushing the mouse or right stick up', 'dragging up') + ' looks down. Aim left and right is unchanged.<br><b>Gyro aim (phones):</b> turn and tilt the phone to fine-tune your aim, while your thumb still drags for big turns. Always, or only while aiming down sights. On iPhone, allow motion access when asked.<br><b>Touch look acceleration:</b> slow drags turn finely, quick flicks turn further.</p><h2>Look sensitivity</h2><p class="sliders"><label><span>Horizontal (X)</span><input type="range" id="sensX" min="0.2" max="3" step="0.1"><b id="sensXv"></b></label><label><span>Vertical (Y)</span><input type="range" id="sensY" min="0.2" max="3" step="0.1"><b id="sensYv"></b></label>' + byHand('<small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small>', '') + '</p><h2>Audio</h2><p class="sliders"><label><span>Music volume</span><input type="range" id="musicVol" min="0" max="1" step="0.05"><b id="musicVolv"></b></label><label><span>Ambience volume (map sounds)</span><input type="range" id="ambVol" min="0" max="1" step="0.05"><b id="ambVolv"></b></label></p><h2>Game</h2><p><b>Bots:</b> paused enemies stop moving and shooting.<br><b>Bot difficulty:</b> Easy, Normal, Hard or Elite. Harder bots aim truer, react sooner and, on Elite, hit harder.</p>' + (COARSE ? '' : '<p><b>Graphics:</b> Medium and High give every map realistic surfaces, light and shadows. Low is the simple look, and the fastest. Auto starts high and steps down if the game runs slowly. Other maps look the same on every level for now.</p>'), [
     ['Sprint: ' + (sprintMode === 'hold' ? 'Hold' : 'Tap'), () => { sprintMode = sprintMode === 'hold' ? 'toggle' : 'hold'; game.sprintOn = false; save('sprintTap', sprintMode); redraw(0); }],
     ['Crouch: ' + (crouchMode === 'hold' ? 'Hold' : 'Tap'), () => { crouchMode = crouchMode === 'hold' ? 'toggle' : 'hold'; standUp(); keys.KeyX = false; save('crouchTap', crouchMode); redraw(1); }],
     ['Invert Y-axis: ' + (invertY ? 'On' : 'Off'), () => { invertY = !invertY; save('invertY', invertY ? 'on' : 'off'); redraw(2); }],
@@ -6141,8 +6272,8 @@ function settingsMenu(back = settingsBack, focus = -1) {
     ['Touch look acceleration: ' + (lookAccel ? 'On' : 'Off'), () => { lookAccel = !lookAccel; save('lookAccel', lookAccel ? 'on' : 'off'); redraw(7); }],
     ['Final kill replay: ' + (replayOn ? 'On' : 'Off'), () => { replayOn = !replayOn; wipeReel(); save('finalKill', replayOn ? 'on' : 'off'); redraw(8); }],
     ...(COARSE ? [] : [['Graphics: ' + gfxName(gfxPick) + (gfxPick === 'auto' ? ' (' + gfxName(gfxAuto) + ')' : ''), () => { pickGfx(); redraw(9); }]]),
-    ['Keyboard', () => { keyboardMenu(back, 0); }],
-    ['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }],
+    ...(onPhone() ? [] : [['Keyboard', () => { keyboardMenu(back, 0); }]]),
+    ...(onPhone() && !padHere() ? [] : [['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }]]),
     ['Back', () => { settingsBack = null; back(); }]]);
   $('sensY').closest('label').insertAdjacentHTML('afterend', '<label><span>Gyro (phones)</span><input type="range" id="gyroSens" min="0.3" max="3" step="0.1"><b id="gyroSensv"></b></label>');
   for (const [id, get, set] of [['sensX', () => sensX, v => { sensX = v; }], ['sensY', () => sensY, v => { sensY = v; }], ['gyroSens', () => gyroSens, v => { gyroSens = v; }]]) {
@@ -7882,6 +8013,8 @@ function updateClamber(dt) {
 /* ---------- frag grenades ---------- */
 let grenades = [], blasts = [];
 const fragGeo = new THREE.IcosahedronGeometry(0.14, 0), fragMat = mat(0x3f5a2a, { emissive: 0x1a2a0a });
+/* a grenade of any kind: the model, or the plain ball in its colour */
+function nadeMesh(kind, x, y, z, parent) { const m = gearMesh(kind, parent || scene, 1, x, y, z) || mesh(fragGeo, FALLEN[kind].mat(), x, y, z, parent); m.userData.nade = true; return m; }
 /* unused grenades of every kind dropped by whoever died, there for the taking */
 let fragDrops = [];
 const FRAG_MAX = 2;
@@ -7893,14 +8026,14 @@ function dropFrags(n, at, kind = 'frag') {
 }
 function layNades({ kind, n, x, y, z, life, id }) {
   const K = FALLEN[kind], g = new THREE.Group();
-  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(fragGeo, K.mat()); m.position.set((i - (n - 1) / 2) * 0.3, 0.14, 0); g.add(m); }
+  for (let i = 0; i < n; i++) nadeMesh(kind, (i - (n - 1) / 2) * 0.34, GEAR_MODELS[kind] ? 0.18 : 0.14, 0, g);
   mesh(new THREE.RingGeometry(0.35, 0.42, 20), new THREE.MeshBasicMaterial({ color: K.ring, side: THREE.DoubleSide }), 0, 0.02, 0, g).rotation.x = -Math.PI / 2;
   g.position.set(x, y, z); scene.add(g);
   const k = { id, g, n, kind, life }; fragDrops.push(k); return k;
 }
 function removeNades(d) { scene.remove(d.g); if (fragDrops.includes(d)) fragDrops.splice(fragDrops.indexOf(d), 1); goneDrop(d); }
 function clearFragDrops() { [...fragDrops].forEach(removeNades); asks.clear(); }
-const fewerNades = (d, n) => d.g.children.slice().filter(m => m.geometry === fragGeo).slice(0, n).forEach(m => d.g.remove(m));
+const fewerNades = (d, n) => d.g.children.slice().filter(m => m.userData.nade).slice(0, n).forEach(m => d.g.remove(m));
 function updateFragDrops(dt) {
   for (const d of [...fragDrops]) {
     d.life -= dt; d.g.rotation.y += dt; d.g.visible = d.life > 1.5 || Math.floor(d.life * 6) % 2 === 0;
@@ -7925,8 +8058,9 @@ mesh(boxGeo(0.27, 0.17, 0.008), flat(0xff4d4d), 0.135, 0, 0, pennant);
 mesh(boxGeo(0.27, 0.025, 0.009), flat(0xffffff), 0.135, -0.04, 0, pennant);
 pointArm(makeArm(-1, carried), new THREE.Vector3(-0.45, -0.13, -0.62), new THREE.Vector3(-0.68, -0.48, -0.3));
 pointArm(makeArm(-1, hand), V(0, 0, 0), V(-0.25, -0.35, 0.4));
-mesh(fragGeo, fragMat, 0, 0.03, -0.06, hand).scale.setScalar(0.6);
-const inside = v => v.y < floorAt(v.x, v.z) + 0.14 || solids.some(s => v.x > s.x0 && v.x < s.x1 && v.z > s.z0 && v.z < s.z1 && v.y > lowAt(s, v.x, v.z) && v.y < topAt(s, v.x, v.z));
+const inHand = Object.fromEntries(['frag', 'emp', 'smoke'].map(k => { const m = gearMesh(k, hand, 0.55, 0, 0.05, -0.06); return [k, m]; }));
+const plainNade = mesh(fragGeo, fragMat, 0, 0.03, -0.06, hand); plainNade.scale.setScalar(0.6);
+const inside = v => v.y < floorAt(v.x, v.z) + 0.14 || inShotBox(v) || solids.some(s => v.x > s.x0 && v.x < s.x1 && v.z > s.z0 && v.z < s.z1 && v.y > lowAt(s, v.x, v.z) && v.y < topAt(s, v.x, v.z));
 /* a swing of the gun at whoever is right in front of you */
 const MELEE = { reach: 2.7, damage: 100, time: 0.35, wait: 0.8, lunge: 2, step: 0.8, close: 1.2, lungeTime: 0.12 };
 /* who a swing would find: the nearest enemy in front of you within this distance */
@@ -8001,7 +8135,7 @@ function botNade(e, dt, sees, target, range, eye) {
   const miss = 1.6 * skill(e).aim; at.x += (Math.random() - 0.5) * 2 * miss; at.z += (Math.random() - 0.5) * 2 * miss;
   const flat = Math.hypot(at.x - eye.x, at.z - eye.z), lead = Math.max(0, flat - 1.5), h = THREE.MathUtils.clamp(lead / 0.95, 8, 18), t = lead / h;
   const v = new THREE.Vector3((at.x - eye.x) / flat * h, (at.y + 0.2 - eye.y + 10 * t * t) / Math.max(t, 0.2), (at.z - eye.z) / flat * h);
-  const m = mesh(fragGeo, fragMat, eye.x, eye.y, eye.z);
+  const m = nadeMesh('frag', eye.x, eye.y, eye.z);
   grenades.push({ m, v, t: FUSE.max, landed: false, emp: false, owner: e });
   nadeGap[e.side] = performance.now() + 5000; e.frags--; e.thrown++; e.nadeWait = 12 + Math.random() * 10; e.cool = Math.max(e.cool, 0.7);
   if (!clipAt('toss', eye, 0.4, 25)) beep(240, 0.12, 'triangle', 0.05 * Math.max(0.2, 1 - e.pos.distanceTo(player.pos) / 40));
@@ -8011,11 +8145,10 @@ function releaseFrag() {
   const d = camera.getWorldDirection(new THREE.Vector3()), eye = camera.position.clone();
   const start = eye.clone().addScaledVector(new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), -0.3);
   if (inside(start)) start.copy(eye);
-  const m = mesh(fragGeo, fragMat, start.x, start.y, start.z);
+  const emp = game.throwing === 'emp', smoke = game.throwing === 'smoke', m = nadeMesh(emp ? 'emp' : smoke ? 'smoke' : 'frag', start.x, start.y, start.z);
   /* aiming up puts more arm into it, and the throw carries your own running speed */
   const v = d.multiplyScalar(CFG.throwSpeed * (1 + 0.2 * Math.max(0, d.y))).add(new THREE.Vector3(0, CFG.throwLift, 0));
   v.x += (game.vx || 0) * 0.8; v.z += (game.vz || 0) * 0.8; if (!player.grounded) v.y += Math.max(0, player.vy) * 0.5;
-  const emp = game.throwing === 'emp', smoke = game.throwing === 'smoke'; if (emp) m.material = empMat; if (smoke) m.material = smokeMat;
   grenades.push({ m, v, t: FUSE.max, landed: false, emp, smoke });
   if (!clip('toss', 0.5, 0.95 + Math.random() * 0.1)) beep(240, 0.12, 'triangle', 0.08);
 }
@@ -8057,6 +8190,7 @@ function smoked(a, b) {
 }
 const empMat = new THREE.MeshBasicMaterial({ color: 0x5ef2ff });
 function empFx(at) {
+  nadeMark('emp', at);
   const flash = mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0x5ef2ff, transparent: true, wireframe: true }), at.x, at.y, at.z);
   flash.scale.setScalar(EMP.radius / 6); blasts.push({ m: flash, t: 0.3 });
   if (!clip('emp', Math.max(0.2, 0.9 - at.distanceTo(player.pos) / 60))) { tone(1600, 80, 0.6, 0.15, 0, 'sawtooth'); burstNoise(0.5, 'highpass', 2500, 0.25); tone(60, 40, 0.5, 0.15); }
@@ -8085,7 +8219,7 @@ function explode(at, radius = CFG.fragRadius, power = CFG.fragDamage, side = 0, 
   causeNow = { what: 'BLAST', t: performance.now() };
   if (mine) { dealer = player; myTag = radius === ROCKET_RADIUS ? ROCKET : 'frag'; }
   const flash = mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa23d, transparent: true }), at.x, at.y, at.z);
-  blasts.push({ m: flash, t: 0.3 }); boomSound(at, radius < CFG.fragRadius || radius > 10); netBoom(at); if (RW) capsuleBlast(at, radius, mine ? player : dealer);
+  blasts.push({ m: flash, t: 0.3 }); boomSound(at, radius < CFG.fragRadius || radius > 10); netBoom(at, false, radius === CFG.fragRadius); if (radius === CFG.fragRadius) nadeMark('frag', at); if (RW) capsuleBlast(at, radius, mine ? player : dealer);
   const from = at.clone(); from.y += 0.3;
   const force = (pos, height) => { /* damage at a target, zero if cover is in the way */
     const to = new THREE.Vector3(pos.x, pos.y + height, pos.z).sub(from), range = to.length();
@@ -9337,8 +9471,8 @@ function buyMenu() {
     '<button class="buy' + (owned(b) ? ' own' : cash < priceOf(b, k) ? ' poor' : '') + '" data-i="' + i + '">' + icon(b) + '<b>' + b[2].toUpperCase() + (kind === 'nade' && k[b[1]] ? ' \u00d7' + k[b[1]] : '') + '</b><small>' +
     priceTag(b) + '</small></button>').join('') + '</div>';
   show('Buy', '<p class="buyinfo">CREDITS <b>$' + cash.toLocaleString() + '</b> \u00b7 <span id="buylbl">' + (game.barrier > 0 ? 'BARRIER DROPS IN' : 'BUYING ENDS IN') + '</span> <b id="buyt">' + buyLeft() + '</b>s</p><div class="armory">' +
-    row('gun', 'WEAPONS') + row('nade', 'GRENADES') + row('gear', 'EQUIPMENT') + row('power', game.barrier > 0 ? 'POWER-UPS (WHEN THE BARRIER DROPS)' : 'POWER-UPS') + '</div><p><small>The sidearm is free. You can carry ' + MAX_GUNS + ' guns. Click something you own to sell it back. <b>Fall and you lose it all</b>: come back with the sidearm, pick up what you dropped, or buy again for ' + BREACH.rebuy + ' s. <b>Survive the round and you keep what you are carrying</b> (not power-ups). Kept items can\'t be sold.</small></p>',
-    [['Done (' + kn('buy') + ')', closeBuy]]);
+    row('gun', 'WEAPONS') + row('nade', 'GRENADES') + row('gear', 'EQUIPMENT') + row('power', game.barrier > 0 ? 'POWER-UPS (WHEN THE BARRIER DROPS)' : 'POWER-UPS') + '</div><p><small>The sidearm is free. You can carry ' + MAX_GUNS + ' guns. ' + byHand('Click', 'Tap') + ' something you own to sell it back. <b>Fall and you lose it all</b>: come back with the sidearm, pick up what you dropped, or buy again for ' + BREACH.rebuy + ' s. <b>Survive the round and you keep what you are carrying</b> (not power-ups). Kept items can\'t be sold.</small></p>',
+    [[byHand('Done (' + kn('buy') + ')', 'Done'), closeBuy]]);
   $('panel').classList.add('wide');
   document.querySelectorAll('.buy').forEach(b => b.onclick = () => { buyItem(+b.dataset.i); buyMenu(); });
   if (!$('panel').contains(document.activeElement)) focusButton(0);
@@ -10692,8 +10826,9 @@ function drawGear(kit) {
   const empty = emptyGear(kit), near = type === 'revive' && !(game.downed > 0) && !!kitTarget(player), waiting = type === 'revive' ? !near : type === 'thrust' && (game.dashCd > 0 || empty);
   box.classList.toggle('waiting', waiting);
   const left = type === 'thrust' ? ' \u00b7 ' + '\u25cf'.repeat(kit.charges || 0) + '\u25cb'.repeat(GEAR.thrust.charges - (kit.charges || 0)) : '';
-  $('gearstate').textContent = type === 'thrust' ? (empty ? 'EMPTY' : (game.charging ? 'CHARGING' : game.dashCd > 0 ? 'RECHARGING ' + Math.ceil(game.dashCd) + 's' : kn('equip') + ' \u00b7 READY') + left)
-    : type === 'cover' ? kn('equip') + ' \u00b7 PLACE COVER' : type === 'revive' ? (near ? kn('equip') + ' \u00b7 REVIVE NOW' : 'NO ONE DOWN NEARBY') : type === 'trap' ? kn('equip') + ' \u00b7 PLACE \u00b7 ' + '\u25cf'.repeat(kit.charges || 0) + '\u25cb'.repeat(GEAR.trap.charges - (kit.charges || 0)) : type === 'shield' ? 'HOLD ' + kn('equip') + ' \u00b7 ' + Math.ceil(kit.hp) : type === 'grapple' ? kn('equip') + ' \u00b7 ' + '\u25cf'.repeat(kit.charges) + '\u25cb'.repeat(GEAR.grapple.charges - kit.charges) : 'C';
+  const gearKey = inputMode === 'touch' ? '' : kn('equip') + ' \u00b7 ';
+  $('gearstate').textContent = type === 'thrust' ? (empty ? 'EMPTY' : (game.charging ? 'CHARGING' : game.dashCd > 0 ? 'RECHARGING ' + Math.ceil(game.dashCd) + 's' : gearKey + 'READY') + left)
+    : type === 'cover' ? gearKey + 'PLACE COVER' : type === 'revive' ? (near ? gearKey + 'REVIVE NOW' : 'NO ONE DOWN NEARBY') : type === 'trap' ? gearKey + 'PLACE \u00b7 ' + '\u25cf'.repeat(kit.charges || 0) + '\u25cb'.repeat(GEAR.trap.charges - (kit.charges || 0)) : type === 'shield' ? 'HOLD ' + gearKey + '' + Math.ceil(kit.hp) : type === 'grapple' ? gearKey + '' + '\u25cf'.repeat(kit.charges) + '\u25cb'.repeat(GEAR.grapple.charges - kit.charges) : '';
 }
 const kit = new THREE.Group(); camera.add(kit); kit.visible = false;
 mesh(boxGeo(0.16, 0.05, 0.11), mat(0x2a2f3c), 0, 0, 0, kit);
@@ -10756,7 +10891,7 @@ function bombAction() {
   const showPlant = !!planter && !(game.roundOver > 0) && (sideOf(planter) === 0 || Math.hypot(planter.pos.x - player.pos.x, planter.pos.z - player.pos.z) < 25);
   if (showPlant) return progress('bomb go', planter === player ? 'PLANTING' : sideOf(planter) === 0 ? esc(planter.name || 'TEAM MATE').toUpperCase() + ' IS PLANTING' : 'ENEMY PLANTING', bomb.plantT / ROUND.plant);
   if (!live || !(game.nearBomb || (bomb.defuseT > 0 && game.attack === 1 && aliveIn(0).includes(player) && within(player, bomb.pos, 3, 1.5)))) return '';
-  return bomb.defuseT > 0 ? progress('go', 'DEFUSING', bomb.defuseT / ROUND.defuse) : progress('wait', 'HOLD ' + kn('reload') + ' OR ' + BUTTON_NAMES[padMap.reload].toUpperCase() + ' TO DEFUSE', 0, '');
+  return bomb.defuseT > 0 ? progress('go', 'DEFUSING', bomb.defuseT / ROUND.defuse) : progress('wait', (inputMode === 'touch' ? 'HOLD THE DEFUSE BUTTON' : 'HOLD ' + kn('reload') + ' OR ' + BUTTON_NAMES[padMap.reload].toUpperCase() + ' TO DEFUSE'), 0, '');
 }
 /* objective markers, seen through walls, each with how far away it is: the hill, the bomb, the orb,
    the enemy flag, and your own flag once it has left its stand */
@@ -10933,7 +11068,7 @@ function drawPingBlips(c, place, size = 1) {
 }
 const notes = {}; /* the last news shown for each objective */
 function updateHud() {
-  $('cash').hidden = mode !== 'breach' || game.state === 'menu'; if (!$('cash').hidden) $('cash').textContent = '$' + cashOf('you').toLocaleString() + (canBuy() ? ' · ' + kn('buy') + ' TO BUY · ' + buyLeft() + 's' : game.buyT > 0 ? ' · BUY IN YOUR END · ' + buyLeft() + 's' : '');
+  $('cash').hidden = mode !== 'breach' || game.state === 'menu'; if (!$('cash').hidden) $('cash').textContent = '$' + cashOf('you').toLocaleString() + (canBuy() ? ' · ' + (inputMode === 'touch' ? 'BUYING OPEN · ' : kn('buy') + ' TO BUY · ') + buyLeft() + 's' : game.buyT > 0 ? ' · BUY IN YOUR END · ' + buyLeft() + 's' : '');
   $('orbmark').hidden = true; updateObjMarks(); updateNameTags(); updateKit(); updateAction();
   const board = game.state === 'play' && !!game.board; $('board').hidden = !board; if (board) drawBoard();
   const t = Math.ceil(game.time || 0);
@@ -10965,14 +11100,14 @@ function updateHud() {
   $('sp').style.background = resting ? '#ff4d6d' : ''; $('splabel').textContent = resting ? 'SPRINT COOLING' : 'SPRINT';
   drawReticle(); updateAimArc(); $('cross').style.opacity = lowered() ? 0.25 : 1;
   /* back for a second life: a prompt under the crosshair for as long as you can buy, which is also a button to tap on a phone */
-  const rebuy = mode === 'breach' && game.state === 'play' && game.rebuy > 0 && !(game.barrier > 0) && canBuy() && BUY.some(b => b[3] <= cashOf('you'));
+  const rebuy = mode === 'breach' && game.state === 'play' && (inputMode === 'touch' || (game.rebuy > 0 && !(game.barrier > 0))) && canBuy() && BUY.some(b => b[3] <= cashOf('you'));
   if ($('rebuy').hidden === rebuy) $('rebuy').hidden = !rebuy;
   if (rebuy) { const t = (inputMode === 'touch' ? 'TAP HERE' : 'PRESS ' + (inputMode === 'pad' ? 'VIEW' : kn('buy'))) + ' TO BUY<small>$' + cashOf('you').toLocaleString() + ' LEFT \u00b7 ' + buyLeft() + ' s</small>'; if ($('rebuy').dataset.t !== t) { $('rebuy').dataset.t = t; $('rebuy').innerHTML = t; } }
   const item = offer();
   $('use').textContent = game.dead > 0 ? (mode === 'breach' && game.breachBack ? 'YOU WERE TAKEN DOWN \u00b7 RESPAWN IN ' + Math.ceil(game.dead) + ' \u00b7 ' + livesLeft('you') + (livesLeft('you') === 1 ? ' LIFE' : ' LIVES') + ' LEFT \u00b7 YOUR GEAR IS WHERE YOU FELL' : mode === 'breach' ? (spectated() ? 'OUT THIS ROUND \u00b7 WATCHING ' + spectated().name.toUpperCase() + ' \u00b7 JUMP FOR NEXT' : 'YOU WERE TAKEN DOWN \u00b7 OUT UNTIL NEXT ROUND') : 'YOU WERE TAKEN DOWN \u00b7 RESPAWN IN ' + Math.ceil(game.dead))
     : game.downed > 0 ? (game.revive > 0 || game.giveUp > 0 ? '' : 'DOWN \u00b7 CRAWL TO A TEAM MATE \u00b7 HOLD CROUCH TO BLEED OUT')
-    : game.gear.type === 'revive' && game.state === 'play' && kitTarget(player) ? 'PRESS ' + kn('equip') + ' OR ' + BUTTON_NAMES[padMap.thrust].toUpperCase() + ': INSTANT REVIVE'
-    : item && item.who && game.act && game.act.t > 0 ? '' : item ? 'HOLD ' + kn('reload') + ' OR ' + BUTTON_NAMES[padMap.reload].toUpperCase() + ': ' + item.name : game.state === 'play' && nearPack() && game.hp >= 100 ? 'HEALTH FULL' : '';
+    : game.gear.type === 'revive' && game.state === 'play' && kitTarget(player) ? (inputMode === 'touch' ? 'TAP REVIVE' : 'PRESS ' + kn('equip') + ' OR ' + BUTTON_NAMES[padMap.thrust].toUpperCase()) + ': INSTANT REVIVE'
+    : item && item.who && game.act && game.act.t > 0 ? '' : item ? (inputMode !== 'touch' ? 'HOLD ' + kn('reload') + ' OR ' + BUTTON_NAMES[padMap.reload].toUpperCase() + ': ' : /^(SWAP|REVIVE)/.test(item.name) ? '' : 'PICK UP ') + item.name : game.state === 'play' && nearPack() && game.hp >= 100 ? 'HEALTH FULL' : '';
   $('cross').classList.toggle('hit', game.hit > 0); $('cross').classList.toggle('head', game.headHit > 0); $('cross').classList.toggle('kill', game.killMark > 0);
   $('kill').style.opacity = game.state === 'play' && game.killT > 0 ? Math.min(1, game.killT * 3) : 0;
   $('hurt').style.opacity = Math.max(0, game.hurt); drawHits();
@@ -11330,6 +11465,8 @@ tpad.addEventListener('touchstart', e => {
     const b = t.target.closest && t.target.closest('.tb'), p = { x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, act: 'look' };
     const wr = $('ammo').getBoundingClientRect(); /* the weapon name and ammo, top right: tap to swap */
     if (!b && t.clientX >= wr.left - 8 && t.clientX <= wr.right + 8 && t.clientY >= wr.top - 8 && t.clientY <= wr.bottom + 8) { cycle(1); continue; }
+    const on = id => { const r = $(id).getBoundingClientRect(); return !b && r.width > 0 && t.clientX >= r.left - 6 && t.clientX <= r.right + 6 && t.clientY >= r.top - 6 && t.clientY <= r.bottom + 6; };
+    if (on('carry') && bomb.carrier === player) p.drop = performance.now(); /* a quick tap drops the bomb; a drag from there still looks around */
     if (b) { p.act = b.dataset.act; p.b = b; touch.pts.set(t.identifier, p); touchDown(p.act, b); continue; }
     if (t.clientX < innerWidth * 0.45 && touch.move === null) { p.act = 'move'; touch.move = t.identifier; touch.base = [t.clientX, t.clientY]; stickTo(t.clientX, t.clientY); }
     touch.pts.set(t.identifier, p);
@@ -11350,6 +11487,7 @@ const touchEnd = e => {
   for (const t of e.changedTouches) {
     const p = touch.pts.get(t.identifier); if (!p) continue;
     touch.pts.delete(t.identifier);
+    if (p.drop && e.type === 'touchend' && performance.now() - p.drop < 350 && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) < 12) dropBomb();
     if (p.act === 'move' || touch.move === t.identifier) stickOff(); if (p.b) touchUp(p.act, p.b);
   }
 };
@@ -11442,6 +11580,7 @@ function frame(now) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * ease; camera.updateProjectionMatrix(); }
   hand.visible = game.throwT > 0;
   if (hand.visible) { /* left arm swings up and forward */
+    const kind = game.throwing || 'frag'; for (const k in inHand) if (inHand[k]) inHand[k].visible = k === kind; plainNade.visible = !inHand[kind];
     const k = 1 - game.throwT / 0.1;
     hand.position.set(-0.42 + 0.14 * k, -0.34 + 0.22 * k, -0.45 - 0.22 * k); hand.rotation.set(0.5 - 0.8 * k, -0.2, 0);
   }
@@ -11479,7 +11618,7 @@ function frame(now) {
   orbArmRig.visible = heldCore.visible;
   { const pulse = 1 + 0.12 * Math.sin(performance.now() / 260); coreGlow.scale.setScalar(coreGlow.userData.size * pulse); heldGlow.scale.setScalar(heldGlow.userData.size * pulse); }
   $('carry').hidden = !(game.state === 'play' && (carrying() || bomb.carrier === player) && game.busy !== 'plant'); /* already planting: no need to be told how */
-  if (!$('carry').hidden) $('carry').textContent = heldObj() === red ? '\u2691 YOU HAVE THE RED FLAG \u00b7 PISTOL ONLY, NO SPRINT \u00b7 SWAP WEAPON TO DROP' : heldObj() === core ? '\u25c9 YOU HAVE THE ORB \u00b7 SHOOT TO SWING IT, ONE HIT KILLS \u00b7 SWAP WEAPON TO DROP' : '\u25a3 YOU HAVE THE BOMB \u00b7 STAND ON A SITE IN THEIR BASE TO PLANT \u00b7 ' + kn('dropObj') + ' OR D-PAD DOWN TO DROP';
+  if (!$('carry').hidden) $('carry').textContent = heldObj() === red ? '\u2691 YOU HAVE THE RED FLAG \u00b7 PISTOL ONLY, NO SPRINT \u00b7 SWAP WEAPON TO DROP' : heldObj() === core ? '\u25c9 YOU HAVE THE ORB \u00b7 SHOOT TO SWING IT, ONE HIT KILLS \u00b7 SWAP WEAPON TO DROP' : inputMode === 'touch' ? '\u25a3 YOU HAVE THE BOMB \u00b7 PLANT IT AT A OR B \u00b7 TAP HERE TO DROP' : '\u25a3 YOU HAVE THE BOMB \u00b7 STAND ON A SITE IN THEIR BASE TO PLANT \u00b7 ' + kn('dropObj') + ' OR D-PAD DOWN TO DROP';
   if (carried.visible) { /* the cloth flutters, faster while you run */
     const t = performance.now() / (game.sprintT > 0 ? 70 : 140);
     pennant.rotation.y = 0.25 + Math.sin(t) * 0.22; pennant.rotation.z = Math.sin(t * 0.7) * 0.05;
@@ -11523,6 +11662,9 @@ startLevel(1); game.state = 'menu'; keyHints(); menu();
    tells the host where they are; whoever fires decides what they hit, and the owner of whoever was hit
    takes the damage (the host for bots and itself, each player for themselves). Every team mode works online; the host runs the objective and the rounds, and sends their state in each snapshot. */
 const NET_PREFIX = 'project-arena-', NET_RATE = 50, NET_MAX = 6;
+/* settles once everything this player needs to see is here, or can't be had */
+let artDone = false;
+const artLoaded = Promise.race([Promise.allSettled(picturesDue), new Promise(r => setTimeout(r, 30000))]).then(() => { artDone = true; });
 const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const netSideView = s => NET.mirror ? 1 - s : s; /* a side as this player sees it: your own team is always blue */
 function netName() { try { return cleanName(localStorage.getItem('netName')); } catch (e) { return ''; } }
@@ -11531,6 +11673,8 @@ function loadPeer() {
   return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = PEERJS_URL; s.onload = () => window.Peer ? ok(window.Peer) : fail(new Error('PeerJS did not load')); s.onerror = () => fail(new Error('Could not load the online library. Check your connection.')); document.head.appendChild(s); });
 }
 const peerOpts = () => Object.assign({ debug: 0 }, window.__peerOpts || {});
+/* the same for every try from this tab */
+function netTab() { try { let v = sessionStorage.getItem('netTab'); if (!v) sessionStorage.setItem('netTab', v = Math.random().toString(36).slice(2)); return v; } catch (e) { return ''; } }
 function netCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
 function netSend(msg, except) {
   if (!NET.on) return;
@@ -11541,7 +11685,7 @@ const netTick = () => { NET.sentAt = performance.now(); if (NET.host) hostTick()
 const startTicking = () => { clearInterval(NET.timer); NET.timer = setInterval(() => { if (!runHidden()) netTick(); }, NET_RATE); };
 const netTo = (cid, msg) => { const c = NET.conns.find(k => k.cid === cid); if (c && c.open) c.send(msg); };
 function netLeave(note) {
-  clearInterval(NET.timer); NET.timer = null;
+  clearInterval(NET.timer); NET.timer = null; clearInterval(NET.watch); NET.hold = 0; NET.expect = [];
   try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
   for (const e of NET.ents.values()) if (e.g && e.g.parent) scene.remove(e.g);
   Object.assign(NET, { on: false, host: false, client: false, mirror: false, peer: null, conns: [], conn: null, players: [], ents: new Map(), team: 0, cid: '' });
@@ -11554,7 +11698,7 @@ const NET_MODES = [['slayer', 'Team Slayer'], ['koth', 'King of the Hill'], ['ct
 const netModeName = m => (NET_MODES.find(x => x[0] === m) || NET_MODES[0])[1];
 const teamCount = t => NET.players.filter(p => p.team === t).length;
 const teamList = () => '<div class="netteams">' + [0, 1].map(t => '<div class="netteam ' + (t ? 'r' : 'b') + '"><h3>' + (t ? 'RED' : 'BLUE') + ' <small>' + teamCount(t) + '/' + NET_TEAM_MAX + '</small></h3><ul>' +
-  (NET.players.filter(p => p.team === t).map(p => '<li' + (p.cid === NET.cid ? ' class="me"' : '') + '>' + esc(p.name) + (p.cid === 'H' ? ' <small>host</small>' : '') + (p.cid === NET.cid ? ' <small>you</small>' : '') + '</li>').join('') || '<li class="bot">bots only</li>') + '</ul></div>').join('') +
+  (NET.players.filter(p => p.team === t).map(p => '<li' + (p.cid === NET.cid ? ' class="me"' : '') + '>' + esc(p.name) + (p.cid === 'H' ? ' <small>host</small>' : '') + (p.cid === NET.cid ? ' <small>you</small>' : '') + (p.ready ? '' : ' <small>loading\u2026</small>') + '</li>').concat((NET.expect || []).filter(p => p.team === t).map(p => '<li>' + esc(p.name) + ' <small>loading\u2026</small></li>')).join('') || '<li class="bot">bots only</li>') + '</ul></div>').join('') +
   '</div><p><small>Empty places on each team are filled with bots, up to 3 a side.</small></p>';
 /* Join Blue / Join Red, for whichever team you are not on yet */
 const teamButtons = pick => { const mine = (NET.players.find(p => p.cid === NET.cid) || {}).team; return [0, 1].filter(t => t !== mine).map(t => [teamCount(t) >= NET_TEAM_MAX ? (t ? 'Red' : 'Blue') + ' is full' : 'Join ' + (t ? 'Red' : 'Blue'), () => { if (teamCount(t) < NET_TEAM_MAX) pick(t); }]); };
@@ -11580,6 +11724,27 @@ function wireInvite() {
   f.onclick = () => { f.select(); b.onclick(); };
 }
 
+/* ---------- waiting for everyone to load ----------
+   A player says 'ready' once their models are in. After a map switch the room also expects back whoever was in it. Pressing Start holds the
+   match until nobody is still loading, or START_WAIT is up. hold: when it starts regardless */
+const START_WAIT = 30000;
+const stillLoading = () => [...NET.players.filter(p => !p.ready), ...(NET.expect || [])].map(p => p.name);
+const holdText = () => { const who = stillLoading(), left = Math.max(0, Math.ceil((NET.hold - performance.now()) / 1000)); return who.length ? 'Waiting for <b>' + who.map(esc).join(', ') + '</b> to load. The match starts in ' + left + ' s at the latest.' : 'Everyone is in. Starting\u2026'; };
+const holdNote = () => NET.hold ? '<p class="why" id="holdnote" role="status">' + holdText() + '</p>' : '';
+function watchRoom() { /* once a second while in the room */
+  clearInterval(NET.watch); NET.watch = setInterval(() => {
+    if (!NET.on) { clearInterval(NET.watch); return; }
+    if (NET.host && (NET.expect || []).length && performance.now() > NET.expectBy) { NET.expect = []; netLobby(); if (game.state === 'menu') hostLobby(); }
+    if (!NET.hold) return; if ($('holdnote')) $('holdnote').innerHTML = holdText();
+    if (NET.host && (!stillLoading().length || performance.now() >= NET.hold)) hostBegin();
+  }, 500);
+}
+function hostStart() {
+  if (game.state !== 'menu' || !stillLoading().length) return hostBegin();
+  NET.hold = performance.now() + START_WAIT; netLobby(); hostLobby();
+}
+function hostUnhold() { NET.hold = 0; netLobby(); hostLobby(); }
+
 /* ---------- the host's side ---------- */
 function onlineMenu() {
   settingsBack = playMenu;
@@ -11595,8 +11760,10 @@ async function hostMatch(name, again) {
   let Peer; try { Peer = await loadPeer(); } catch (e) { show('Play online', '<p class="why">' + esc(e.message) + '</p>', [['Back', onlineMenu]]); return; }
   const code = again && again.code || netCode(), peer = new Peer(NET_PREFIX + code, peerOpts());
   const mode0 = again && NET_MODES.some(x => x[0] === again.mode) ? again.mode : NET.mode && NET_MODES.some(x => x[0] === NET.mode) ? NET.mode : 'slayer';
-  Object.assign(NET, { on: true, host: true, client: false, peer, code, name, cid: 'H', team: 0, mode: mode0, conns: [], players: [{ cid: 'H', name, team: again && again.team ? 1 : 0 }], seq2: 0 });
-  peer.on('open', () => hostLobby());
+  Object.assign(NET, { on: true, host: true, client: false, peer, code, name, cid: 'H', team: 0, mode: mode0, conns: [], players: [{ cid: 'H', name, team: again && again.team ? 1 : 0, ready: artDone }], seq2: 0, hold: 0, expect: again && again.wait || [], expectBy: again && again.by || performance.now() + START_WAIT });
+  if (again) again.by = NET.expectBy;
+  artLoaded.then(() => { const me = NET.host && NET.players.find(p => p.cid === 'H'); if (me && !me.ready) { me.ready = true; netLobby(); if (game.state === 'menu') hostLobby(); } });
+  peer.on('open', () => { watchRoom(); hostLobby(); });
   peer.on('error', err => {
     if (err.type === 'unavailable-id') { /* the old room may take a moment to close after a reload: keep trying for the same code, then take a new one */
       peer.destroy(); const tries = (again && again.tries || 0) + 1;
@@ -11615,26 +11782,28 @@ async function hostMatch(name, again) {
 function hostLobby() {
   if (!NET.host) return;
   game.state = 'menu';
-  show('Your room', inviteBox() + roomSetup() + '<h2>Teams</h2>' + teamList(),
-    [['Start match', hostStart], ...teamButtons(t => hostSetTeam('H', t)), ['Leave', () => { netSend({ t: 'bye' }); netLeave(); onlineMenu(); }]]);
+  preloadMaps();
+  show('Your room', holdNote() + inviteBox() + roomSetup() + '<h2>Teams</h2>' + teamList(),
+    [...(NET.hold ? [['Start now', hostBegin], ['Cancel the start', hostUnhold]] : [['Start match', hostStart]]), ...teamButtons(t => hostSetTeam('H', t)), ['Leave', () => { netSend({ t: 'bye' }); netLeave(); onlineMenu(); }]]);
   wireInvite();
   $('panel').querySelectorAll('.netmap').forEach(b => { b.onclick = () => { if (+b.dataset.map !== MAP_ID) hostSwitchMap(+b.dataset.map); }; });
   $('panel').querySelectorAll('.netmode').forEach(b => { b.onclick = () => { NET.mode = b.dataset.mode; netLobby(); hostLobby(); }; });
 }
-const netLobby = () => netSend({ t: 'lobby', players: NET.players, mode: NET.mode, map: MAP_ID });
+const netLobby = () => netSend({ t: 'lobby', players: NET.players, mode: NET.mode, map: MAP_ID, expect: NET.expect || [], hold: NET.hold ? Math.max(1, NET.hold - performance.now()) : 0 });
 function hostSetTeam(cid, t) { /* anyone can switch to a team with a free place */
   const p = NET.players.find(q => q.cid === cid); if (!p || (t !== 0 && t !== 1) || p.team === t || teamCount(t) >= NET_TEAM_MAX || game.state === 'play') return;
   p.team = t; netLobby(); if (game.state !== 'play') hostLobby();
 }
 function hostSwitchMap(next) { /* the map is built when the page loads: tell everyone to follow, then reload and reopen the room with the same code */
   netSend({ t: 'map', map: next });
-  try { sessionStorage.setItem('nextMap', next); sessionStorage.setItem('nethost', JSON.stringify({ code: NET.code, name: NET.name, mode: NET.mode, team: (NET.players.find(p => p.cid === 'H') || {}).team || 0 })); } catch (e) {}
+  try { sessionStorage.setItem('nextMap', next); sessionStorage.setItem('nethost', JSON.stringify({ code: NET.code, name: NET.name, mode: NET.mode, team: (NET.players.find(p => p.cid === 'H') || {}).team || 0, wait: [...NET.players.filter(p => p.cid !== 'H'), ...(NET.expect || [])].map(p => ({ name: p.name, team: p.team })) })); } catch (e) {}
   show('Loading ' + MAPS[next], '<p>Building the map. Everyone in the room follows you there.</p>', []);
   setTimeout(() => { try { NET.peer.destroy(); } catch (e) {} location.reload(); }, 400);
 }
 function hostData(conn, m) {
   if (m.t === 'join') {
-    const p = { cid: conn.cid, name: cleanName(m.name) || 'Player', team: null };
+    const old = m.tab && NET.conns.find(c => c !== conn && c.tab === m.tab); conn.tab = m.tab; if (old) { hostDrop(old); old.close(); } /* an earlier try of theirs that broke off */
+    const p = { cid: conn.cid, name: cleanName(m.name) || 'Player', team: null, ready: false }, was = (NET.expect || []).findIndex(q => q.name === p.name); if (was >= 0) NET.expect.splice(was, 1); /* back after a map switch */
     p.team = (m.team === 0 || m.team === 1) && teamCount(m.team) < NET_TEAM_MAX ? m.team : teamCount(1) < teamCount(0) ? 1 : 0; /* their pick if it has room, else the smaller team */
     NET.players.push(p);
     conn.send({ t: 'hello', cid: conn.cid, map: MAP_ID });
@@ -11643,6 +11812,7 @@ function hostData(conn, m) {
     return;
   }
   const p = NET.players.find(q => q.cid === conn.cid); if (!p) return;
+  if (m.t === 'ready') { p.ready = true; netLobby(); if (game.state === 'menu') hostLobby(); return; }
   if (m.t === 'team') return hostSetTeam(p.cid, m.team);
   if (m.t === 'me') return hostMe(p, m);
   if (m.t === 'emp') return hostEmp(m);
@@ -11671,7 +11841,8 @@ const netBotKinds = () => {
   const n = t => NET.players.filter(p => p.side === t).length;
   return [...Array(Math.max(0, 3 - n(0))).fill('blue'), ...Array(Math.max(0, 3 - n(1))).fill('red')];
 };
-function hostStart() {
+function hostBegin() {
+  NET.hold = 0; NET.expect = [];
   /* inside the match the host's own team is always side 0, whichever colour it picked in the room; everyone sees their own team as blue anyway */
   const mine = (NET.players.find(p => p.cid === 'H') || {}).team || 0;
   for (const p of NET.players) p.side = p.team === mine ? 0 : 1;
@@ -11817,14 +11988,15 @@ async function joinMatch(code, name, again) {
   peer.on('error', err => fail(err.type === 'peer-unavailable' ? 'No room ' + code + ' answered. Check the code.' : 'Connection problem: ' + (err.type || err.message)));
   peer.on('open', () => {
     const conn = peer.connect(NET_PREFIX + code, { reliable: true, serialization: 'json' }); NET.conn = conn;
-    conn.on('open', () => conn.send({ t: 'join', name, team: pref }));
+    conn.on('open', () => conn.send({ t: 'join', name, team: pref, tab: netTab() }));
     conn.on('data', m => { if (m.t === 'hello') clearTimeout(giveUp); live(() => clientData(m)); runHidden(); });
     conn.on('close', () => { if (NET.client && NET.conn === conn && !NET.moving) netLeave('The host closed the room.'); });
   });
 }
 function clientWait() {
   game.state = 'menu';
-  show('Room ' + NET.code, '<p>You\u2019re in. Waiting for the host to start the match.</p>' + inviteBox() + roomSetup() + '<h2>Teams</h2>' + teamList(),
+  preloadMaps();
+  show('Room ' + NET.code, (holdNote() || '<p>You\u2019re in. Waiting for the host to start the match.</p>') + inviteBox() + roomSetup() + '<h2>Teams</h2>' + teamList(),
     [...teamButtons(t => netSend({ t: 'team', team: t })), ['Leave', () => { netLeave(); onlineMenu(); }]]);
   wireInvite();
 }
@@ -11836,17 +12008,17 @@ function clientData(m) {
       try { sessionStorage.setItem('nextMap', m.map); sessionStorage.setItem('netjoin', JSON.stringify({ code: NET.code, name: NET.name, team: NET.pref })); } catch (e) {}
       netLeave(); show('Loading ' + MAPS[m.map], '<p>The host is playing on ' + esc(MAPS[m.map]) + '. Loading it\u2026</p>', []); setTimeout(() => location.reload(), 180); return;
     }
-    clientWait(); return;
+    watchRoom(); clientWait(); { const conn = NET.conn; artLoaded.then(() => { if (NET.client && NET.conn === conn) netSend({ t: 'ready' }); }); } return;
   }
   if (m.t === 'map') { /* the host switched maps: follow, and rejoin the room once it is back */
     const me = NET.players.find(p => p.cid === NET.cid);
     try { sessionStorage.setItem('nextMap', m.map); sessionStorage.setItem('netjoin', JSON.stringify({ code: NET.code, name: NET.name, team: me ? me.team : NET.pref, follow: 1 })); } catch (e) {}
     NET.moving = true; netLeave(); show('Loading ' + MAPS[m.map], '<p>The host picked ' + esc(MAPS[m.map]) + '. Loading it and rejoining the room\u2026</p>', []); setTimeout(() => location.reload(), 180); return;
   }
-  if (m.t === 'lobby') { NET.players = m.players; if (m.mode) NET.mode = m.mode; { const me = m.players.find(p => p.cid === NET.cid); if (me) NET.pref = me.team; } if (!finale && (game.state === 'menu' || game.state === 'won' || game.state === 'lost')) { if ($('panel').querySelector('h1') && /^Room /.test($('panel').querySelector('h1').textContent)) clientWait(); } return; }
+  if (m.t === 'lobby') { NET.players = m.players; NET.expect = m.expect || []; NET.hold = m.hold ? performance.now() + m.hold : 0; if (m.mode) NET.mode = m.mode; { const me = m.players.find(p => p.cid === NET.cid); if (me) NET.pref = me.team; } if (!finale && (game.state === 'menu' || game.state === 'won' || game.state === 'lost')) { if ($('panel').querySelector('h1') && /^Room /.test($('panel').querySelector('h1').textContent)) clientWait(); } return; }
   if (m.t === 'bye') { netLeave('The host closed the room.'); return; }
   if (m.t === 'start') {
-    NET.players = m.players; NET.team = m.team; NET.mirror = m.team === 1;
+    NET.hold = 0; NET.expect = []; NET.players = m.players; NET.team = m.team; NET.mirror = m.team === 1;
     for (const e of NET.ents.values()) if (e.g && e.g.parent) scene.remove(e.g);
     NET.ents = new Map();
     mode = NET_MODES.some(x => x[0] === m.mode) ? m.mode : 'slayer'; NET.mode = mode; NET.flags = null; NET.core = null; NET.bomb = null; NET.round = null; settingsBack = null; game.score = 0; startLevel(1); play();
@@ -11985,7 +12157,7 @@ function netShot(w, from, to, side = 0) {
   const r = v => Math.round(v * 100) / 100;
   netSend({ t: 'fx', f: ['s', w, r(from.x), r(from.y), r(from.z), r(to.x), r(to.y), r(to.z), netSideView(side)] });
 }
-function netBoom(at, big = false) { reelSound({ boom: true, big, p: [at.x, at.y, at.z] }); if (NET.on && !NET.replay && game.state === 'play') netSend({ t: 'fx', f: big ? ['b', at.x, at.y, at.z, 1] : ['b', at.x, at.y, at.z] }); } /* big: the Breach bomb */
+function netBoom(at, big = false, frag = false) { reelSound({ boom: true, big, p: [at.x, at.y, at.z] }); if (NET.on && !NET.replay && game.state === 'play') netSend({ t: 'fx', f: big ? ['b', at.x, at.y, at.z, 1] : frag ? ['b', at.x, at.y, at.z, 0, 1] : ['b', at.x, at.y, at.z] }); } /* big: the Breach bomb */
 function shotSound(wi, a, key, ear) { /* someone else's shot, as heard from ear */
   const w = WEAPONS[wi]; if (!w) return;
   const now = performance.now();
@@ -12020,6 +12192,7 @@ function netReplay(f) {
     else if (f[0] === 'e') empFx(new THREE.Vector3(f[1], f[2], f[3]));
     else if (f[0] === 'b' && f[4]) reelSound({ boom: true, big: true, p: [f[1], f[2], f[3]] }), bombFx(new THREE.Vector3(f[1], f[2], f[3]));
     else if (f[0] === 'b') {
+      if (f[5]) nadeMark('frag', new THREE.Vector3(f[1], f[2], f[3]));
       const flash = mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa23d, transparent: true }), f[1], f[2], f[3]);
       blasts.push({ m: flash, t: 0.3 }); boomSound(flash.position); reelSound({ boom: true, p: [f[1], f[2], f[3]] });
     }
