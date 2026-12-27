@@ -136,6 +136,8 @@ body.touch.playing #msg{font-size:12px;letter-spacing:1px} /* between the thumbs
 #panel.title button{display:block;width:100%;margin:8px 0;padding-top:11px;padding-bottom:11px}
 #panel .tip{margin:14px 0 0;padding:8px 10px;border:1px solid #fff4;font-size:12px;text-align:left;line-height:1.6}
 #panel code{color:var(--c);white-space:nowrap}
+#fps{top:calc(15px + env(safe-area-inset-top,0px));right:112px;padding:3px 8px;border-radius:3px;background:#0b1020b0;font:700 13px 'Oxanium',ui-monospace,monospace;letter-spacing:1px;font-variant-numeric:tabular-nums;color:#7dff9b;white-space:nowrap}#fps.mid{color:#ffe08a}#fps.low{color:#ff7a7a}
+body.touch #fps{top:calc(100px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));font-size:11px}
 body.title .hud,body.over .hud,body.title #bRestart,body.over #bRestart{visibility:hidden}
 body.over :is(#board,#action,#orbmark,#objmarks,#pings,#nametags,#touchpad){display:none!important} /* nothing from the match shows through the results */
 #screen.victory{background:radial-gradient(#1d6fb066,#061a33e6)}#screen.defeat{background:radial-gradient(#8a1a2266,#2b0509e6)}
@@ -396,6 +398,7 @@ body.touch #carry{top:calc(117px + env(safe-area-inset-top,0px))}body.touch #msg
 <div class="hud" id="tl">SCORE <b id="score">0</b><div id="cash" hidden></div></div>
 <canvas class="hud" id="radar" width="252" height="252"></canvas>
 <div class="hud" id="tm"><span id="time">10:00</span><small id="foes"></small><small id="ctf"></small></div>
+<div class="hud" id="fps" hidden></div>
 <div id="tr" class="hud"><button id="bRestart">Restart</button></div>
 <div class="hud" id="cross"></div><div class="hud" id="feed"></div><div class="hud" id="countdown" hidden></div>
 <div id="touchpad"><div id="stick"><i></i></div></div><div id="rotate">Turn your phone sideways to play</div>
@@ -455,7 +458,7 @@ if (!THREE) { $('panel').textContent = 'Could not load the 3D library. Check you
 
 /* ---------- tuning: change these to change the game ---------- */
 const CFG = {
-  time: 600, walk: 7, sprint: 9.5, jump: 9, gravity: 28, frags: 1, fragDamage: 160, fragRadius: 7, fuse: 1.6, clamberReach: 2.6, clamberTime: 0.35, crouch: 3.5, slideTime: 0.5, airSlideTime: 0.7, slideFast: 13, slideEnd: 7, /* 5 m from the ground, 7 m dropping in from the air */ strafeEase: 12, throwLower: 0.5, landBuffer: 0.2, landGrace: 0.15, aimMove: 0.9, chargeTime: 1, floatTime: 1.5, floatMove: 0.4, /* how long a thrust held in mid-air keeps you up, and how much you can drift */ chargedTime: 0.3, thrustLower: 0.1, kickUp: 8.6, kickOut: 9, kickTime: 0.25, throwSpeed: 20, throwLift: 3.8, dashSpeed: 30, dashTime: 0.2, dashCooldown: 5, sens: 0.0022,
+  time: 600, walk: 7, sprint: 9.5, jump: 9, gravity: 28, frags: 1, fragDamage: 100, fragFull: 5.5, fragEdge: 0.4, fragRadius: 7, /* a frag takes a whole shield from anyone within fragFull metres, falling to fragEdge of that at fragRadius */ fuse: 1.6, clamberReach: 2.6, clamberTime: 0.35, crouch: 3.5, slideTime: 0.5, airSlideTime: 0.7, slideFast: 13, slideEnd: 7, /* 5 m from the ground, 7 m dropping in from the air */ strafeEase: 12, throwLower: 0.5, landBuffer: 0.2, landGrace: 0.15, aimMove: 0.9, chargeTime: 1, floatTime: 1.5, floatMove: 0.4, /* how long a thrust held in mid-air keeps you up, and how much you can drift */ chargedTime: 0.3, thrustLower: 0.1, kickUp: 8.6, kickOut: 9, kickTime: 0.25, throwSpeed: 20, throwLift: 3.8, dashSpeed: 30, dashTime: 0.2, dashCooldown: 5, sens: 0.0022,
   turnGap: 0.2, turnBoth: 0.5, /* s without moving before a sprint counts as over: with no direction held, and with two opposite ones held */ sprintMax: 6, sprintRest: 4, heal: 50, bloom: 0.05
 };
 const WEAPONS = [
@@ -506,13 +509,16 @@ const BOT_AIM = 0.8;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use;
    slide: how often they take a chance to slide, from Veteran up, where they start fighting with tactics;
    gear: how often they take a chance to use equipment (thrust, grapple and the rest), from Regular up */
-const VERSION = 'Beta v0.7.2';
+const VERSION = 'Beta v0.7.6';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3, slide: 0, gear: 0 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45, slide: 0, gear: 0.3 }, /* a small step up from Recruit */
   { name: 'Veteran', aim: 1, react: 1, sight: 55, hear: 14, call: 0.35, speed: 1, jump: 0.3, strafe: 0.85, flank: 0.3, cover: 0.55, nade: 1, slide: 0.4, gear: 0.55 },
   { name: 'Hardened', aim: 0.7, react: 0.75, sight: 62, hear: 20, call: 0.6, speed: 1.05, jump: 0.4, strafe: 1, flank: 0.45, cover: 0.75, nade: 1.2, slide: 0.55, gear: 0.75 },
   { name: 'Elite', aim: 0.45, react: 0.55, sight: 70, hear: 26, call: 0.9, speed: 1.1, jump: 0.5, strafe: 1, flank: 0.6, cover: 0.9, nade: 1.4, slide: 0.7, gear: 0.95 }];
+/* how bots turn, by level: top speed (degrees a second) and how hard they wind up to it and brake (degrees a second, per second).
+   A half turn takes a Recruit about 0.7 s, a Veteran 0.5 s and an Elite 0.4 s: a player on a high sensitivity, never a snap */
+const BOT_TURN = [{ top: 310, push: 1900 }, { top: 360, push: 2300 }, { top: 450, push: 3000 }, { top: 530, push: 3800 }, { top: 620, push: 4800 }];
 let botLevel = 3;
 try { const d = +localStorage.getItem('botLevel'); if (d >= 1 && d <= 5) botLevel = d; } catch (e) {}
 let botsOn = true; /* off: an empty arena to practise in. Offline team modes only: Firefight and online rooms always have bots */
@@ -6416,7 +6422,7 @@ function switchMap(next) { /* the map is built when the page loads, so switching
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Yellow ammo trays give <b>ammo</b>.</li><li>After a match you see the <b>final kill</b>, the <b>MVP</b> and runner-up (+' + XP.mvp + ' and +' + XP.second + ' XP; most points: kill 100, assist 50, headshot +25, carrier kill +25, revive 100, capture 300, plant or defuse 200, each second in the hill or with the orb 5) and the <b>Honors</b> (+' + XP.honor + ' XP each), for the best at each thing over the whole match. <b>Medals</b> are the ones you get while playing, like Double Kill or No Scope.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li><b>Riftworks:</b> an <b>arctic station</b> on three floors, different at each end. The <b>portal</b> in the ice cave throws you out on the Perch, one way only. Shoot a <b>frost capsule</b> (white barrel with snowflakes) to hurt and freeze everyone near it. Stay in the <b>ice cave</b> over a minute and you slow down and lose health. <b>Falling off</b> kills you.</li><li>Pick a map at the top of the <b>Play</b> menu. Open <b>Bots</b> there to turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>' + byHand('Hold <b>R</b> at a rack to take its weapon.', 'Tap <b>PICK UP</b> at a rack to take its weapon.') + '</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment' + byHand(' (C)', '') + '</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold ' + byHand('C', '<b>SHIELD</b>') + ' to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down. One <b>melee</b>, <b>EMP</b> or fully charged <b>energy pistol</b> shot breaks it.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li><li><b>Bots</b> on <b>Regular</b> and up use equipment too: they thrust, grapple, raise shields and lay <b>shock traps</b>, which drain <b>your</b> shields.</li></ul></details><details class="how"><summary>Grenades' + byHand(' (V)', '') + '</summary><ul><li>' + byHand('<b>T</b> switches type (D-pad left or right on a controller).', '<b>\u21c4</b> beside the grenade button switches type.') + '</li><li><b>Frag:</b> heavy damage close by. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li><li><b>Shoot a grenade</b> on the ground, or EMPs on their pickup, to <b>set it off</b>. So can everyone else.</li></ul></details><details class="how"><summary>Pings' + byHand(' (E)', '') + '</summary><ul><li>Aim at something and ' + byHand('press <b>E</b> or <b>middle click</b> (D-pad up on a controller, PING on a phone).', 'tap <b>PING</b>.') + '</li><li>You and your team mates see the mark <b>through walls</b> and on the <b>minimap</b>.</li><li><b>Enemy:</b> marks where they <b>were</b>. It does not follow them. Lasts <b>6 s</b>.</li><li><b>Weapons, equipment, power-ups</b> and <b>objectives</b> (flags, hill, orb, bomb, sites) last <b>10 s</b>. So does any other spot.</li><li>Bots never ping.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds ' + byHand('<b>R for 5 s</b>', '<b>REVIVE for 5 s</b>') + ' to revive. Hold crouch 1 s to bleed out.</li><li><b>Revive kit</b> ($500): ' + byHand('press <b>C</b>', 'tap <b>REVIVE</b>') + ' within <b>3 m</b> of a downed mate to get them up <b>at once</b>. One use a round. Bots on <b>Regular</b> and up buy it too.</li><li><b>Buy</b> ' + byHand('with <b>B</b> (View on a controller)', '(the green <b>TAP HERE TO BUY</b> button)') + ' for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Fall</b> and you drop everything. You come back with the sidearm: pick your gear up where you fell within <b>60 s</b>, or buy again for <b>10 s</b> with the money you have left.</li><li><b>Survive a round</b> and you keep your weapons, grenades and equipment for the next one. Power-ups never carry over.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. ' + byHand('<b>Y</b> (D-pad down)', 'Tapping the <b>bomb message</b>') + ' drops the bomb for a mate.</li><li><b>Defuse:</b> hold ' + byHand('<b>R for 8 s</b>', '<b>DEFUSE for 8 s</b>') + ' before the <b>30 s</b> fuse ends.</li><li><b>The blast</b> kills <b>both teams</b> within <b>21 m</b>. Get behind something solid, like a crate.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
+  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Yellow ammo trays give <b>ammo</b>.</li><li>After a match you see the <b>final kill</b>, the <b>MVP</b> and runner-up (+' + XP.mvp + ' and +' + XP.second + ' XP; most points: kill 100, assist 50, headshot +25, carrier kill +25, revive 100, capture 300, plant or defuse 200, each second in the hill or with the orb 5) and the <b>Honors</b> (+' + XP.honor + ' XP each), for the best at each thing over the whole match. <b>Medals</b> are the ones you get while playing, like Double Kill or No Scope.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li><b>Riftworks:</b> an <b>arctic station</b> on three floors, different at each end. The <b>portal</b> in the ice cave throws you out on the Perch, one way only. Shoot a <b>frost capsule</b> (white barrel with snowflakes) to hurt and freeze everyone near it. Stay in the <b>ice cave</b> over a minute and you slow down and lose health. <b>Falling off</b> kills you.</li><li>Pick a map at the top of the <b>Play</b> menu. Open <b>Bots</b> there to turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>' + byHand('Hold <b>R</b> at a rack to take its weapon.', 'Tap <b>PICK UP</b> at a rack to take its weapon.') + '</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment' + byHand(' (C)', '') + '</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold ' + byHand('C', '<b>SHIELD</b>') + ' to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down. One <b>melee</b>, <b>EMP</b> or fully charged <b>energy pistol</b> shot breaks it.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li><li><b>Bots</b> on <b>Regular</b> and up use equipment too: they thrust, grapple, raise shields and lay <b>shock traps</b>, which drain <b>your</b> shields.</li></ul></details><details class="how"><summary>Grenades' + byHand(' (V)', '') + '</summary><ul><li>' + byHand('<b>T</b> switches type (D-pad left or right on a controller).', '<b>\u21c4</b> beside the grenade button switches type.') + '</li><li><b>Frag:</b> takes out a <b>full shield</b> within <b>5 m</b>, less out to 7 m. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li><li><b>Shoot a grenade</b> on the ground, or EMPs on their pickup, to <b>set it off</b>. So can everyone else.</li></ul></details><details class="how"><summary>Pings' + byHand(' (E)', '') + '</summary><ul><li>Aim at something and ' + byHand('press <b>E</b> or <b>middle click</b> (D-pad up on a controller, PING on a phone).', 'tap <b>PING</b>.') + '</li><li>You and your team mates see the mark <b>through walls</b> and on the <b>minimap</b>.</li><li><b>Enemy:</b> marks where they <b>were</b>. It does not follow them. Lasts <b>6 s</b>.</li><li><b>Weapons, equipment, power-ups</b> and <b>objectives</b> (flags, hill, orb, bomb, sites) last <b>10 s</b>. So does any other spot.</li><li>Bots never ping.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. Sides swap. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li><li>On Gridlock the defenders always hold the keep.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds ' + byHand('<b>R for 5 s</b>', '<b>REVIVE for 5 s</b>') + ' to revive. Hold crouch 1 s to bleed out.</li><li><b>Revive kit</b> ($500): ' + byHand('press <b>C</b>', 'tap <b>REVIVE</b>') + ' within <b>3 m</b> of a downed mate to get them up <b>at once</b>. One use a round. Bots on <b>Regular</b> and up buy it too.</li><li><b>Buy</b> ' + byHand('with <b>B</b> (View on a controller)', '(the green <b>TAP HERE TO BUY</b> button)') + ' for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Fall</b> and you drop everything. You come back with the sidearm: pick your gear up where you fell within <b>60 s</b>, or buy again for <b>10 s</b> with the money you have left.</li><li><b>Survive a round</b> and you keep your weapons, grenades and equipment for the next one. Power-ups never carry over.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. ' + byHand('<b>Y</b> (D-pad down)', 'Tapping the <b>bomb message</b>') + ' drops the bomb for a mate.</li><li><b>Defuse:</b> hold ' + byHand('<b>R for 8 s</b>', '<b>DEFUSE for 8 s</b>') + ' before the <b>30 s</b> fuse ends.</li><li><b>The blast</b> kills <b>both teams</b> within <b>21 m</b>. Get behind something solid, like a crate.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>Both tracks are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.<br><b>Sector</b> (menus) and <b>Title</b> (Gridlock ambience).</p></details>' + controls + speedTip, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -6488,7 +6494,10 @@ try { invertY = localStorage.getItem('invertY') === 'on'; } catch (e) {}
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
 function settingsMenu(back = settingsBack, focus = -1) {
   settingsBack = back;
-  const redraw = i => settingsMenu(back, document.activeElement && document.activeElement.tagName === 'BUTTON' ? i : -1);
+  const redraw = i => { /* the Gyro slider goes in late, so find the pressed button by its name, not its place */
+    const at = document.activeElement, name = at && at.tagName === 'BUTTON' ? at.textContent.split(':')[0] + ':' : ''; settingsMenu(back, name ? i : -1);
+    const b = name && [...$('panel').querySelectorAll('button')].find(x => x.textContent.startsWith(name)); if (b) b.focus({ preventScroll: true });
+  };
   show('Settings', '<h2>Controls</h2><p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Bot level:</b> 1 (Recruit) to 5 (Elite). Higher levels aim better, react faster, spot and hear you from further away, call out where you are to their team, dodge more, flank, fall back to cover when hurt and throw more grenades. Health never changes, except in Firefight.<br><b>Invert look Y-axis:</b> ' + byHand('pushing the mouse or right stick up', 'dragging up') + ' looks down. Aim left and right is unchanged.<br><b>Gyro aim (phones):</b> turn and tilt the phone to fine-tune your aim, while your thumb still drags for big turns. Always, or only while aiming down sights. On iPhone, allow motion access when asked.<br><b>Touch look acceleration:</b> slow drags turn finely, quick flicks turn further.</p><h2>Look sensitivity</h2><p class="sliders"><label><span>Horizontal (X)</span><input type="range" id="sensX" min="0.2" max="3" step="0.1"><b id="sensXv"></b></label><label><span>Vertical (Y)</span><input type="range" id="sensY" min="0.2" max="3" step="0.1"><b id="sensYv"></b></label>' + byHand('<small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small>', '') + '</p><h2>Audio</h2><p class="sliders"><label><span>Music volume</span><input type="range" id="musicVol" min="0" max="1" step="0.05"><b id="musicVolv"></b></label><label><span>Ambience volume (map sounds)</span><input type="range" id="ambVol" min="0" max="1" step="0.05"><b id="ambVolv"></b></label></p><h2>Game</h2><p><b>Bots:</b> paused enemies stop moving and shooting.<br><b>Bot difficulty:</b> Easy, Normal, Hard or Elite. Harder bots aim truer, react sooner and, on Elite, hit harder.</p>' + (COARSE ? '' : '<p><b>Graphics:</b> Medium and High give every map realistic surfaces, light and shadows. Low is the simple look, and the fastest. Auto starts high and steps down if the game runs slowly. Other maps look the same on every level for now.</p>'), [
     ['Sprint: ' + (sprintMode === 'hold' ? 'Hold' : 'Tap'), () => { sprintMode = sprintMode === 'hold' ? 'toggle' : 'hold'; game.sprintOn = false; save('sprintTap', sprintMode); redraw(0); }],
     ['Crouch: ' + (crouchMode === 'hold' ? 'Hold' : 'Tap'), () => { crouchMode = crouchMode === 'hold' ? 'toggle' : 'hold'; standUp(); keys.KeyX = false; save('crouchTap', crouchMode); redraw(1); }],
@@ -6499,7 +6508,8 @@ function settingsMenu(back = settingsBack, focus = -1) {
     ['Gyro aim: ' + { off: 'Off', on: 'Always', ads: 'While aiming' }[gyroMode], () => { gyroMode = { off: 'on', on: 'ads', ads: 'off' }[gyroMode]; save('gyroMode', gyroMode); if (gyroMode !== 'off') gyroAsk(); redraw(6); }],
     ['Touch look acceleration: ' + (lookAccel ? 'On' : 'Off'), () => { lookAccel = !lookAccel; save('lookAccel', lookAccel ? 'on' : 'off'); redraw(7); }],
     ['Final kill replay: ' + (replayOn ? 'On' : 'Off'), () => { replayOn = !replayOn; wipeReel(); save('finalKill', replayOn ? 'on' : 'off'); redraw(8); }],
-    ...(COARSE ? [] : [['Graphics: ' + gfxName(gfxPick) + (gfxPick === 'auto' ? ' (' + gfxName(gfxAuto) + ')' : ''), () => { pickGfx(); redraw(9); }]]),
+    ['FPS counter: ' + (fpsOn ? 'On' : 'Off'), () => { fpsOn = !fpsOn; save('fpsOn', fpsOn ? 'on' : 'off'); redraw(9); }],
+    ...(COARSE ? [] : [['Graphics: ' + gfxName(gfxPick) + (gfxPick === 'auto' ? ' (' + gfxName(gfxAuto) + ')' : ''), () => { pickGfx(); redraw(10); }]]),
     ...(onPhone() ? [] : [['Keyboard', () => { keyboardMenu(back, 0); }]]),
     ...(onPhone() && !padHere() ? [] : [['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }]]),
     ['Back', () => { settingsBack = null; back(); }]]);
@@ -7643,7 +7653,7 @@ function downedBot(e, dt) {
   let near = null, gap = 30;
   for (const m of mates) { const d = Math.hypot(m.pos.x - e.pos.x, m.pos.z - e.pos.z); if (d < gap) { gap = d; near = m; } }
   let mx = 0, mz = 0;
-  if (near && gap > DOWN.reach * 0.7) { mx = near.pos.x - e.pos.x; mz = near.pos.z - e.pos.z; const l = Math.hypot(mx, mz); mx /= l; mz /= l; e.g.rotation.y = Math.atan2(mx, mz); }
+  if (near && gap > DOWN.reach * 0.7) { mx = near.pos.x - e.pos.x; mz = near.pos.z - e.pos.z; const l = Math.hypot(mx, mz); mx /= l; mz /= l; botTurn(e, Math.atan2(mx, mz), dt, 0.4); }
   physics(e, mx * DOWN.crawl * dt, mz * DOWN.crawl * dt, dt);
 }
 /* a bot kneeling by a downed team mate: true while it is busy reviving */
@@ -7705,8 +7715,8 @@ function killBot(e, mine) {
 
 /* the scoreboard: kills, assists, deaths and flag captures for every player, kept by name across respawns */
 let stats = new Map(), dealer = null; /* dealer: whoever's shot or blast is being applied right now */
-/* your name against bots; a bot's own name (Red 1) gets an invisible mark so the scores stay apart */
-const localName = () => { const n = callsign() || 'You'; return /^(red|blue|bot) \d+$/i.test(n) ? n + '\u200b' : n; };
+/* your name against bots; a bot's kind of name (PA Rook) gets an invisible mark so the scores stay apart */
+const localName = () => { const n = callsign() || 'You'; return /^pa /i.test(n) ? n + '\u200b' : n; };
 const nameOf = who => who === player ? (NET.on ? NET.name : localName()) : who && who.name;
 function statOf(who) {
   const name = nameOf(who); if (!name) return null;
@@ -8518,6 +8528,7 @@ function explode(at, radius = CFG.fragRadius, power = CFG.fragDamage, side = 0, 
   const force = (pos, height) => { /* damage at a target, zero if cover is in the way */
     const to = new THREE.Vector3(pos.x, pos.y + height, pos.z).sub(from), range = to.length();
     if (range > radius || rayWorld(from, to.normalize(), range) < range - 0.1) return 0;
+    if (radius === CFG.fragRadius) return power * (1 - (1 - CFG.fragEdge) * Math.max(0, range - CFG.fragFull) / (radius - CFG.fragFull));
     return power * Math.min(1, 1.25 - range / radius);
   };
   /* team mates are never hurt; you can still hurt yourself */
@@ -9340,18 +9351,25 @@ function teamSpawn(side, who) {
   const pool = (own.length && (starting() || best(own) > best(open) - 40) ? own : open.length ? open : spots).sort((a, b) => b.score - a.score);
   return stepAside(pool[Math.floor(Math.random() * Math.min(3, pool.length))], bodies);
 }
-/* online, team-neutral bot names (each player sees their own team as blue), kept for the whole match: a bot back for a new round takes a name its side already uses, so the scoreboard keeps one row per bot */
-function netBotName(side) {
-  const names = game.botNames = game.botNames || [[], []], used = new Set([...allies, ...enemies, ...game.waiting, ...NET.players].map(b => b.name));
+/* what bots are called in the team modes. The PA in front tells them from real players on the scoreboard and in the kill feed */
+const BOT_TAG = 'PA ', BOT_NAMES = ['Rook', 'Viper', 'Echo', 'Nova', 'Blitz', 'Ghost', 'Talon', 'Onyx', 'Fuse', 'Drift', 'Havoc', 'Comet', 'Jinx', 'Rivet', 'Static', 'Maverick', 'Zero', 'Ember', 'Bishop', 'Pixel', 'Turbo', 'Sable', 'Widget', 'Kodiak'];
+/* a random name nobody in this match has or had; online the host picks and everyone sees the same. Kept for the whole match: a bot back for a new round takes a name its side already uses, so the scoreboard keeps one row per bot */
+function botName(side) {
+  const names = game.botNames = game.botNames || [[], []], used = new Set([...allies, ...enemies, ...game.waiting, ...NET.players].map(b => b.name).concat(nameOf(player)));
   const out = n => mode === 'breach' && game.deaths && game.deaths[n]; /* fallen this round: whoever fills in for a player who left is someone else */
   let name = names[side].find(n => !used.has(n) && !out(n));
-  if (!name) { let i = 1; while (used.has('Bot ' + i) || names.some(l => l.includes('Bot ' + i))) i++; names[side].push(name = 'Bot ' + i); }
+  if (!name) {
+    const taken = n => used.has(n) || names.some(l => l.includes(n)), free = BOT_NAMES.map(n => BOT_TAG + n).filter(n => !taken(n));
+    if (free.length) name = free[Math.floor(Math.random() * free.length)];
+    else { let i = 1; while (taken(BOT_TAG + i)) i++; name = BOT_TAG + i; } /* every name used up: PA 1, PA 2 */
+    names[side].push(name);
+  }
   return name;
 }
 function spawnBot(kind, name) {
   const red = kind === 'red', mates = red ? enemies : allies, spot = teamSpawn(red ? 1 : 0);
-  name = name || (NET.on ? netBotName(red ? 1 : 0) : (red ? 'Red ' : 'Blue ') + (1 + mates.length));
-  const e = makeEnemy(spot.x, spot.z, kind, botBody(name, red ? mates : [player, ...mates])); e.name = name; if (spot.y) e.pos.y = spot.y;
+  name = name || botName(red ? 1 : 0);
+  const e = makeEnemy(spot.x, spot.z, kind, botBody(name, red ? mates : [player, ...mates])); e.name = name; if (spot.y) e.pos.y = spot.y; if (Number.isFinite(spot.face)) { e.g.rotation.y = angleOff(spot.face + Math.PI, 0); e.turnV = 0; } /* looking the way a player would spawn there */
   e.frags = mode === 'breach' ? 0 : CFG.frags; e.thrown = 0; e.maxThrows = Math.random() < 0.35 ? 2 : 1; e.nadeWait = 5 + Math.random() * 10; /* most bots only ever throw one of their two */
   (e.side ? enemies : allies).push(e); rose(e.name);
   if (mode === 'breach') { if (game.opening || !game.botKit || !game.deaths[name]) applyBotKit(e); else botShop(e, game.botKit[name] || {}); } /* back for a second life: with what its leftover money buys */
@@ -9679,7 +9697,7 @@ function cashSide(n) {
   const e = allies.concat(enemies).find(q => cashName(q) === n); if (e) return e.side;
   const w = game.waiting.find(q => q.name === n); if (w) return w.kind === 'red' ? 1 : 0;
   if (game.cashSide && game.cashSide[n] !== undefined) return game.cashSide[n];
-  return n.startsWith('Blue') ? 0 : 1;
+  return game.botNames && game.botNames[0].includes(n) ? 0 : 1;
 }
 const cashOf = n => game.cash && game.cash[n] !== undefined ? game.cash[n] : CASH.start;
 function addCash(n, v) { if (mode !== 'breach' || !n || !game.cash) return; if (NET.host && n.startsWith('net:')) { netTo(n.slice(4), { t: 'earn', v }); return; } game.cash[n] = Math.max(0, Math.min(CASH.max, cashOf(n) + v)); }
@@ -10094,7 +10112,7 @@ function botGunTick(e, dt, sees, eye, to, target, range) {
   }
   if (g && g.mag < w.mag && g.reserve > 0 && (!g.mag || !sees)) { e.reload = w.reload; e.burst = 0; return; } /* empty, or a quiet moment */
   if (e.burst > 0 && (e.burstT -= dt) <= 0) {
-    if (!sees || !g || g.mag <= 0) e.burst = 0; else { e.burst--; e.burstT = 0.07; botRound(e, eye, to, target, range); }
+    if (!sees || !g || g.mag <= 0) e.burst = 0; else if (!botFacing(e, to, range)) e.burstT = 0; else { e.burst--; e.burstT = 0.07; botRound(e, eye, to, target, range); }
   }
 }
 /* the head and body boxes a shot is tested against, the same for every character: [head?, half width, from and to in height, from and to in front of the feet]. Someone downed lies face down, head forward */
@@ -10115,6 +10133,20 @@ function bodyHit(ray, from, t, best) {
   }
   return found;
 }
+/* turn a bot toward an angle: it winds up, sweeps round the short way and brakes as it comes onto it. ease: a share of its usual speed */
+const angleOff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+function botTurn(e, want, dt, ease = 1) {
+  const g = e.g.rotation;
+  if (e.turnV === undefined) { e.turnV = 0; g.y = want; return; } /* just spawned: already looking the right way */
+  if (!(dt > 0)) return;
+  const T = BOT_TURN[((e.lvl || botLevel) - 1)] || BOT_TURN[2], rad = Math.PI / 180, top = T.top * rad * ease, push = T.push * rad * ease, off = angleOff(want, g.y);
+  const aim = Math.sign(off) * Math.min(top, Math.sqrt(2 * push * Math.abs(off))); /* as fast as it can go and still stop in time */
+  e.turnV += THREE.MathUtils.clamp(aim - e.turnV, -push * dt, push * dt);
+  let step = e.turnV * dt; if (step * off >= 0 && Math.abs(step) > Math.abs(off)) { step = off; e.turnV = off / dt; }
+  g.y = angleOff(g.y + step, 0);
+}
+/* is its gun round on the target yet? No shooting or throwing until it is */
+const botFacing = (e, to, range) => Math.abs(angleOff(Math.atan2(to.x, to.z), e.g.rotation.y)) < Math.max(0.17, Math.atan(0.5 / Math.max(range, 0.3)));
 /* one round from a team bot: the same damage, spread, bloom, falloff and headshots as yours */
 function botRound(e, eye, to, target, range, over = false) {
   kickBody(e, e.weapon);
@@ -10576,36 +10608,38 @@ function updateEnemies(dt) {
     const helping = team && !flagger ? botRevives(e, sees, range) : null; /* a downed team mate comes before the objective, unless there is a fight on */
     if (helping === 'kneel') { mx = 0; mz = 0; } else if (helping) { e.goal = helping.pos; [mx, mz] = steer(e); }
     const l = Math.hypot(mx, mz) || 1, pace = team ? (sees || flagger || helping === 'kneel' ? TEAM_BOT.speed : TEAM_BOT.sprint) : S.speed * e.tier.speed; /* team bots sprint when no one is in sight */
-    const pace2 = (e.paneT > 0 ? Math.min(pace, TEAM_BOT.speed) * SHIELD_SLOW : pace) * sk.speed * frostSlow(e);
+    const about = !sees && e.turnV !== undefined && Math.hypot(mx, mz) > 1e-3 && Math.abs(angleOff(Math.atan2(mx, mz), e.g.rotation.y)) > 1.2; /* still coming round to the way it is going: no sprinting backwards */
+    const pace2 = (e.paneT > 0 ? Math.min(pace, TEAM_BOT.speed) * SHIELD_SLOW : about ? Math.min(pace, TEAM_BOT.speed) : pace) * sk.speed * frostSlow(e);
     const bx = e.pos.x, bz = e.pos.z;
-    if (botFlight(e, dt)) { if (e.slideT > 0) endBotSlide(e); animateBot(e, bx, bz, dt); const x = sees ? to.x : e.pos.x - bx, z = sees ? to.z : e.pos.z - bz; if (Math.hypot(x, z) > 1e-3) e.g.rotation.y = Math.atan2(x, z); continue; } /* thrusting, or on the end of a grapple */
+    if (botFlight(e, dt)) { if (e.slideT > 0) endBotSlide(e); animateBot(e, bx, bz, dt); const x = sees ? to.x : e.pos.x - bx, z = sees ? to.z : e.pos.z - bz; if (Math.hypot(x, z) > 1e-3) botTurn(e, Math.atan2(x, z), dt); continue; } /* thrusting, or on the end of a grapple */
     if (botTraverse(e, dt)) { if (e.slideT > 0) endBotSlide(e); animateBot(e, bx, bz, dt); continue; } /* busy climbing or flying */
     if (!(e.slideT > 0) && botUseGear(e, sk, mx, mz, target, to, range, sees, eye, dt)) { animateBot(e, bx, bz, dt); continue; }
     if (!(e.slideT > 0)) maybeBotSlide(e, sk, mx, mz, pace2, sees, range, dt);
     if (e.slideT > 0) {
       const v = e.slidePace * (BOT_SLIDE.end + (BOT_SLIDE.fast - BOT_SLIDE.end) * e.slideT / CFG.slideTime);
       physics(e, e.slideX * v * dt, e.slideZ * v * dt, dt); e.slideT -= dt; animateBot(e, bx, bz, dt);
-      e.g.rotation.y = Math.atan2(sees ? to.x : e.slideX, sees ? to.z : e.slideZ);
+      botTurn(e, Math.atan2(sees ? to.x : e.slideX, sees ? to.z : e.slideZ), dt);
       if (e.slideT <= 0 || !e.grounded || e.stun > 0 || Math.hypot(e.pos.x - bx, e.pos.z - bz) < v * dt * 0.3) endBotSlide(e); /* done, off an edge, scrambled, or up against something */
       continue;
     }
     const stride = Math.min(pace2 * dt, l) / l; /* never past the spot it is heading for: overshooting and turning back every frame left bots hanging on the edge of walls */
     botMove(e, mx * stride, mz * stride, dt);
     animateBot(e, bx, bz, dt); botStep(e, Math.hypot(e.pos.x - bx, e.pos.z - bz), dt);
-    if (e.paneT > 0 && !sees) { const by = e.lastBy; if (by && by.pos && !by.dead) e.g.rotation.y = Math.atan2(by.pos.x - e.pos.x, by.pos.z - e.pos.z); } /* the shield stays toward whoever was shooting */
-    else e.g.rotation.y = e.hookT > 0 ? e.hookFace : Math.atan2(sees ? to.x : mx, sees ? to.z : mz);
+    if (e.paneT > 0 && !sees) { const by = e.lastBy; if (by && by.pos && !by.dead) botTurn(e, Math.atan2(by.pos.x - e.pos.x, by.pos.z - e.pos.z), dt); } /* the shield stays toward whoever was shooting */
+    else if (e.hookT > 0 || sees || Math.hypot(mx, mz) > 1e-3) botTurn(e, e.hookT > 0 ? e.hookFace : Math.atan2(sees ? to.x : mx, sees ? to.z : mz), dt); /* standing still with no one in sight: keep looking the same way */
+    const onto = sees && botFacing(e, to, range);
     if (e.paneT > 0) continue; /* no shooting from behind a raised shield, as for you */
     if (team) {
-      if (e.overT > 0) { if ((e.overT -= dt) <= 0 && sees) botRound(e, eye, to, target, range, true); continue; } /* charging an energy bolt */
-      if (e.drawT > 0) { if ((e.drawT -= dt) <= 0 && sees) botRound(e, eye, to, target, range); continue; } /* drawing the crossbow */
+      if (e.overT > 0) { if ((e.overT -= dt) <= 0 && sees && !onto) e.overT = 0.001; else if (e.overT <= 0 && sees) botRound(e, eye, to, target, range, true); continue; } /* charging an energy bolt */
+      if (e.drawT > 0) { if ((e.drawT -= dt) <= 0 && sees && !onto) e.drawT = 0.001; else if (e.drawT <= 0 && sees) botRound(e, eye, to, target, range); continue; } /* drawing the crossbow */
       if (e.stun > 0) { e.stun -= dt; e.seen = 0; continue; } /* scrambled by an EMP */
       if (e.busy) continue; /* planting or defusing: hands full */
-      if (botNade(e, dt, sees, target, range, eye)) continue;
+      if (botNade(e, dt, onto, target, range, eye)) continue;
       if (mode === 'ball' && core.carrier === e) { /* the orb carrier fights with the orb alone */
-        if (sees && range < 2.4 && e.cool <= 0 && target && !target.trap) { e.cool = 1.2; dealer = e; burstNoise(0.16, 'bandpass', 700, 0.3); if (target === player) hurt(1e6, eye, true); else damageBot(target, 1e6, false, true); }
+        if (onto && range < 2.4 && e.cool <= 0 && target && !target.trap) { e.cool = 1.2; dealer = e; burstNoise(0.16, 'bandpass', 700, 0.3); if (target === player) hurt(1e6, eye, true); else damageBot(target, 1e6, false, true); }
         continue;
       }
-      if (sees && e.seen > S.react * skill(e).react && e.cool <= 0 && !(e.reload > 0) && !(e.burst > 0)) {
+      if (onto && e.seen > S.react * skill(e).react && e.cool <= 0 && !(e.reload > 0) && !(e.burst > 0)) {
         const w = WEAPONS[e.weapon], g = botGun(e);
         e.cool = w.fireDelay * (1 + Math.random() * 0.3);
         if (w.mustCharge) { e.drawT = w.charge; continue; }
@@ -10615,7 +10649,7 @@ function updateEnemies(dt) {
       }
       continue;
     }
-    if (sees && e.seen > S.react * skill(e).react && e.cool <= 0) {
+    if (onto && e.seen > S.react * skill(e).react && e.cool <= 0) {
       e.cool = S.delay * (0.8 + Math.random() * 0.6);
       const d = to.clone();
       for (const k of ['x', 'y', 'z']) d[k] += (Math.random() - 0.5) * 2 * S.spread * e.tier.aim * skill(e).aim;
@@ -11925,7 +11959,17 @@ function runHidden() {
   if (NET.timer && now - (NET.sentAt || 0) >= NET_RATE * 0.9) netTick();
   return true;
 }
+/* the FPS counter: pictures drawn over the last half second. Off until it is turned on in Settings */
+let fpsOn = false; try { fpsOn = localStorage.getItem('fpsOn') === 'on'; } catch (e) {}
+const fpsCount = { n: 0, since: 0 };
+function countFps(now) {
+  const f = fpsCount, el = $('fps'); if (el.hidden === fpsOn) { el.hidden = !fpsOn; el.textContent = '-- FPS'; el.className = 'hud'; f.n = 0; f.since = now; return; }
+  if (!fpsOn) return; f.n++; const gone = now - f.since; if (gone < 500) return;
+  const v = Math.round(f.n * 1000 / gone); f.n = 0; f.since = now; if (gone > 2000) return; /* back from another tab: not a real reading */
+  el.textContent = v + ' FPS'; el.className = 'hud' + (v < 30 ? ' low' : v < 50 ? ' mid' : '');
+}
 function frame(now) {
+  countFps(now);
   watchGfx((now - last) / 1000); const dt = Math.min(Math.max((now - last) / 1000, 0), 0.05); last = now;
   pollPad(dt); pollTouch(dt); pollGyro();
   run(dt); drawnAt = performance.now();
