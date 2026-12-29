@@ -182,6 +182,7 @@ body.touch #chtoast{top:112px}body.touch #chtoast div{padding:5px 10px;font-size
 /* game modes: a tile each, its icon over its name */
 .modetiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 6px}#panel .modetiles .mapbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:0;min-width:0;min-height:56px;padding:5px 4px;font-size:12px;line-height:1.15;letter-spacing:0;text-align:center}#panel .modetiles .mapbtn.on::before{content:none}.modeicon{flex:none;width:28px;height:28px;fill:currentColor;stroke:none}.modeicon .l{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.modeicon .d{opacity:.45}
 #panel.pick .mapname{letter-spacing:.8px}
+.modetiles.three{grid-template-columns:repeat(3,minmax(0,1fr))} /* the online room has six modes */
 @media (max-width:520px){.modetiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* the map and mode screen: your soldier stands beside the choices, above them on an upright phone */
 #panel.pick{width:min(860px,calc(100vw - 32px));max-width:860px;box-sizing:border-box}.pickrow{display:flex;gap:22px;align-items:flex-start}.pickmenu{flex:1;min-width:0}#panel .pickmenu>.maps:not(.modes) .mapbtn{flex:1 1 40%;min-width:0}.pickfig{position:sticky;top:0;flex:none;width:236px;height:min(400px,56vh)}.pickfig .armoryview{width:100%;height:100%;margin:0;box-sizing:border-box;object-fit:cover}
@@ -694,7 +695,7 @@ const BOT_AIM = 0.8;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use;
    slide: how often they take a chance to slide, from Veteran up, where they start fighting with tactics;
    gear: how often they take a chance to use equipment (thrust, grapple and the rest), from Regular up */
-const VERSION = 'Beta v0.7.36';
+const VERSION = 'Beta v0.7.38';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3, slide: 0, gear: 0 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45, slide: 0, gear: 0.3 }, /* a small step up from Recruit */
@@ -7227,6 +7228,29 @@ function goFull() { /* phones: fill the screen and stay sideways, where the brow
   if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone) return; /* already full screen from the home screen */
   try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) {}
 }
+/* full screen on a computer: the button in Settings and the pause menu, or the browser's own F11.
+   Browsers use Esc to leave the button's kind of full screen. Where they allow it (Chrome, Brave, Edge) a tap of Esc is kept for the game and holding it leaves */
+const bigKey = /Mac/.test(navigator.platform) ? 'Ctrl+Cmd+F' : 'F11';
+let bigBlocked = !document.fullscreenEnabled; /* the page it sits in, or the browser, said no: only the browser's own shortcut works */
+const bigByKey = () => !document.fullscreenElement && matchMedia('(display-mode: fullscreen)').matches;
+const bigLabel = () => 'Full screen: ' + (document.fullscreenElement ? 'On' : bigByKey() ? 'On (' + bigKey + ' to leave)' : bigBlocked ? 'press ' + bigKey : 'Off');
+const bigPaint = () => { const b = [...$('panel').querySelectorAll('button')].find(x => x.textContent.startsWith('Full screen:')); if (b) b.textContent = bigLabel(); };
+async function goBig() {
+  if (document.fullscreenElement || bigByKey() || !document.fullscreenEnabled) return;
+  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); bigBlocked = false; } catch (e) { bigBlocked = true; bigPaint(); return; }
+  try { await navigator.keyboard.lock(['Escape']); } catch (e) {}
+}
+const bigToggle = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else goBig(); };
+const bigRow = () => onPhone() ? [] : [[bigLabel(), bigToggle]];
+document.addEventListener('fullscreenchange', bigPaint);
+matchMedia('(display-mode: fullscreen)').addEventListener('change', bigPaint);
+/* another map loads the page again, which drops full screen, and browsers only give it back on a click or a key: the next one does it */
+{
+  let owed = false; try { owed = sessionStorage.getItem('big') === '1'; sessionStorage.removeItem('big'); } catch (e) {}
+  const back = e => { if (!owed || e.code === 'Escape' || e.code === 'F11' || (e.target.closest && e.target.closest('[data-map]'))) return; owed = false; if (!onPhone()) goBig().then(() => { if (game.state === 'play' && !document.pointerLockElement && !padHere()) lock(); }); }; /* Deploy asks for the mouse in the same click, and only one of the two is granted: ask again */
+  addEventListener('click', back, true); addEventListener('keydown', back, true);
+  addEventListener('beforeunload', () => { if (document.fullscreenElement || owed) try { sessionStorage.setItem('big', '1'); } catch (e) {} });
+}
 /* shown on the title screen and in How to play: the fix that makes the biggest difference to frame rate */
 const speedTip = '<p class="tip"><b>Running slow?</b> Turn on graphics acceleration in your browser, then restart it.<br>Brave: <code>brave://settings/system</code> &middot; Chrome: <code>chrome://settings/system</code> &middot; Edge: <code>edge://settings/system</code></p>';
 function menu() {
@@ -7364,7 +7388,7 @@ function keyTable() {
     + row(k('grenade'), 'throw grenade') + row(k('nadeType'), 'switch between frag and EMP grenades') + row('Right click / ' + k('aim'), 'hold to aim down sights')
     + row(KEY_ACTIONS.filter(a => /^w\d/.test(a[0])).map(a => k(a[0])).join(' ') + ' / ' + k('cycle') + ' / wheel', 'swap weapon')
     + row(k('reload'), 'tap to reload, hold to pick up. Tap again while the marker is in the white zone for an active reload. The marker speeds up as it goes, and stronger guns have a smaller zone') + row(k('melee'), 'melee (instant kill from behind)')
-    + row('Middle click / ' + k('ping'), 'ping what you are aiming at: an enemy, a weapon, an objective or a spot') + row(k('board'), 'scoreboard') + row('P / Esc', 'pause; in menus, Esc goes back');
+    + row('Middle click / ' + k('ping'), 'ping what you are aiming at: an enemy, a weapon, an objective or a spot') + row(k('board'), 'scoreboard') + row('P / Esc', 'pause; in menus, Esc goes back') + row(bigKey, 'full screen (also in Settings and the pause menu)');
 }
 function keyHints() { const h = $('nadehint'); if (h) h.textContent = '(' + kn('grenade') + ' throw, ' + kn('nadeType') + ' or D-pad switch)'; const w = $('swaphint'); if (w) w.textContent = kn('w0') + '\u2026' + kn('w10') + ' / ' + kn('cycle') + ' / wheel: swap'; }
 function keyboardMenu(back, focus = -1) {
@@ -7412,6 +7436,7 @@ function settingsMenu(back = settingsBack, focus = -1) {
     ...(COARSE ? [] : [['Graphics: ' + gfxName(gfxPick) + (gfxPick === 'auto' ? ' (' + gfxName(gfxAuto) + ')' : ''), () => { pickGfx(); redraw(11); }]]),
     ...(onPhone() ? [] : [['Keyboard', () => { keyboardMenu(back, 0); }]]),
     ...(onPhone() && !padHere() ? [] : [['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }]]),
+    ...bigRow(),
     ['Back', () => { settingsBack = null; back(); }]]);
   $('sensY').closest('label').insertAdjacentHTML('afterend', '<label><span>Gyro (phones)</span><input type="range" id="gyroSens" min="0.3" max="3" step="0.1"><b id="gyroSensv"></b></label>');
   for (const [id, get, set] of [['sensX', () => sensX, v => { sensX = v; }], ['sensY', () => sensY, v => { sensY = v; }], ['gyroSens', () => gyroSens, v => { gyroSens = v; }]]) {
@@ -7461,7 +7486,7 @@ function assign(b) {
 let mapParent = null;
 function pauseMenu() {
   settingsBack = null;
-  show('Paused', (NET.on ? '<p><b>The match is still running.</b> Online, this menu only covers your own screen, so you can still be hit.</p>' : '') + controls, [['Resume', play], ['Challenges', () => challengesMenu(pauseMenu)], ['Settings', () => settingsMenu(pauseMenu)], ['Bots: ' + (botsFrozen ? 'Paused' : 'Active'), () => { freezeBots(!botsFrozen); pauseMenu(); }], ['Restart', restart], ['Main menu', menu]]);
+  show('Paused', (NET.on ? '<p><b>The match is still running.</b> Online, this menu only covers your own screen, so you can still be hit.</p>' : '') + controls, [['Resume', play], ['Challenges', () => challengesMenu(pauseMenu)], ['Settings', () => settingsMenu(pauseMenu)], ...bigRow(), ['Bots: ' + (botsFrozen ? 'Paused' : 'Active'), () => { freezeBots(!botsFrozen); pauseMenu(); }], ['Restart', restart], ['Main menu', menu]]);
 }
 function pause() {
   if (game.state !== 'play') return;
@@ -12960,6 +12985,7 @@ function updateHud() {
 
 /* ---------- input ---------- */
 addEventListener('keydown', e => {
+  if (e.code === 'F11') return; /* the browser's full screen key, in a match too */
   if (keyListening) { e.preventDefault(); if (!e.repeat) assignKey(e.code); return; }
   if (game.state === 'buy' && (e.code === 'Escape' || kc(e.code) === 'KeyB')) { e.preventDefault(); closeBuy(); return; }
   if (finale) { if (['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); if (!e.repeat) skipFinale(); } return; }
@@ -13536,7 +13562,7 @@ const teamList = () => '<div class="netteams">' + [0, 1].map(t => '<div class="n
 const teamButtons = pick => { const mine = (NET.players.find(p => p.cid === NET.cid) || {}).team; return [0, 1].filter(t => t !== mine).map(t => [teamCount(t) >= NET_TEAM_MAX ? (t ? 'Red' : 'Blue') + ' is full' : 'Join ' + (t ? 'Red' : 'Blue'), () => { if (teamCount(t) < NET_TEAM_MAX) pick(t); }]); };
 /* the host's map and mode pickers, as rows of toggle buttons; everyone else just sees the choice */
 const roomSetup = () => NET.host
-  ? '<h2>Map</h2><div class="maps">' + MAPS.map((n, i) => '<button class="mapbtn netmap' + (i === MAP_ID ? ' on' : '') + '" data-map="' + i + '">' + n + '</button>').join('') + '</div><h2>Mode</h2><div class="maps">' + NET_MODES.map(([m, n]) => '<button class="mapbtn netmode' + (m === NET.mode ? ' on' : '') + '" data-mode="' + m + '">' + n + '</button>').join('') + '</div><h2>Bots</h2>' + levelRow() + facRows()
+  ? '<h2>Map</h2><div class="maps">' + MAPS.map((n, i) => '<button class="mapbtn netmap' + (i === MAP_ID ? ' on' : '') + '" data-map="' + i + '">' + n + '</button>').join('') + '</div><h2>Mode</h2><div class="modetiles three">' + NET_MODES.map(([m, n]) => '<button class="mapbtn netmode' + (m === NET.mode ? ' on' : '') + '" data-mode="' + m + '" aria-pressed="' + (m === NET.mode) + '">' + modeIcon(m) + '<span>' + n + '</span></button>').join('') + '</div><h2>Bots</h2>' + levelRow() + facRows()
   : '<p class="mapname"><b>' + esc(netModeName(NET.mode)).toUpperCase() + '</b> \u00b7 ' + esc(MAP_NAME) + '</p>' + (NET.bots ? '<p class="mapname"><b>BOTS</b> \u00b7 ' + esc([(DIFFS[NET.bots[0] - 1] || DIFFS[1]).name, facText(NET.bots.slice(1))].filter(Boolean).join(' \u00b7 ')) + '</p>' : '');
 
 /* the room's code, big, with a button that copies it to send to friends */
