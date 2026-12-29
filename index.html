@@ -174,7 +174,7 @@ body.touch #chtoast{top:112px}body.touch #chtoast div{padding:5px 10px;font-size
 .namefield+.rankbox{max-width:none}
 #panel.profile{width:min(520px,calc(100vw - 120px))}#panel.profile .how{margin-bottom:12px}.namefield{white-space:nowrap}
 /* rank icons: a soft gloss on the plate, and a glint that crosses it now and then */
-.rankglint{animation:glint 5s ease-in-out infinite}@keyframes glint{0%,62%{transform:translateX(0)}88%,100%{transform:translateX(74px)}}.nextrank .rankglint{display:none}@media (prefers-reduced-motion:reduce){.rankglint{animation:none}}
+.rankglint{animation:glint 4s ease-in-out infinite}@keyframes glint{0%,8%{transform:translateX(0)}42%,100%{transform:translateX(80px)}}.xpage.seen .rankglint{animation:glint 4s ease-in-out infinite!important}.nextrank .rankglint{display:none}@media (prefers-reduced-motion:reduce){.rankglint{transform:translateX(38px);opacity:.7;animation:glintfade 4s ease-in-out infinite}@keyframes glintfade{0%,100%{opacity:.25}50%{opacity:1}}.xpage .rankglint,.xpage.seen .rankglint{animation:glintfade 4s ease-in-out infinite!important}} /* with animations turned off in the system the shine stays put and only fades */
 .nextrank .rankicon{margin-right:8px;opacity:.55;filter:grayscale(.7)}.nextrank{margin:6px 0 14px 58px;font-size:14px;color:#8f9bb3}
 .pilot{margin:10px auto -6px;max-width:420px;text-align:left;font:700 20px 'Oxanium',ui-monospace,monospace;overflow-wrap:anywhere}
 #panel.wide{max-width:820px}
@@ -296,6 +296,7 @@ body.touch #bars{transform:scale(.36)}
 .mapname{letter-spacing:3px;color:#5ef2ff;margin:0 0 6px}.mapname b{color:#fff}
 #panel summary,#panel h3{font-family:'Orbitron',ui-monospace,monospace;font-weight:600;letter-spacing:1px}
 #panel summary:focus{outline:2px solid #e8ff3a;outline-offset:2px}
+#panel.settings{width:min(520px,calc(100vw - 92px))}#panel .setpart{margin:0;padding:12px 0;border-top:1px solid #ffffff26}#panel h1+.setpart{border-top:0;padding-top:0}#panel .setpart p{margin:4px 0 8px}#panel .setpart>summary{font-weight:700;font-size:16px;letter-spacing:2px}
 .how.modes>details{margin-left:16px}
 /* ---------- the match scoreboard and every progress bar: one slim bar of slanted glass plates with the objective hanging under it, and segmented energy bars ---------- */
 #tm{--b:#4aa8ff;--rd:#ff5568;top:8px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:166px 100px 166px;justify-content:center;width:432px;text-align:center;line-height:1.2;font-family:'Orbitron',ui-monospace,monospace;font-weight:700;text-shadow:0 1px 2px #000a;filter:drop-shadow(0 2px 4px #0008)}
@@ -420,15 +421,16 @@ body.touch #carry{top:calc(117px + env(safe-area-inset-top,0px))}body.touch #msg
 #panel.result{width:min(1160px,100vw - 24px);max-width:none;box-sizing:border-box;margin:0;padding:min(18px,2vh) 14px;max-height:100%;display:flex;flex-direction:column;align-items:center;scrollbar-width:none}
 .endhead{flex:none}#panel.result h1{font-size:clamp(30px,min(10vw,10.5vh),92px);line-height:1.08}#panel.result .why{margin:2px 0;font-size:clamp(12px,2.2vh,18px);letter-spacing:2px}.why b{font-weight:700}.why .b{color:#7fc0ff}.why .r{color:#ff8a96}#panel.result .final{margin:2px 0 min(12px,1.4vh);font-size:clamp(18px,3.8vh,34px);line-height:1.15}
 .endpage{display:none;width:100%;flex:none}.endpage.on{display:block}.endfoot{flex:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:min(14px,1.6vh)}#panel.result .endfoot button{margin:0;padding:10px 18px}
-#panel.result .endfoot .endflip{background:var(--c);color:var(--ink)}.endflip::after{content:" \203a"}.endflip.back::after{content:""}.endflip.back::before{content:"\2039\00a0"}
+#panel.result .endfoot .endflip{background:var(--c);color:var(--ink)}.endflip::after{content:" \203a"}.endflip.back::after{content:""}.endflip.back::before{content:"\2039\00a0"}body.pad .endflip:not(.back)::after{content:"\00a0\00a0RB \203a"}body.pad .endflip.back::before{content:"\2039 LB\00a0\00a0"}
 .xpage.seen *{animation:none!important}.xpage.seen .live::after{display:none}
 .endscore{margin:8px 0 0;font-size:13px;color:#cfd8ea}
 /* page one: the XP */
 .xpage{text-align:left;text-shadow:none}.xpcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}.xpcols>div{min-width:0}
 .xpcard{box-sizing:border-box;padding:14px 18px;background:#070c1ae0;border-left:3px solid var(--y)}.xpside{display:flex;flex-direction:column;gap:10px}.xpside .xpcard{border-color:var(--c)}.xpside .xpcard:last-child{flex:1}.xpside .xprank{border-color:var(--y)}
-.xprows{margin:6px 0 0}.xprow{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 8px;border-bottom:1px solid #ffffff17;font-size:16px;color:#cfdbe6;opacity:.16}.xprow span{min-width:0}.xprow b{flex:none;font-variant-numeric:tabular-nums;color:#fff}.xprow.ch span,.xprow.ch b{color:var(--y)}
-.xprow.on{opacity:1}.xprow.on.live{animation:xpglow .75s ease-out both}.xprow.live::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#5ef2ff00 0,#5ef2ff66 42%,#ffffffd9 50%,#ffe45c66 58%,#ffe45c00 100%);transform:translateX(-101%);animation:xpscan .5s ease-out both}
-@keyframes xpscan{to{transform:translateX(101%)}}@keyframes xpglow{0%,35%{text-shadow:0 0 6px #fff,0 0 18px #5ef2ff,0 0 30px #5ef2ff;background:#5ef2ff2e}100%{text-shadow:0 0 0 #5ef2ff00;background:#5ef2ff00}}
+.xprows{margin:6px 0 0}.xprow{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:5px 8px;border-bottom:1px solid #ffffff17;font-size:16px;color:#cfdbe6;opacity:.22;transition:opacity .25s}.xprow span{min-width:0}.xprow b{flex:none;font-variant-numeric:tabular-nums;color:#fff}.xprow.ch span,.xprow.ch b{color:var(--y)}
+.xprow.on{opacity:1;background:#5ef2ff14;box-shadow:inset 3px 0 #5ef2ff}.xprow.ch.on{background:#f4ff3d17;box-shadow:inset 3px 0 var(--y)}.xprow.on.live{animation:xpglow 1.5s ease-out both}.xprow.live::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#5ef2ff00 0,#5ef2ff66 42%,#ffffffd9 50%,#ffe45c66 58%,#ffe45c00 100%);transform:translateX(-101%);animation:xpscan .7s ease-out both}
+@keyframes xpscan{to{transform:translateX(101%)}}@keyframes xpglow{0%,35%{text-shadow:0 0 6px #fff,0 0 18px #5ef2ff,0 0 30px #5ef2ff;background:#5ef2ff2e}100%{text-shadow:0 0 0 #5ef2ff00;background:#5ef2ff14}}
+.xpage .chrow{padding-left:8px;padding-right:8px}.xpage .chrow.grow .chbar{border-color:#fff}.xpage .chrow.grow .chbar i{background:linear-gradient(90deg,var(--c) 60%,#fff);box-shadow:0 0 12px var(--c)}.xpage .chrow.lit{background:#5dff9b1f;box-shadow:inset 3px 0 #5dff9b,0 0 14px #5dff9b40;animation:chlit 1.7s ease-out both}.xpage .chrow.lit .chname{color:#fff}.xpage .chrow.lit .chbar i{box-shadow:0 0 10px #5dff9b}@keyframes chlit{0%,30%{background:#5dff9b80;box-shadow:inset 3px 0 #fff,0 0 38px #5dff9b;text-shadow:0 0 14px #fff}100%{background:#5dff9b1f;box-shadow:inset 3px 0 #5dff9b,0 0 14px #5dff9b40;text-shadow:none}}
 .xptotal{display:flex;justify-content:space-between;align-items:baseline;padding:10px 8px 0;font:800 15px 'Orbitron',monospace;letter-spacing:3px;color:var(--y)}.xptotal b{font-size:32px;letter-spacing:0;font-variant-numeric:tabular-nums;text-shadow:0 0 16px #f4ff3d66}.xptotal.hit b{animation:xphit .5s ease-out}@keyframes xphit{0%{transform:scale(1.25);text-shadow:0 0 30px #fff}100%{transform:none}}
 .xprank{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 16px;align-items:center}.xprank h4{grid-column:1/-1}.xprank.rise h4{height:28px;line-height:28px!important}.xpicon{line-height:0}.xpicon .rankicon{width:74px}.xpname{font:800 clamp(16px,1.9vw,22px)/1.2 'Orbitron',monospace;color:#fff}.xprank small{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-size:14px;color:#b9cbe0}.xprank small b{color:var(--y);font-variant-numeric:tabular-nums}
 .xpbar{position:relative;height:16px;margin:7px 5px;border:2px solid #fff6;background:#0008;transform:skewX(-20deg);overflow:hidden}.xpbar i{position:absolute;top:0;bottom:0;left:0;width:0}.xpbar .had{background:#8f962b}.xpbar .got{background:linear-gradient(90deg,var(--y),#fff);box-shadow:0 0 14px var(--y)}.xpbar.still .got{background:var(--y)}
@@ -443,7 +445,7 @@ body.touch #carry{top:calc(117px + env(safe-area-inset-top,0px))}body.touch #msg
 @media (max-height:480px) and (min-width:540px){.endhead{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:0 18px}#panel.result h1{font-size:26px}#panel.result .final{font-size:18px;margin:0 0 4px}#panel.result .why{font-size:11px;letter-spacing:1px}.endfoot{margin-top:6px}#panel.result .endfoot button{padding:7px 14px}.xprank.rise h4{height:20px;line-height:20px!important}
 .xpcols{gap:10px}.xpcard{padding:7px 12px}.xprow{font-size:13px;padding:2px 6px}.xptotal{padding-top:4px;font-size:12px}.xptotal b{font-size:20px}.xpicon .rankicon{width:46px}.xpname{font-size:14px}.xprank small,.xpage .chrow{font-size:12px}.xpbar{height:10px;margin:4px}.xpside{gap:6px}.xpage .chrow{padding:2px 0}.xpgot{margin-top:4px;padding:3px 8px;font-size:12px}.endscore{margin-top:4px;font-size:11px}.xprank.up h4{font-size:16px!important}
 .mvpmedals .honour{padding:2px 5px}.mvpmedals .honour>span{display:block}.mvpmedals .honour i,.mvpmedals .honour small{font-size:10px;white-space:normal}.mvpmedals .laurel{width:22px;height:22px}}
-@media (prefers-reduced-motion:reduce){.xpage *{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.xprow.live::after{display:none}.xprank.up h4,.xprank.up .xpicon,.xptotal.hit b{animation:none!important}} /* with animations turned off in the system the lines still light up and count and the bars still grow, but nothing sweeps or slams */
 @media (prefers-reduced-motion:reduce){#tm *,#tm *::before,#tm *::after,#action *,#action *::after{animation:none!important}}
 /* the start screen, before the main menu */
 #start{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(9vh,64px);padding:env(safe-area-inset-top,0px) 5vw env(safe-area-inset-bottom,0px);cursor:pointer;outline:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;background:radial-gradient(ellipse at 50% 46%,#0b1020d9 10%,#0b102099 55%,#0b1020e0);transition:opacity .4s,transform .4s}
@@ -460,7 +462,7 @@ body.touch #carry{top:calc(117px + env(safe-area-inset-top,0px))}body.touch #msg
 </head>
 <body class="title">
 <canvas id="view"></canvas><div id="mapstill"></div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="rankplate"><path d="M20 .2L37.6 10.1V29.9L20 39.8L2.4 29.9V10.1Z"/></clipPath><linearGradient id="rankgloss" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset=".46" stop-color="#fff" stop-opacity=".05"/><stop offset=".47" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="rankshine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="rankplate"><path d="M20 .2L37.6 10.1V29.9L20 39.8L2.4 29.9V10.1Z"/></clipPath><linearGradient id="rankgloss" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".46" stop-color="#fff" stop-opacity=".08"/><stop offset=".47" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="rankshine"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity=".56"/><stop offset=".7" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>
 <div id="visor"><i></i></div><div id="shim"></div><div id="pflash"></div><div id="pbig"></div><div id="overglow"></div>
 <div class="hud" id="soft" hidden></div>
 <div class="hud" id="scope" hidden><i></i><b></b><u></u><svg class="br" viewBox="-100 -100 200 200"></svg><svg class="cryo" viewBox="-100 -100 200 200"></svg></div>
@@ -516,6 +518,40 @@ body.touch #carry{top:calc(117px + env(safe-area-inset-top,0px))}body.touch #msg
 </div>
 <div id="screen"><div id="panel"></div></div>
 <div id="start" tabindex="0" role="button" aria-label="Start"></div>
+<script>
+/* the title music starts here, as the page opens, long before the game has loaded. A browser that blocks sound until you touch something gets
+   it on the first key, click, tap or controller button instead. The game's own music code takes the playing track over (see MUSIC) */
+window.titleMusic = (() => {
+  const T = { list: ['starfire', 'aphelion'], on: false, name: '', el: null, src: null, g: null, ctx: null, playing: false, taken: null, v: 0 };
+  const get = (o, k) => { try { return o.getItem(k); } catch (e) { return null; } };
+  if (['nextMap', 'reopen', 'nethost', 'netjoin'].some(k => get(sessionStorage, k) !== null)) return T; /* a map change, not the title: the game carries the music on */
+  const last = get(localStorage, 'music_menu'), vol = parseFloat(get(localStorage, 'musicVol')), level = (vol >= 0 && vol <= 1 ? vol : 0.2) * 0.8;
+  let at = 0, kept = null; try { kept = JSON.parse(get(sessionStorage, 'musicAt') || 'null'); sessionStorage.removeItem('musicAt'); } catch (e) {}
+  if (kept && T.list.includes(kept.name) && Date.now() - kept.at < 15000) { T.name = kept.name; at = kept.t; } /* the page was refreshed: go on from there */
+  else { T.name = T.list[(T.list.indexOf(last) + 1) % T.list.length]; try { localStorage.setItem('music_menu', T.name); } catch (e) {} }
+  const el = T.el = new Audio(); el.preload = 'auto'; el.src = 'music/' + T.name + '.mp3'; if (at) el.currentTime = at;
+  el.volume = 0; const fixed = el.volume !== 0; /* iPhones ignore an element's volume: there it goes through Web Audio, which needs a tap first */
+  T.on = true; let from = 0, timer = 0, busy = false;
+  const put = () => { T.v = Math.min(1, (performance.now() - from) / 1500); if (T.g) T.g.gain.value = T.v * level; else el.volume = T.v * level; if (T.v >= 1) clearInterval(timer); };
+  const events = ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click', 'padwake'];
+  const stop = () => events.forEach(ev => removeEventListener(ev, wake, true));
+  function go(touched) {
+    if (T.playing || busy || !T.on || document.hidden || (fixed && !touched)) return;
+    if (fixed && !T.ctx) { try { T.ctx = new AudioContext(); T.src = T.ctx.createMediaElementSource(el); T.g = T.ctx.createGain(); T.g.gain.value = 0; T.src.connect(T.g); T.g.connect(T.ctx.destination); } catch (e) {} }
+    if (T.ctx) T.ctx.resume().catch(() => {});
+    busy = true;
+    el.play().then(() => { busy = false; T.playing = true; stop(); from = performance.now() - T.v * 1500; if (T.taken) T.taken(); else timer = setInterval(put, 40); },
+      e => { busy = false; if (e.name === 'NotSupportedError') { T.on = false; stop(); } }); /* no such file: leave it to the game */
+  }
+  const wake = () => { if (busy) el.pause(); busy = false; go(true); };
+  events.forEach(ev => addEventListener(ev, wake, true));
+  document.addEventListener('visibilitychange', () => { if (T.gone) return; if (document.hidden) { if (T.playing) el.pause(); } else if (T.playing) el.play().catch(() => {}); else go(); });
+  /* the game is ready for it: now, or as soon as it plays */
+  T.take = fn => { const give = () => { clearInterval(timer); T.gone = true; T.on = false; fn(T); }; if (T.playing) give(); else if (T.on) T.taken = give; };
+  go();
+  return T;
+})();
+</script>
 <script id="startscreen">
 /* The start screen. It shows at once, while the game loads behind it, and is skipped when the page reloads to change maps or join a room.
    The logo is drawn from the game's own alphabet (A-Z, 0-9), so to rename the game change GAME_NAME. */
@@ -613,7 +649,7 @@ let skip = false; try { skip = ['nextMap', 'reopen', 'nethost', 'netjoin'].some(
     if (window.startUp) return; clearTimeout(hiding); window.startUp = true; going = false; held = true; document.body.classList.add('starting'); box.hidden = false; box.classList.remove('gone');
     box.innerHTML = full() + '<div class="prompt"></div>'; prompt = box.querySelector('.prompt');
     addEventListener('keydown', onKey, true); /* the game must not hear these keys, but its own capture listeners still wake the sound */
-  const watch = () => { if (!window.startUp) return; const p = padOf(); if (p) { const any = p.buttons.some(b => b.pressed), hit = [0, 9].some(i => p.buttons[i] && p.buttons[i].pressed); if (any || by === 'key') use('pad'); if (hit && !held) go(); held = hit; } else { held = false; if (by === 'pad') use('key'); } requestAnimationFrame(watch); };
+  const watch = () => { if (!window.startUp) return; const p = padOf(); if (p) { const any = p.buttons.some(b => b.pressed), hit = [0, 9].some(i => p.buttons[i] && p.buttons[i].pressed); if (any) dispatchEvent(new Event('padwake')); if (any || by === 'key') use('pad'); if (hit && !held) go(); held = hit; } else { held = false; if (by === 'pad') use('key'); } requestAnimationFrame(watch); };
     say(); try { box.focus({ preventScroll: true }); } catch (e) {} requestAnimationFrame(watch);
   };
   box.addEventListener('click', go);
@@ -695,7 +731,7 @@ const BOT_AIM = 0.8;
    call: chance per second to share a sighting; speed: run speed; jump/strafe: dodging; flank/cover: tactics; nade: grenade use;
    slide: how often they take a chance to slide, from Veteran up, where they start fighting with tactics;
    gear: how often they take a chance to use equipment (thrust, grapple and the rest), from Regular up */
-const VERSION = 'Beta v0.7.38';
+const VERSION = 'Beta v0.7.50';
 const DIFFS = [
   { name: 'Recruit', aim: 1.8, react: 1.7, sight: 34, hear: 0, call: 0, speed: 0.85, jump: 0, strafe: 0.35, flank: 0, cover: 0, nade: 0.3, slide: 0, gear: 0 },
   { name: 'Regular', aim: 1.6, react: 1.5, sight: 38, hear: 5, call: 0.08, speed: 0.9, jump: 0.06, strafe: 0.45, flank: 0.08, cover: 0.15, nade: 0.45, slide: 0, gear: 0.3 }, /* a small step up from Recruit */
@@ -3388,6 +3424,26 @@ if (!RW) {
   spots.forEach(([x, z], i) => { place.position.set(x, 0, z); place.rotation.y = rnd(6.3); place.scale.setScalar(rnd(1.35, 0.6)); place.updateMatrix(); grass.setMatrixAt(i, place.matrix); });
   grass.receiveShadow = true; scene.add(grass);
 }
+/* what stays on the wall while a health pack is taken: the model's own back plate, cut free of the pack, with the hole behind the pack filled in,
+   the two clips that held it, and a see-through red X over it (not a plus, which would read as health). Built once and shared by every pack */
+let emptyRack = null;
+function packRack() {
+  if (!emptyRack) {
+    emptyRack = new THREE.Group(); const G = GEAR_MODELS.health, dark = mat(0x4a515d), clip = mat(0x1d2128), gone = new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.13, depthWrite: false });
+    if (G) { const g = G.body.clone(), p = g.attributes.position, ix = g.index, keep = []; for (let i = 0; i < ix.count; i += 3) { const t = [0, 1, 2].map(k => ix.getX(i + k)); if (t.every(v => p.getZ(v) > 0.115)) keep.push(...t); } g.setIndex(keep); mesh(g, G.look, 0, 0, 0, emptyRack); }
+    mesh(soft(0.968, 0.968, 0.055, 0.2), dark, 0, 0, 0.1575, emptyRack);
+    for (const x of [-0.36, 0.36]) { mesh(soft(0.09, 0.4, 0.08), clip, x, 0, 0.1, emptyRack); for (const y of [-0.17, 0.17]) mesh(soft(0.13, 0.07, 0.06), clip, x * 0.93, y, 0.065, emptyRack); }
+    const a = 0.31, w = 0.055, x = new THREE.Shape([[0, w], [a - w, a], [a, a - w], [w, 0], [a, w - a], [a - w, -a], [0, -w], [w - a, -a], [-a, w - a], [-w, 0], [-a, a - w], [w - a, a]].map(p => new THREE.Vector2(...p))); /* one shape, so the arms don't show darker where they cross */
+    mesh(new THREE.ShapeGeometry(x), gone, 0, 0, 0.06, emptyRack).rotation.y = Math.PI;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.lineCap = 'round'; /* a dim glow round it: the same X, soft at the edges */
+    for (let i = 1; i <= 12; i++) { g.strokeStyle = 'rgba(255,48,48,' + 0.012 * i + ')'; g.lineWidth = 36 - i * 2; g.beginPath(); g.moveTo(32, 32); g.lineTo(96, 96); g.moveTo(96, 32); g.lineTo(32, 96); g.stroke(); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 0, 0.055, emptyRack).rotation.y = Math.PI;
+  }
+  return emptyRack.clone();
+}
+const PACK_BACK = 30; /* seconds until a taken health pack is back on its rack, as for the guns on racks */
+function showPack(k, on) { k.wait = on ? 0 : PACK_BACK; k.m.visible = on; k.rack.visible = !on; }
 /* health packs on the side of four pillars, facing the middle of the arena */
 const packs = (RW ? RD.packs : SM ? SD.packs : ASYM ? HG.packs : [[-18, -10], [18, 10], [0, -22], [0, 22]].map(([x, z]) => [x, z, x ? -Math.sign(x) : 0, x ? 0 : -Math.sign(z), 1.5])).map(([x, z, nx, nz, off]) => {
   const m = new THREE.Group(), green = new THREE.MeshBasicMaterial({ color: 0x3dff88 });
@@ -3400,14 +3456,30 @@ const packs = (RW ? RD.packs : SM ? SD.packs : ASYM ? HG.packs : [[-18, -10], [1
   const ceil = solids.reduce((lo, s) => px > s.x0 - 0.1 && px < s.x1 + 0.1 && pz > s.z0 - 0.1 && pz < s.z1 + 0.1 && s.y0 > 1.8 ? Math.min(lo, s.y0) : lo, Infinity);
   const top = Math.min(5.5, ceil - 1.2 - 0.02);
   if (top > 0.6) mesh(boxGeo(0.12, top - 0.5, 0.12), new THREE.MeshBasicMaterial({ color: 0x3dff88, transparent: true, opacity: 0.45 }), 0, (top + 0.5) / 2, 0, m);
-  return { x: px, y: 0, z: pz, m };
+  const rack = packRack(); rack.position.copy(m.position); rack.rotation.y = m.rotation.y + Math.PI; rack.translateZ(0.25 - 0.2008); rack.visible = false; scene.add(rack); /* its back is flat on the wall, like the pack's */
+  return { x: px, y: 0, z: pz, m, rack, wait: 0 };
 });
-const nearPack = () => packs.find(k => k.m.visible && Math.hypot(player.pos.x - k.x, player.pos.z - k.z) < 2.2 && Math.abs(player.pos.y - k.y) < 1.5);
+const nearPack = () => packs.find(k => k.m.visible && !(k.askT > performance.now()) && Math.hypot(player.pos.x - k.x, player.pos.z - k.z) < 2.2 && Math.abs(player.pos.y - k.y) < 1.5);
 function usePack() {
   const k = nearPack();
   if (!k || game.hp >= 100) return;
-  k.m.visible = false; game.hp = Math.min(100, game.hp + CFG.heal); if (!clip('healthPack', 0.5)) beep(880, 0.3, 'sine', 0.1);
+  if (NET.client) { k.askT = performance.now() + ASK.wait; netSend({ t: 'pack', i: packs.indexOf(k) }); return; } /* online there is one set for everyone, and the host decides who gets a pack */
+  showPack(k, false); packHeal();
 }
+function packHeal() {
+  game.hp = Math.min(100, game.hp + CFG.heal); if (!clip('healthPack', 0.5)) beep(880, 0.3, 'sine', 0.1);
+}
+/* online: a joined player asks for a pack; they are healed if it is still there. Everyone's racks follow the host's, sent with each snapshot */
+function hostPack(p, i) {
+  const k = packs[i], e = NET.ents.get(p.cid), ok = !!k && k.m.visible && game.state === 'play' && !!e && !e.dead && !(e.downed > 0) && Math.hypot(e.pos.x - k.x, e.pos.z - k.z) < 4.5; /* a little further than their own reach, as they may have moved on */
+  if (ok) showPack(k, false); netTo(p.cid, { t: 'pack', i, ok });
+}
+function gotPack(m) {
+  const k = packs[m.i]; if (!k) return; k.askT = 0; if (!m.ok) return;
+  showPack(k, false); if (game.state === 'play' && !(game.dead > 0) && !(game.downed > 0)) packHeal();
+}
+const packsLeft = () => packs.map(k => k.m.visible ? 0 : Math.max(0.1, Math.round(k.wait * 10) / 10)); /* seconds until each is back, 0 if it is there */
+function netPacks(a) { packs.forEach((k, i) => { const up = !(a[i] > 0); if (up !== k.m.visible) showPack(k, up); if (!up) k.wait = a[i]; }); }
 /* cover boxes */
 for (const [x, z, h] of ASYM || SM || RW ? [] : [[-8, -14, 1.3], [8, 14, 1.3], [26, -26, 2.2], [-26, 26, 2.2]])
   solid(x, z, 4, 4, h, h > 2 ? 0x5b6fd6 : 0xd9653b);
@@ -4623,7 +4695,7 @@ function flow(dist = playerField, tx = player.pos.x, tz = player.pos.z, ty = pla
 let audio;
 /* ---------- music and ambience. Music: one set of tracks each for the menus, the match, a win and a loss. Ambience: a map's looping
    background sounds, layered, in matches only. Files in music/ and ambience/; credits in How to play ---------- */
-const MUSIC = { menu: ['starfire', 'aphelion'], game: ['sector'], win: ['legacy', 'catalyst'], lose: ['decoherence'] };
+const MUSIC = { menu: window.titleMusic.list, game: ['sector'], win: ['legacy', 'catalyst'], lose: ['decoherence'] };
 const MUSIC_LEVEL = { game: 0.7 }; /* in a match it sits under the footsteps and gunfire */
 const MUSIC_IN = { win: 0.4, lose: 1 }; /* seconds to fade in, where that isn't MUSIC_FADE: the results open with a hit */
 /* the tracks of a set take turns, and the turn is remembered, so the next visit or the next win brings the other one */
@@ -4680,10 +4752,16 @@ setInterval(() => {
   ambChans.forEach((c, i) => chanTick(c, layers[i] ? layers[i][0] : null));
 }, 100);
 function musicUnlock() {
-  if (music.ok) return;
-  try { audio = audio || new AudioContext(); audio.resume(); } catch (e) {}
-  music.ok = true;
+  if (music.ok && audio) return;
+  try { audio = audio || titleMusic.ctx || new AudioContext(); audio.resume(); } catch (e) {}
+  if (!titleMusic.on) music.ok = true; /* while the title track is still waiting for its first press, it starts itself */
 }
+/* the title track, already playing since the page opened, becomes the menu music */
+if (titleMusic.take) titleMusic.take(T => {
+  if (T.ctx) audio = audio || T.ctx;
+  musicChan.tracks.push({ name: T.name, el: T.el, v: T.v, up: true, src: T.src, g: T.g, k: 1, fade: 1.5 });
+  musicChan.set = 'menu'; musicChan.last = T.name; musicChan.turn.menu = T.name; music.want = music.want || 'menu'; music.ok = true;
+});
 for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, musicUnlock, true);
 document.addEventListener('visibilitychange', () => { for (const c of music.chans) for (const t of c.tracks) { if (document.hidden) t.el.pause(); else t.el.play().catch(() => {}); } });
 /* menu sounds: a soft tick as you move over the options, by mouse, keys or controller, and a brighter one when you pick. Back falls instead of rising, and Deploy is the big one */
@@ -7174,7 +7252,7 @@ function startLevel(level) {
     enemies = []; first.forEach((kind, i) => enemies.push(makeEnemy(...spawns[i], kind, sideBody(1, enemies)))); game.reserve = late; game.foeSpots = spawns;
   }
   crates.forEach(c => { c.wait = 0; c.m.visible = true; });
-  packs.forEach(k => { k.m.visible = true; });
+  packs.forEach(k => showPack(k, true));
   clearNades(); BOOM.clear(); hand.visible = false;
   showWeapon(); setupFlags();
   $('msg').textContent = 'LEVEL ' + level + { ctf: ': CAPTURE THE RED FLAG 3 TIMES', slayer: ': FIRST TEAM TO ' + KILL_TARGET + ' KILLS', koth: ': HOLD THE HILL. FIRST TO ' + HILL.win, ball: ': CARRY THE ORB. FIRST TO ' + CORE_WIN + ' WINS THE ROUND, BEST 2 OF 3', oneflag: ': TAKE OR HOLD THE FLAG. FIRST TO ' + ONE_FLAG.wins + ' ROUNDS', breach: ': WIN ' + ROUND.wins + ' ROUNDS', firefight: ': ELIMINATE THE ENEMY SQUAD' }[mode];
@@ -7258,7 +7336,7 @@ function menu() {
   chPay(); /* finished in a match that was left early */
   game.state = 'menu'; settingsBack = null; setMusic('menu'); if (document.pointerLockElement) document.exitPointerLock();
   show('Project Arena', '<p>Sci-fi inspired, 3v3 arena shooter.</p>' + (callsign() ? '<div class="pilot">' + esc(callsign()) + '</div>' : '') + rankBox(career.xp), [['Play', playMenu], ['Challenges \u00b7 ' + chDone().reduce((a, b) => a + b) + ' / ' + (DAILY.length + WEEKLY.length), () => challengesMenu(menu)], ['Profile', careerMenu], ['Armory', armoryMenu], ['How to play', howToMenu], ['Settings', () => settingsMenu(menu)]]);
-  $('panel').className = 'title';
+  $('panel').className = 'title'; fillBars();
   $('panel').querySelector('h1').innerHTML = window.GAME_LOGO.wordmark() + '<span class="vh">Project Arena</span>';
   $('panel').insertAdjacentHTML('beforeend', speedTip.replace('<p class="tip"><b>Running slow?</b> ', '<details class="tip"><summary>Running slow?</summary><p>').replace(/<\/p>$/, '</p></details>')); /* folded up until you want it */
   $('panel').insertAdjacentHTML('beforeend', '<div class="credit">Work in progress by Masi Boves \u00b7 ' + VERSION + '</div>');
@@ -7272,7 +7350,7 @@ const MODE_ART = {
   ctf: '<path class="l" d="M8 3.500V28.500M4.500 28.500H11.500"/><path d="M9.800 5C14 3 17.500 7.600 27.500 5L24 11.500 27.500 18C17.500 20.600 14 16 9.800 18Z"/>',
   oneflag: '<path class="l" d="M16 3L27 7V15.500C27 22.500 22.300 27 16 29.500 9.700 27 5 22.500 5 15.500V7Z"/><path class="l" d="M12.500 9.500V22.500"/><path d="M13.500 9.500L22 13 13.500 16.500Z"/>',
   koth: '<path d="M4 9.500L10.500 15 16 5.500 21.500 15 28 9.500 25.500 22H6.500Z"/><path d="M6.500 24H25.500V27.500H6.500Z"/><circle cx="4" cy="8" r="1.900"/><circle cx="16" cy="4.200" r="1.900"/><circle cx="28" cy="8" r="1.900"/>',
-  ball: '<circle cx="16" cy="16" r="6.800"/><path class="l" d="M10.600 12.300C5.500 15.600 2.300 19.300 3.200 21.200 4.300 23.700 11 22.200 18.300 18 25.500 13.800 30 8.900 28.800 6.700 27.900 5.100 24.300 5.500 20 7.300" /><circle class="d" cx="6" cy="8" r="1.500"/><circle class="d" cx="25.500" cy="24.500" r="1.900"/>',
+  ball: '<g transform="translate(16 16) rotate(-24) scale(1.12)"><path d="M-7.400 1.180A7.500 7.500 0 1 1 7.400 1.180A13.500 3.800 0 0 1 -7.400 1.180Z"/><path d="M-5.100 5.500A13.500 3.800 0 0 0 5.100 5.500A7.500 7.500 0 0 1 -5.100 5.500Z"/><path class="l" d="M8.240 -3.010A13.500 3.800 0 1 1 -8.240 -3.010"/></g>',
   breach: '<circle cx="13.500" cy="19" r="9.500"/><path d="M17.300 7.700L22.300 12.700 19.800 15.200 14.800 10.200Z"/><path class="l" d="M20.500 9.500C21.500 6.500 23.500 6 25 7"/><path class="l" d="M27.200 2.800V4.200M30 7.500H28.900M29.500 4.200L28.700 5M27.800 11V10"/>',
   firefight: '<path fill-rule="evenodd" d="M17.500 2C18.500 7.500 25.500 11 25.500 19.500 25.500 25.500 21.300 30 16 30S6.500 25.500 6.500 19.500C6.500 15.500 8.500 13 10 10.500 10.700 12.500 11.500 13.500 13 14.300 12.500 9.500 14 5 17.500 2ZM16.500 16.500C16 19.500 12 20.800 12 24.200 12 26.500 13.800 28 16 28S20 26.500 20 24.200C20 21.300 17.500 20 16.500 16.500Z"/>'
 };
@@ -7345,7 +7423,7 @@ async function deploy() {
 }
 function howToMenu() {
   settingsBack = menu;
-  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>.</li><li>Yellow ammo trays give <b>ammo</b>.</li><li>After a match you see the <b>final kill</b>, the <b>MVP</b> and runner-up (+' + XP.mvp + ' and +' + XP.second + ' XP; most points: kill 100, assist 50, headshot +25, carrier kill +25, revive 100, capture 300, plant or defuse 200, each second in the hill or with the orb 5) and the <b>Honors</b> (+' + XP.honor + ' XP each), for the best at each thing over the whole match. <b>Medals</b> are the ones you get while playing, like Double Kill or No Scope.</li><li><b>' + medalLine(ONE_SHOT.key).slice(0, -1) + '</b> medal: kill <b>two or more</b> with one shot. <b>Sniper</b> and <b>crossbow</b> shots go through everyone in line.</li><li><b>' + medalLine(HOVER_KILL.key).slice(0, -1) + '</b> medal: get a kill while you <b>hover</b> on a thrust.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li><b>Riftworks:</b> an <b>arctic station</b> on three floors, different at each end. The <b>portal</b> in the ice cave throws you out on the Perch, one way only. <b>Energy weapons</b> (pulse rifle, energy pistol, cryo repeater, volt caster) can <b>shoot through it</b>. Shoot a <b>frost capsule</b> (white barrel with snowflakes) to hurt and freeze everyone near it. Stay in the <b>ice cave</b> over a minute and you slow down and lose health. <b>Falling off</b> kills you.</li><li>Pick a map at the top of the <b>Play</b> menu. Open <b>Bots</b> there to turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>' + byHand('Hold <b>R</b> at a rack to take its weapon.', 'Tap <b>PICK UP</b> at a rack to take its weapon.') + '</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment' + byHand(' (C)', '') + '</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold ' + byHand('C', '<b>SHIELD</b>') + ' to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down. One <b>melee</b>, <b>EMP</b> or fully charged <b>energy pistol</b> shot breaks it.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li><li><b>Bots</b> on <b>Regular</b> and up use equipment too: they thrust, grapple, raise shields and lay <b>shock traps</b>, which drain <b>your</b> shields.</li></ul></details><details class="how"><summary>Grenades' + byHand(' (V)', '') + '</summary><ul><li>' + byHand('<b>T</b> switches type (D-pad left or right on a controller).', '<b>\u21c4</b> beside the grenade button switches type.') + '</li><li><b>Frag:</b> takes out a <b>full shield</b> within <b>5 m</b>, less out to 7 m. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li><li><b>Shoot a grenade</b> on the ground, or EMPs on their pickup, to <b>set it off</b>. So can everyone else.</li></ul></details><details class="how"><summary>Pings' + byHand(' (E)', '') + '</summary><ul><li>Aim at something and ' + byHand('press <b>E</b> or <b>middle click</b> (D-pad up on a controller, PING on a phone).', 'tap <b>PING</b>.') + '</li><li>You and your team mates see the mark <b>through walls</b> and on the <b>minimap</b>.</li><li><b>Enemy:</b> marks where they <b>were</b>. It does not follow them. Lasts <b>6 s</b>.</li><li><b>Weapons, equipment, power-ups</b> and <b>objectives</b> (flags, hill, orb, bomb, sites) last <b>10 s</b>. So does any other spot.</li><li>Bots never ping.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. The flag is always at the <b>same base</b>; the teams <b>swap ends</b> each round. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds ' + byHand('<b>R for 5 s</b>', '<b>REVIVE for 5 s</b>') + ' to revive. Hold crouch 1 s to bleed out.</li><li><b>Revive kit</b> ($500): ' + byHand('press <b>C</b>', 'tap <b>REVIVE</b>') + ' within <b>3 m</b> of a downed mate to get them up <b>at once</b>. One use a round. Bots on <b>Regular</b> and up buy it too.</li><li><b>Buy</b> ' + byHand('with <b>B</b> (View on a controller)', '(the green <b>TAP HERE TO BUY</b> button)') + ' for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Fall</b> and you drop everything. You come back with the sidearm: pick your gear up where you fell within <b>60 s</b>, or buy again for <b>10 s</b> with the money you have left.</li><li><b>Survive a round</b> and you keep your weapons, grenades and equipment for the next one. Power-ups never carry over.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. ' + byHand('<b>Y</b> (D-pad down)', 'Tapping the <b>bomb message</b>') + ' drops the bomb for a mate.</li><li><b>Defuse:</b> hold ' + byHand('<b>R for 8 s</b>', '<b>DEFUSE for 8 s</b>') + ' before the <b>30 s</b> fuse ends.</li><li><b>The blast</b> kills <b>both teams</b> within <b>21 m</b>. Get behind something solid, like a crate.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>\u2018Starfire\u2019, \u2018Aphelion\u2019 (menus), \u2018Legacy\u2019, \u2018Catalyst\u2019 (victory) and \u2018Decoherence\u2019 (defeat) by Scott Buckley - released under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC-BY 4.0</a>. <a href="https://www.scottbuckley.com.au" target="_blank" rel="noopener" style="color:inherit">www.scottbuckley.com.au</a>. Shortened and volume-levelled for the game.</p><p><b>Sector</b> (matches) and <b>Title</b> (Gridlock ambience) are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.</p></details>' + controls + speedTip, [['Back', menu]]);
+  show('How to play', '<details class="how"><summary>Basics</summary><ul><li>Spawn with a <b>sidearm</b> and <b>1 frag</b>.</li><li><b>Shields</b> recharge. <b>Health</b> only from <b>health packs</b>, back on their racks ' + PACK_BACK + ' seconds after you take one.</li><li>Yellow ammo trays give <b>ammo</b>.</li><li>After a match you see the <b>final kill</b>, the <b>MVP</b> and runner-up (+' + XP.mvp + ' and +' + XP.second + ' XP; most points: kill 100, assist 50, headshot +25, carrier kill +25, revive 100, capture 300, plant or defuse 200, each second in the hill or with the orb 5) and the <b>Honors</b> (+' + XP.honor + ' XP each), for the best at each thing over the whole match. <b>Medals</b> are the ones you get while playing, like Double Kill or No Scope.</li><li><b>' + medalLine(ONE_SHOT.key).slice(0, -1) + '</b> medal: kill <b>two or more</b> with one shot. <b>Sniper</b> and <b>crossbow</b> shots go through everyone in line.</li><li><b>' + medalLine(HOVER_KILL.key).slice(0, -1) + '</b> medal: get a kill while you <b>hover</b> on a thrust.</li></ul></details><details class="how"><summary>Maps</summary><ul><li><b>Training Facility:</b> mirrored, both ends the same.</li><li><b>Gridlock:</b> attackers push through the streets to a walled <b>keep</b>. Made for Breach and One Flag.</li><li><b>Planetarium:</b> a small <b>space station</b>, both halves the same. Flags on the <b>base roofs</b> (ride the <b>lift</b> inside), rockets in the middle, a <b>tunnel</b> underneath.</li><li><b>Riftworks:</b> an <b>arctic station</b> on three floors, different at each end. The <b>portal</b> in the ice cave throws you out on the Perch, one way only. <b>Energy weapons</b> (pulse rifle, energy pistol, cryo repeater, volt caster) can <b>shoot through it</b>. Shoot a <b>frost capsule</b> (white barrel with snowflakes) to hurt and freeze everyone near it. Stay in the <b>ice cave</b> over a minute and you slow down and lose health. <b>Falling off</b> kills you.</li><li>Pick a map at the top of the <b>Play</b> menu. Open <b>Bots</b> there to turn bots on or off, set their difficulty and start them active or paused.</li></ul></details><details class="how"><summary>Weapons</summary><ul><li>' + byHand('Hold <b>R</b> at a rack to take its weapon.', 'Tap <b>PICK UP</b> at a rack to take its weapon.') + '</li><li>Carry <b>2 weapons</b> plus the sidearm. Dropped ones last <b>30 s</b>.</li><li><b>Aim</b> right by a corner to peek past it.</li></ul></details><details class="how"><summary>Equipment' + byHand(' (C)', '') + '</summary><ul><li>Start with <b>5 thrusts</b>. Hold a full thrust in the air to <b>hover</b>.</li><li>Pick up other gear like a weapon. Leftover thrusts drop for 30 s.</li><li><b>Shock trap</b> (2): drop it on the floor. Enemies who step on it <b>lose their shields</b>.</li><li><b>Energy shield:</b> hold ' + byHand('C', '<b>SHIELD</b>') + ' to raise it. Shots that hit it <b>fly back at the shooter</b>. Soaks up 200 damage, slows you down. One <b>melee</b>, <b>EMP</b> or fully charged <b>energy pistol</b> shot breaks it.</li><li><b>Grapple</b> (6): pulls in a weapon or gear, or pulls <b>you</b> to a wall or ledge. Jump to let go.</li><li><b>Bots</b> on <b>Regular</b> and up use equipment too: they thrust, grapple, raise shields and lay <b>shock traps</b>, which drain <b>your</b> shields.</li></ul></details><details class="how"><summary>Grenades' + byHand(' (V)', '') + '</summary><ul><li>' + byHand('<b>T</b> switches type (D-pad left or right on a controller).', '<b>\u21c4</b> beside the grenade button switches type.') + '</li><li><b>Frag:</b> takes out a <b>full shield</b> within <b>5 m</b>, less out to 7 m. Carry up to <b>2</b>. Dead players drop theirs for 5 s.</li><li><b>EMP:</b> sticks to anything. Within <b>7 m</b> it <b>wipes shields</b>, stops them recharging, stuns bots for 2 s, <b>destroys shock traps</b>, <b>breaks energy shields</b> and turns off <b>jump pads</b> for 8 s. No damage.</li><li><b>EMP pickups:</b> 2 at a time on two pillar tops. Carry 2, back after 30 s.</li><li><b>Smoke</b> (Breach buy menu): blocks sight for <b>14 s</b>.</li><li><b>Shoot a grenade</b> on the ground, or EMPs on their pickup, to <b>set it off</b>. So can everyone else.</li></ul></details><details class="how"><summary>Pings' + byHand(' (E)', '') + '</summary><ul><li>Aim at something and ' + byHand('press <b>E</b> or <b>middle click</b> (D-pad up on a controller, PING on a phone).', 'tap <b>PING</b>.') + '</li><li>You and your team mates see the mark <b>through walls</b> and on the <b>minimap</b>.</li><li><b>Enemy:</b> marks where they <b>were</b>. It does not follow them. Lasts <b>6 s</b>.</li><li><b>Weapons, equipment, power-ups</b> and <b>objectives</b> (flags, hill, orb, bomb, sites) last <b>10 s</b>. So does any other spot.</li><li>Bots never ping.</li></ul></details><details class="how"><summary>Movement</summary><ul><li><b>Clamber:</b> jump, then jump again at a ledge up to <b>2.6 m</b> high.</li><li><b>Crouch jump:</b> crouch at the top of a jump to pull your legs up and clear a ledge about <b>half a metre</b> higher, no clamber needed.</li><li><b>Wall jump:</b> jump again next to a tall wall to kick off it. Bounce between two close walls to climb.</li><li><b>Slide:</b> crouch while sprinting. Crouch just before landing for a <b>longer slide</b>.</li><li><b>Crouch-walk</b> is silent: bots can\'t hear you.</li><li><b>Ladders</b> climb pillars. <b>Jump pads</b> launch you up high.</li></ul></details><details class="how modes"><summary>Game modes</summary><details class="how"><summary>Team Slayer</summary><ul><li>First to <b>25 kills</b>. Everyone respawns.</li></ul></details><details class="how"><summary>Capture the Flag</summary><ul><li>Bring their flag to yours. First to <b>3</b>.</li><li>Your flag must be <b>home</b> to score.</li><li>Stand by your dropped flag <b>5 s</b> to return it.</li><li>Carrier: <b>pistol only</b>, no sprint.</li></ul></details><details class="how"><summary>King of the Hill</summary><ul><li>Hold the glowing <b>ring</b> alone: <b>1 point a second</b>. First to <b>200</b>.</li><li>The hill <b>moves every 60 s</b>.</li></ul></details><details class="how"><summary>Orb Carrier</summary><ul><li>Hold the <b>orb</b>: <b>1 point a second</b>. First to <b>100</b>, best of 3 rounds.</li><li>Carrier: no weapons or sprint, can thrust. An orb swing <b>kills instantly</b>.</li></ul></details><details class="how"><summary>One Flag</summary><ul><li>One side guards, the other has <b>3 minutes</b> to steal the flag to their ring. The flag is always at the <b>same base</b>; the teams <b>swap ends</b> each round. First to <b>3 rounds</b>.</li><li>Defenders win if the <b>clock runs out</b>. They return a dropped flag in 5 s.</li></ul></details><details class="how"><summary>Breach</summary><ul><li><b>2 lives</b> a round, 2 minute clock, sides swap. First to <b>4 rounds</b>.</li><li><b>Downed:</b> a killing hit downs you instead (not headshots or blasts). A mate holds ' + byHand('<b>R for 5 s</b>', '<b>REVIVE for 5 s</b>') + ' to revive. Hold crouch 1 s to bleed out.</li><li><b>Revive kit</b> ($500): ' + byHand('press <b>C</b>', 'tap <b>REVIVE</b>') + ' within <b>3 m</b> of a downed mate to get them up <b>at once</b>. One use a round. Bots on <b>Regular</b> and up buy it too.</li><li><b>Buy</b> ' + byHand('with <b>B</b> (View on a controller)', '(the green <b>TAP HERE TO BUY</b> button)') + ' for 10 s behind the barrier, then 20 s more in your end. Nothing lies on the map.</li><li><b>Fall</b> and you drop everything. You come back with the sidearm: pick your gear up where you fell within <b>60 s</b>, or buy again for <b>10 s</b> with the money you have left.</li><li><b>Survive a round</b> and you keep your weapons, grenades and equipment for the next one. Power-ups never carry over.</li><li><b>Credits:</b> $800 start, +$200 a kill, +$300 a plant or defuse, +$1,500 a win, +$900 a loss (more on a losing streak).</li><li><b>Plant</b> at site A or B: stand on the ring <b>4 s</b>. ' + byHand('<b>Y</b> (D-pad down)', 'Tapping the <b>bomb message</b>') + ' drops the bomb for a mate.</li><li><b>Defuse:</b> hold ' + byHand('<b>R for 8 s</b>', '<b>DEFUSE for 8 s</b>') + ' before the <b>30 s</b> fuse ends.</li><li><b>The blast</b> kills <b>both teams</b> within <b>21 m</b>. Get behind something solid, like a crate.</li><li>Or win by <b>wiping out</b> the other side.</li></ul></details><details class="how"><summary>Firefight</summary><ul><li>Solo against growing squads of <b>Grunts</b>, <b>Troopers</b> and <b>Heavies</b>.</li><li>They get tougher up to <b>level 4</b>. After that there are more of them, some arriving as <b>reinforcements</b>, and they take cover and flank more.</li></ul></details></details><details class="how"><summary>Music and sound credits</summary><p>\u2018Starfire\u2019, \u2018Aphelion\u2019 (menus), \u2018Legacy\u2019, \u2018Catalyst\u2019 (victory) and \u2018Decoherence\u2019 (defeat) by Scott Buckley - released under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC-BY 4.0</a>. <a href="https://www.scottbuckley.com.au" target="_blank" rel="noopener" style="color:inherit">www.scottbuckley.com.au</a>. Shortened and volume-levelled for the game.</p><p><b>Sector</b> (matches) and <b>Title</b> (Gridlock ambience) are public domain (CC0), from the Dark Sci-Fi Audio Pack by SRG774 on OpenGameArt.org.</p></details>' + controls + speedTip, [['Back', menu]]);
 }
 /* sprint can be held, or tapped on and off (shown as Tap); the choice is remembered in this browser */
 let sprintMode = 'toggle'; /* tap by default */
@@ -7415,30 +7493,43 @@ try { gyroMode = ['off', 'on', 'ads'].includes(localStorage.getItem('gyroMode'))
 try { sensX = +localStorage.getItem('sensX') || 1; sensY = +localStorage.getItem('sensY') || 1; } catch (e) {}
 try { invertY = localStorage.getItem('invertY') === 'on'; } catch (e) {}
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch (e) {} };
+const setOpen = { controls: false, look: false, audio: false, game: false, display: false, phone: false }; /* the parts of Settings, each folded until you open it: unfolded or not, kept while it redraws */
 function settingsMenu(back = settingsBack, focus = -1) {
   settingsBack = back;
-  const redraw = i => { /* the Gyro slider goes in late, so find the pressed button by its name, not its place */
-    const at = document.activeElement, name = at && at.tagName === 'BUTTON' ? at.textContent.split(':')[0] + ':' : ''; settingsMenu(back, name ? i : -1);
+  const redraw = i => { /* the buttons are sorted into sections late, so find the pressed one by its name, not its place */
+    const at = document.activeElement, name = at && at.tagName === 'BUTTON' ? at.textContent.split(':')[0] + ':' : '', scrolled = $('panel').scrollTop; settingsMenu(back, name ? i : -1);
     const b = name && [...$('panel').querySelectorAll('button')].find(x => x.textContent.startsWith(name)); if (b) b.focus({ preventScroll: true });
+    $('panel').scrollTop = scrolled;
   };
-  show('Settings', '<h2>Controls</h2><p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Bot level:</b> 1 (Recruit) to 5 (Elite). Higher levels aim better, react faster, spot and hear you from further away, call out where you are to their team, dodge more, flank, fall back to cover when hurt and throw more grenades. Health never changes, except in Firefight.<br><b>Invert look Y-axis:</b> ' + byHand('pushing the mouse or right stick up', 'dragging up') + ' looks down. Aim left and right is unchanged.<br><b>Gyro aim (phones):</b> turn and tilt the phone to fine-tune your aim, while your thumb still drags for big turns. Always, or only while aiming down sights. On iPhone, allow motion access when asked.<br><b>Touch look acceleration:</b> slow drags turn finely, quick flicks turn further.</p><h2>Look sensitivity</h2><p class="sliders"><label><span>Horizontal (X)</span><input type="range" id="sensX" min="0.2" max="3" step="0.1"><b id="sensXv"></b></label><label><span>Vertical (Y)</span><input type="range" id="sensY" min="0.2" max="3" step="0.1"><b id="sensYv"></b></label>' + byHand('<small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small>', '') + '</p><h2>Audio</h2><p class="sliders"><label><span>Music volume</span><input type="range" id="musicVol" min="0" max="1" step="0.05"><b id="musicVolv"></b></label><label><span>Ambience volume (map sounds)</span><input type="range" id="ambVol" min="0" max="1" step="0.05"><b id="ambVolv"></b></label></p><h2>Game</h2><p><b>Bots:</b> paused enemies stop moving and shooting.<br><b>Bot difficulty:</b> Easy, Normal, Hard or Elite. Harder bots aim truer, react sooner and, on Elite, hit harder.</p>' + (COARSE ? '' : '<p><b>Graphics:</b> Medium and High give every map realistic surfaces, light and shadows. Low is the simple look, and the fastest. Auto starts high and steps down if the game runs slowly. Other maps look the same on every level for now.</p>'), [
-    ['Sprint: ' + (sprintMode === 'hold' ? 'Hold' : 'Tap'), () => { sprintMode = sprintMode === 'hold' ? 'toggle' : 'hold'; game.sprintOn = false; save('sprintTap', sprintMode); redraw(0); }],
-    ['Crouch: ' + (crouchMode === 'hold' ? 'Hold' : 'Tap'), () => { crouchMode = crouchMode === 'hold' ? 'toggle' : 'hold'; standUp(); keys.KeyX = false; save('crouchTap', crouchMode); redraw(1); }],
-    ['Invert Y-axis: ' + (invertY ? 'On' : 'Off'), () => { invertY = !invertY; save('invertY', invertY ? 'on' : 'off'); redraw(2); }],
-    ['Bots: ' + (botsFrozen ? 'Paused' : 'Active'), () => { freezeBots(!botsFrozen); redraw(3); }],
-    ['Bot level: ' + botLevel + ' \u00b7 ' + diff().name, () => { botLevel = botLevel % 5 + 1; save('botLevel', botLevel); redraw(4); }],
-    ['View: ' + (thirdPerson ? 'Third person' : 'First person'), () => { thirdPerson = !thirdPerson; save('view2', thirdPerson ? 'third' : 'first'); redraw(5); }],
-    ['Gyro aim: ' + { off: 'Off', on: 'Always', ads: 'While aiming' }[gyroMode], () => { gyroMode = { off: 'on', on: 'ads', ads: 'off' }[gyroMode]; save('gyroMode', gyroMode); if (gyroMode !== 'off') gyroAsk(); redraw(6); }],
-    ['Touch look acceleration: ' + (lookAccel ? 'On' : 'Off'), () => { lookAccel = !lookAccel; save('lookAccel', lookAccel ? 'on' : 'off'); redraw(7); }],
-    ['Final kill replay: ' + (replayOn ? 'On' : 'Off'), () => { replayOn = !replayOn; wipeReel(); save('finalKill', replayOn ? 'on' : 'off'); redraw(8); }],
-    ['FPS counter: ' + (fpsOn ? 'On' : 'Off'), () => { fpsOn = !fpsOn; save('fpsOn', fpsOn ? 'on' : 'off'); redraw(9); }],
-    ['Ping counter (online): ' + (pingOn ? 'On' : 'Off'), () => { pingOn = !pingOn; save('pingOn', pingOn ? 'on' : 'off'); redraw(10); }],
-    ...(COARSE ? [] : [['Graphics: ' + gfxName(gfxPick) + (gfxPick === 'auto' ? ' (' + gfxName(gfxAuto) + ')' : ''), () => { pickGfx(); redraw(11); }]]),
-    ...(onPhone() ? [] : [['Keyboard', () => { keyboardMenu(back, 0); }]]),
-    ...(onPhone() && !padHere() ? [] : [['Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }]]),
-    ...bigRow(),
-    ['Back', () => { settingsBack = null; back(); }]]);
-  $('sensY').closest('label').insertAdjacentHTML('afterend', '<label><span>Gyro (phones)</span><input type="range" id="gyroSens" min="0.3" max="3" step="0.1"><b id="gyroSensv"></b></label>');
+  const slider = (id, label, max, step, min) => '<label><span>' + label + '</span><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '"><b id="' + id + 'v"></b></label>';
+  const fold = (id, title, body) => '<details class="setpart" id="set-' + id + '" data-fold="' + id + '"' + (setOpen[id] ? ' open' : '') + '><summary>' + title + '</summary>' + body + '<div class="setbtns"></div></details>';
+  /* each button: [the section it goes in, label, what it does] */
+  const rows = [
+    ['controls', 'Sprint: ' + (sprintMode === 'hold' ? 'Hold' : 'Tap'), () => { sprintMode = sprintMode === 'hold' ? 'toggle' : 'hold'; game.sprintOn = false; save('sprintTap', sprintMode); redraw(0); }],
+    ['controls', 'Crouch: ' + (crouchMode === 'hold' ? 'Hold' : 'Tap'), () => { crouchMode = crouchMode === 'hold' ? 'toggle' : 'hold'; standUp(); keys.KeyX = false; save('crouchTap', crouchMode); redraw(0); }],
+    ['controls', 'Invert Y-axis: ' + (invertY ? 'On' : 'Off'), () => { invertY = !invertY; save('invertY', invertY ? 'on' : 'off'); redraw(0); }],
+    ...(onPhone() ? [] : [['controls', 'Keyboard', () => { keyboardMenu(back, 0); }]]),
+    ...(onPhone() && !padHere() ? [] : [['controls', 'Controller mapping', () => { mapParent = back; mappingMenu(back, 0); }]]),
+    ['game', 'Bots: ' + (botsFrozen ? 'Paused' : 'Active'), () => { freezeBots(!botsFrozen); redraw(0); }],
+    ['game', 'Bot level: ' + botLevel + ' \u00b7 ' + diff().name, () => { botLevel = botLevel % 5 + 1; save('botLevel', botLevel); redraw(0); }],
+    ['game', 'View: ' + (thirdPerson ? 'Third person' : 'First person'), () => { thirdPerson = !thirdPerson; save('view2', thirdPerson ? 'third' : 'first'); redraw(0); }],
+    ['game', 'Final kill replay: ' + (replayOn ? 'On' : 'Off'), () => { replayOn = !replayOn; wipeReel(); save('finalKill', replayOn ? 'on' : 'off'); redraw(0); }],
+    ...(COARSE ? [] : [['display', 'Graphics', () => graphicsMenu(back)]]),
+    ...bigRow().map(r => ['display', ...r]),
+    ['display', 'FPS counter: ' + (fpsOn ? 'On' : 'Off'), () => { fpsOn = !fpsOn; save('fpsOn', fpsOn ? 'on' : 'off'); redraw(0); }],
+    ['display', 'Ping counter (online): ' + (pingOn ? 'On' : 'Off'), () => { pingOn = !pingOn; save('pingOn', pingOn ? 'on' : 'off'); redraw(0); }],
+    ['phone', 'Gyro aim: ' + { off: 'Off', on: 'Always', ads: 'While aiming' }[gyroMode], () => { gyroMode = { off: 'on', on: 'ads', ads: 'off' }[gyroMode]; save('gyroMode', gyroMode); if (gyroMode !== 'off') gyroAsk(); redraw(0); }],
+    ['phone', 'Touch look acceleration: ' + (lookAccel ? 'On' : 'Off'), () => { lookAccel = !lookAccel; save('lookAccel', lookAccel ? 'on' : 'off'); redraw(0); }]];
+  show('Settings',
+    fold('controls', 'Controls', '<p><b>Sprint:</b> hold the button to run, or tap it once to start and again to stop.<br><b>Crouch:</b> hold the button to stay down, or tap it once to crouch and again to stand. Either way, pressing it while sprinting slides.<br><b>Invert look Y-axis:</b> ' + byHand('pushing the mouse or right stick up', 'dragging up') + ' looks down. Aim left and right is unchanged.</p>') +
+    fold('look', 'Look sensitivity', '<p class="sliders">' + slider('sensX', 'Horizontal (X)', 3, 0.1, 0.2) + slider('sensY', 'Vertical (Y)', 3, 0.1, 0.2) + byHand('<small>Mouse and right stick. On a controller, D-pad left and right change the one selected.</small>', '') + '</p>') +
+    fold('audio', 'Audio', '<p class="sliders">' + slider('musicVol', 'Music volume', 1, 0.05, 0) + slider('ambVol', 'Ambience volume (map sounds)', 1, 0.05, 0) + '</p>') +
+    fold('game', 'Game', '') + fold('display', 'Display', '') +
+    fold('phone', 'Phone', '<p><b>Gyro aim:</b> turn and tilt the phone to fine-tune your aim, while your thumb still drags for big turns. Always, or only while aiming down sights. On iPhone, allow motion access when asked.<br><b>Touch look acceleration:</b> slow drags turn finely, quick flicks turn further.</p><p class="sliders">' + slider('gyroSens', 'Gyro sensitivity', 3, 0.1, 0.3) + '</p>'),
+    [...rows.map(r => [r[1], r[2]]), ['Back', () => { settingsBack = null; back(); }]]);
+  $('panel').className = 'settings'; /* one steady width, however many parts are open */
+  const made = [...$('panel').querySelectorAll('button')]; rows.forEach((r, i) => $('set-' + r[0]).querySelector('.setbtns').appendChild(made[i]));
+  $('panel').querySelectorAll('[data-fold]').forEach(d => { d.ontoggle = () => { setOpen[d.dataset.fold] = d.open; }; });
   for (const [id, get, set] of [['sensX', () => sensX, v => { sensX = v; }], ['sensY', () => sensY, v => { sensY = v; }], ['gyroSens', () => gyroSens, v => { gyroSens = v; }]]) {
     const el = $(id), out = $(id + 'v'), show = () => { out.textContent = get().toFixed(1) + '\u00d7'; };
     el.value = get(); show(); el.oninput = () => { set(+el.value); save(id, el.value); show(); };
@@ -7447,6 +7538,12 @@ function settingsMenu(back = settingsBack, focus = -1) {
     const el = $(id), out = $(id + 'v'), show = () => { out.textContent = Math.round(get() * 100) + '%'; };
     el.value = get(); show(); el.oninput = () => { set(+el.value); save(id, el.value); show(); };
   }
+}
+function graphicsMenu(back) { /* its own screen, so what the levels mean stays off the main Settings screen */
+  settingsBack = () => settingsMenu(back);
+  show('Graphics', '<p>Medium and High give every map realistic surfaces, light and shadows. Low is the simple look, and the fastest. Auto starts high and steps down if the game runs slowly.</p>', [
+    ['Graphics: ' + gfxName(gfxPick) + (gfxPick === 'auto' ? ' (' + gfxName(gfxAuto) + ')' : ''), () => { pickGfx(); graphicsMenu(back); }],
+    ['Back', () => settingsBack()]]);
 }
 /* controller mapping: [id, label, default button]. The Menu button is always pause. */
 const ACTIONS = [['shoot', 'Shoot', 7], ['aim', 'Aim', 6], ['jump', 'Jump / clamber', 0], ['crouch', 'Crouch / slide', 1],
@@ -7529,7 +7626,7 @@ const RANK_ART = [
 function rankIcon(L, size) { /* the symbol on its plate, with one to three marks below for the grade */
   const i = Math.min(Math.floor((L - 1) / 3), RANKS.length), top = i === RANKS.length, [col, art] = RANK_ART[top ? RANKS.length + Math.min(L - RANKS.length * 3, TOP.length) - 1 : i];
   const marks = top ? '' : [0, 1, 2].map(n => '<path d="M' + (13 + n * 7) + ' 41l2.6 2.6-2.6 2.6-2.6-2.6z" fill="' + (n <= (L - 1) % 3 ? col : '#ffffff2e') + '"/>').join('');
-  return '<svg class="rankicon" aria-hidden="true" viewBox="0 0 40 ' + (top ? 40 : 47) + '" width="' + size + '" style="color:' + col + '" fill="currentColor"><path d="M20 .8L37 10.4V29.6L20 39.2L3 29.6V10.4Z" fill="#0d1530" stroke="currentColor" stroke-width="' + (top ? 2 : 1.3) + '"/>' + art + '<g clip-path="url(#rankplate)"><path d="M0 0H40V13Q18 16 0 31Z" fill="url(#rankgloss)"/><g class="rankglint"><rect x="-19" y="-2" width="15" height="44" transform="skewX(-20)" fill="url(#rankshine)"/></g></g>' + marks + '</svg>';
+  return '<svg class="rankicon" aria-hidden="true" viewBox="0 0 40 ' + (top ? 40 : 47) + '" width="' + size + '" style="color:' + col + '" fill="currentColor"><path d="M20 .8L37 10.4V29.6L20 39.2L3 29.6V10.4Z" fill="#0d1530" stroke="currentColor" stroke-width="' + (top ? 2 : 1.3) + '"/>' + art + '<g clip-path="url(#rankplate)"><path d="M0 0H40V13Q18 16 0 31Z" fill="url(#rankgloss)"/><g class="rankglint"><rect x="-24" y="-2" width="22" height="44" transform="skewX(-20)" fill="url(#rankshine)"/></g></g>' + marks + '</svg>';
 }
 function rankName(L) { const i = Math.floor((L - 1) / 3); return i < RANKS.length ? RANKS[i] + ' ' + ROMAN[(L - 1) % 3] : TOP[Math.min(L - RANKS.length * 3, TOP.length) - 1]; }
 function rankBox(xp, from) { /* rank, level and the bar toward the next one; from: where the bar starts before it fills */
@@ -7608,7 +7705,7 @@ function chCount(key, n = 1) { /* n more of something; for a set, n is which map
     const had = chHave(c, kept), id = chId(c);
     kept[id] = c.set ? (kept[id] || 0) | 1 << n : Math.min(c.n, (kept[id] || 0) + n);
     if (chHave(c, kept) === had) continue;
-    any = true; chMoved.set(kind + id, { c, kept });
+    any = true; chMoved.set(kind + id, { c, kept, from: (chMoved.get(kind + id) || { from: had }).from });
     if (chHave(c, kept) >= c.n) { chal0.owed.push([c.text, c.xp]); if (game.state === 'play') chToast(c, kind); /* one finished by the match ending is on the end screen instead */ }
   }
   if (any) saveChal();
@@ -7654,12 +7751,13 @@ function challengesMenu(back) {
   show('Challenges', '<div class="chlist">' + list('Daily', 1, now.d, chal0.d) + list('Weekly', 7 - (now.day + 3) % 7, now.w, chal0.w) + '</div><p><small>Finish each challenge for bonus XP. Online ones need at least one other real player in the match. Come back daily for new challenges.</small></p>', [['Back', back]]);
   $('panel').classList.add('challenges');
 }
-/* the end screen: three challenges still open, the ones this match moved along first, then the closest to done */
-function chProgress() {
-  const now = chRoll(), moved = new Set([...chMoved.values()].map(m => m.c)); chMoved = new Map();
-  const all = [[now.d, chal0.d], [now.w, chal0.w]].flatMap(([list, kept]) => list.map(c => ({ c, kept, part: chHave(c, kept) / c.n })));
-  const open = all.filter(x => x.part < 1).sort((a, b) => moved.has(b.c) - moved.has(a.c) || b.part - a.part).slice(0, 3);
-  return '<div class="chlist chend"><h3>CHALLENGES<small>' + (all.length - all.filter(x => x.part < 1).length) + ' / ' + all.length + ' done</small></h3>' + (open.map(({ c, kept }) => chRow(c, kept)).join('') || '<p>All done. New ones come tomorrow.</p>') + '</div>';
+/* the end screen: three challenges, the ones this match finished first, then those it moved along, then the closest to done. d.ch notes where each one started, for playXP */
+function chProgress(d) {
+  const now = chRoll(), moved = new Map([...chMoved.values()].map(m => [m.c, m.from])); chMoved = new Map();
+  const all = [[now.d, chal0.d], [now.w, chal0.w]].flatMap(([list, kept]) => list.map(c => { const have = chHave(c, kept); return { c, kept, have, part: have / c.n, new: moved.has(c), from: moved.has(c) ? moved.get(c) : have }; }));
+  const list = all.filter(x => x.part < 1 || x.new).sort((a, b) => b.new - a.new || b.part - a.part).slice(0, 3); d.ch = list.map(x => ({ from: x.from, have: x.have, n: x.c.n }));
+  d.chDone = all.filter(x => x.part >= 1).length;
+  return '<div class="chlist chend"><h3>CHALLENGES<small><span>' + d.chDone + '</span> / ' + all.length + ' done</small></h3>' + (list.map(({ c, kept }) => chRow(c, kept)).join('') || '<p>All done. New ones come tomorrow.</p>') + '</div>';
 }
 /* what a finished match was worth */
 function matchXP(win) {
@@ -7684,7 +7782,7 @@ function awardXP(win) {
 function xpPage(d, note) {
   return '<div class="xpcols"><div class="xpcard"><h4>XP EARNED</h4><div class="xprows">' + d.rows.map(r => '<div class="xprow' + (r.ch ? ' ch' : '') + '"><span>' + r.k + '</span><b>+0 XP</b></div>').join('') + '</div><div class="xptotal"><span>TOTAL</span><b>+0 XP</b></div></div>' +
     '<div class="xpside"><div class="xpcard xprank' + (d.up ? ' rise' : '') + '"><h4>RANK PROGRESS</h4><div class="xpicon"></div><div><div class="xpname"></div><div class="xpbar"><i class="had"></i><i class="got"></i></div><small><span></span><b></b></small></div>' + (d.got.length ? '<div class="xpgot">UNLOCKED: ' + d.got.join(', ').toUpperCase() + ' <small>(Armory)</small></div>' : '') + '</div>' +
-    '<div class="xpcard">' + chProgress() + '</div></div></div><p class="endscore">' + note + '</p>';
+    '<div class="xpcard">' + chProgress(d) + '</div></div></div><p class="endscore">' + note + '</p>';
 }
 /* a sci-fi till: quick rising blips while a number runs, a two-note coin as each line lands, and a bright chord on the total */
 const COINS = [659, 740, 831, 988, 1109, 1319];
@@ -7692,10 +7790,16 @@ function creditTick(k) { const f = 1250 + 950 * k + Math.random() * 60; tone(f, 
 function creditCoin(i) { const f = COINS[i % COINS.length] * (i >= COINS.length ? 1.335 : 1); tone(f, f, 0.08, 0.06, 0, 'triangle'); tone(f * 1.5, f * 1.5, 0.26, 0.075, 0.055, 'triangle'); tone(f * 3.01, f * 3.01, 0.16, 0.018, 0.055); }
 function creditTotal() { [988, 1319, 1661, 1976].forEach((f, i) => tone(f, f, 0.5, 0.06, i * 0.045, 'triangle')); tone(3951, 3951, 0.6, 0.016, 0.16); tone(120, 60, 0.25, 0.14); burstNoise(0.18, 'highpass', 6500, 0.035, 0.04); }
 function rankUpSound() { tone(523, 1046, 0.6, 0.12, 0, 'triangle'); tone(784, 1568, 0.5, 0.08, 0.15); tone(65, 45, 0.6, 0.2); }
+function challengeSound() { tone(659, 659, 0.14, 0.1, 0, 'triangle'); tone(988, 988, 0.3, 0.1, 0.11, 'triangle'); tone(1319, 1319, 0.5, 0.07, 0.22, 'triangle'); }
 let xpRun = null; /* the count-up in progress */
+/* one thing at a time: each line of XP lights up and counts into the total and the rank bar, then the challenges grow, then the XP from any that finished */
+const XP_PACE = { wait: 900, line: 750, lines: 7000 /* at most, for all of them */, challenge: 1100, deaf: 1500 /* a click or Space this soon was meant for the match */ };
 function playXP(d) {
   const root = $('panel').querySelector('.xpage'), q = c => root.querySelector(c), card = q('.xprank'), rows = [...root.querySelectorAll('.xprow')], start = levelOf(d.before);
-  let shown = 0, tick = 0, landed = 0; const wait = 700, each = Math.min(430, 4300 / rows.length), from = performance.now() + wait;
+  let shown = 0, tick = 0, landed = 0, ms = 0; const each = Math.min(XP_PACE.line, XP_PACE.lines / rows.length), born = performance.now(), from = born + XP_PACE.wait, bars = [...root.querySelectorAll('.chrow')];
+  const line = ch => d.rows.map((r, i) => ({ row: i, ms: each })).filter(b => !!d.rows[b.row].ch === ch), grown = d.ch.map((c, i) => ({ bar: i, ms: XP_PACE.challenge })).filter(b => d.ch[b.bar].have > d.ch[b.bar].from);
+  const beats = [...line(false), ...grown, ...line(true)]; for (const b of beats) { b.at = ms; ms += b.ms; }
+  const fresh = grown.filter(b => d.ch[b.bar].have >= d.ch[b.bar].n).length, tally = q('.chend h3 span');
   const rank = xp => {
     const r = levelOf(xp), had = r.L === start.L ? 100 * start.into / start.need : 0;
     if (r.L !== shown) {
@@ -7705,20 +7809,31 @@ function playXP(d) {
     q('.had').style.width = had + '%'; q('.got').style.left = had + '%'; q('.got').style.width = 100 * r.into / r.need - had + '%';
     q('.xprank small span').textContent = 'LEVEL ' + r.L + (r.max ? ' \u00b7 MAX RANK' : ' \u00b7 ' + r.into + ' / ' + r.need + ' XP'); q('.xprank small b').textContent = r.max ? '' : r.need - r.into + ' XP TO NEXT RANK';
   };
-  const draw = t => { /* t: how many lines are in, and how far through the next */
-    let sum = 0;
-    rows.forEach((el, i) => { const p = Math.max(0, Math.min(1, t - i)), n = Math.round(d.rows[i].n * p); sum += n; if (p > 0 && !el.classList.contains('on')) el.classList.add('on', 'live'); el.lastChild.textContent = '+' + n + ' XP'; });
+  const grow = (i, p) => { /* one challenge's bar, from where it stood before the match */
+    const c = d.ch[i], el = bars[i], have = c.from + (c.have - c.from) * p, done = p >= 1 && c.have >= c.n, first = done && !el.classList.contains('lit');
+    el.querySelector('.chbar i').style.width = 100 * have / c.n + '%'; el.lastElementChild.textContent = done ? '\u2713 Done' : Math.floor(have + 1e-6) + ' / ' + c.n;
+    el.classList.toggle('grow', p > 0 && p < 1); el.classList.toggle('done', done); el.classList.toggle('lit', done); return first;
+  };
+  const draw = t => { /* t: milliseconds in */
+    let sum = 0, lit = 0;
+    for (const b of beats) {
+      const p = Math.max(0, Math.min(1, (t - b.at) / b.ms));
+      if (b.bar !== undefined) { if (grow(b.bar, p) && !run.done) challengeSound(); lit += bars[b.bar].classList.contains('lit'); continue; }
+      const el = rows[b.row], n = Math.round(d.rows[b.row].n * p); sum += n; if (p > 0 && !el.classList.contains('on')) el.classList.add('on', 'live'); el.lastChild.textContent = '+' + n + ' XP';
+    }
+    if (tally) tally.textContent = d.chDone - fresh + lit;
     q('.xptotal b').textContent = '+' + sum + ' XP'; rank(d.before + sum);
   };
-  const run = xpRun = { done: false, finish(quiet) {
-    if (run.done) return; run.done = true; draw(rows.length); q('.xptotal').classList.add('hit'); q('.xpbar').classList.add('still'); if (!quiet) creditTotal();
+  for (const el of bars) { const parts = el.querySelector('.chparts'); if (parts) parts.remove(); }
+  const run = xpRun = { done: false, hurry() { if (performance.now() - born > XP_PACE.deaf) run.finish(); }, finish(quiet) {
+    if (run.done) return; run.done = true; draw(ms); q('.xptotal').classList.add('hit'); q('.xpbar').classList.add('still'); if (!quiet) creditTotal();
   } };
-  draw(0); if (matchMedia('(prefers-reduced-motion: reduce)').matches) { run.finish(); return; }
+  draw(0);
   const step = now => {
     if (run.done) return; if (!root.isConnected || xpRun !== run) { run.done = true; return; }
-    const t = (now - from) / each;
-    if (t >= rows.length) { run.finish(); return; }
-    if (t > 0) { draw(t); if (now - tick > 52) { tick = now; creditTick(t / rows.length); } if (Math.floor(t) > landed) creditCoin(landed++); }
+    const t = now - from;
+    if (t >= ms) { run.finish(); return; }
+    if (t > 0) { draw(t); if (now - tick > 60) { tick = now; creditTick(t / ms); } while (landed < beats.length && t >= beats[landed].at + beats[landed].ms) { if (beats[landed].row !== undefined) creditCoin(beats[landed].row); landed++; } }
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -7746,7 +7861,7 @@ function stepEnd(way) {
 /* Space or Enter with no button picked: first hurries the count along, then turns to the next page */
 function hurryEnd() {
   const page = $('panel').querySelector('.xpage.on'); if (!page || $('screen').hidden || $('panel').contains(document.activeElement)) return false;
-  if (xpRun && !xpRun.done) xpRun.finish(); else showEndPage(1);
+  if (xpRun && !xpRun.done) xpRun.hurry(); else showEndPage(1);
   return true;
 }
 /* cosmetic unlocks: [name, colour, level needed] */
@@ -8118,7 +8233,7 @@ function armoryMenu() {
   const row = (kind, title) => strip(title, worn[kind] < 0 ? 'Mixed' : LOOKS[kind][worn[kind]][0], LOOKS[kind].map(([name, , need], i) =>
     '<button class="swatch' + (worn[kind] === i ? ' on' : '') + (L < need ? ' locked' : '') + '" data-kind="' + kind + '" data-i="' + i + '"><i style="background:' + chip(kind, i) + '"></i>' + (L < need ? '\u{1F512} LV ' + need : name) + '</button>').join(''));
   const weapons = strip('WEAPON', armGun < 0 ? 'All weapons' : WEAPONS[armGun].name, [-1, ...WEAPONS.keys()].map(i => '<button class="swatch' + (armGun === i ? ' on' : '') + '" data-kind="weapon" data-i="' + i + '" aria-pressed="' + (armGun === i) + '"><i style="background:' + (i >= 0 ? chip('gun', look.guns[i]) : same ? chip('gun', look.guns[0]) : 'linear-gradient(90deg,' + look.guns.map((g, n) => '#' + LOOKS.gun[g][1].toString(16).padStart(6, '0') + ' ' + (n * 100 / look.guns.length).toFixed(1) + '% ' + ((n + 1) * 100 / look.guns.length).toFixed(1) + '%').join() + ')') + '"></i>' + (i < 0 ? 'All weapons' : WEAPONS[i].name) + '</button>').join(''));
-  show('Armory', rankBox(career.xp) + '<div class="armory">' + strip('CHARACTER', BODIES[look.body][0], BODIES.map(([name, what], i) => '<button class="swatch who' + (look.body === i ? ' on' : '') + '" data-kind="body" data-i="' + i + '" aria-pressed="' + (look.body === i) + '"><b>' + name + '</b>' + what + '</button>').join('')) + row('armor', 'ARMOR') + row('visor', 'VISOR') + weapons + row('gun', armGun < 0 ? 'SKIN FOR ALL WEAPONS' : WEAPONS[armGun].name + ' SKIN') + '</div><p><small>Rank up to unlock more. Your armour and glow show on your arms. Pick a weapon to give it a skin of its own, or All weapons to change every one.</small></p>', [['Done', menu]]);
+  show('Armory', rankBox(career.xp, career.xp) + '<div class="armory">' + strip('CHARACTER', BODIES[look.body][0], BODIES.map(([name, what], i) => '<button class="swatch who' + (look.body === i ? ' on' : '') + '" data-kind="body" data-i="' + i + '" aria-pressed="' + (look.body === i) + '"><b>' + name + '</b>' + what + '</button>').join('')) + row('armor', 'ARMOR') + row('visor', 'VISOR') + weapons + row('gun', armGun < 0 ? 'SKIN FOR ALL WEAPONS' : WEAPONS[armGun].name + ' SKIN') + '</div><p><small>Rank up to unlock more. Your armour and glow show on your arms. Pick a weapon to give it a skin of its own, or All weapons to change every one.</small></p>', [['Done', menu]]);
   const box = $('panel').querySelector('.armory'), wrap = document.createElement('div'); wrap.className = 'armrow'; /* the soldier stays in view on the right while you scroll */
   $('panel').classList.add('wide'); box.parentNode.insertBefore(wrap, box); wrap.append(box, previewFigure()); scrollRows(kept);
   preview.zoom = zoom; preview.near = !armNear ? 0 : armGun === SNIPER || armGun === ROCKET ? 0.7 : 1; /* the long ones need more room */ if (armNear) preview.face = ARM_FACE; /* close up, it stands still with the weapon toward you */
@@ -8499,7 +8614,7 @@ function end(win, why) {
     setMusic(win ? 'win' : 'lose'); show(win ? 'Victory' : 'Defeated', body, choices);
     const panel = $('panel'), foot = document.createElement('div'), flip = document.createElement('button'); foot.className = 'endfoot'; flip.className = 'endflip'; flip.dataset.next = best.mvp ? 'MVP + scoreboard' : 'Scoreboard';
     foot.append(flip, ...panel.querySelectorAll(':scope > button')); panel.append(foot); panel.querySelector('.endhead').prepend(panel.querySelector('h1'));
-    panel.className = 'result'; $('screen').className = win ? 'victory' : 'defeat'; panel.scrollTop = 0; panel.querySelector('.xpage').onclick = () => { if (xpRun) xpRun.finish(); };
+    panel.className = 'result'; $('screen').className = win ? 'victory' : 'defeat'; panel.scrollTop = 0; panel.querySelector('.xpage').onclick = () => { if (xpRun) xpRun.hurry(); };
     if (best.mvp) mvpFigure(best.mvp.r); playXP(xp); showEndPage(0);
   });
 }
@@ -12168,6 +12283,7 @@ function update(dt) {
   { const to = game.dead > 0 ? 0.35 : game.downed > 0 ? 0.5 : game.crouched || (keys.KeyX && !player.grounded && !game.canTuck && !game.ladder && !game.clamb && !game.grap) ? 1.0 : 1.65 - (game.tuck || 0), step = (to - game.eye) * Math.min(1, dt * 14);
     if (game.eye > 1.62 || !player.grounded) game.standing = false; /* eases you up even if you hold the crouch for a while first */
     game.eye += game.standing || game.tuck > 0 ? Math.min(step, STAND_SPEED * dt) : step; }
+  if (!NET.client) for (const k of packs) if (k.wait > 0 && (k.wait -= dt) <= 0) showPack(k, true);
   for (const c of crates) {
     c.m.rotation.y += dt;
     if (c.wait > 0) { c.wait -= dt; if (c.wait <= 0) c.m.visible = true; }
@@ -13053,7 +13169,7 @@ addEventListener('blur', pause);
 $('bRestart').onclick = restart;
 
 /* ---------- Xbox controller (the browser's "standard" gamepad layout) ---------- */
-const pad = { f: 0, r: 0, held: [], stick: 0 };
+const pad = { f: 0, r: 0, held: [], stick: 0, flick: 0 };
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const padActing = () => !!pad.held[padMap.reload] && !game.under && !menuOver(); /* not while the buttons are working a menu */
 function readPad() {
@@ -13127,6 +13243,11 @@ const menuItems = () => [...document.querySelectorAll('#panel button, #panel sum
 function menuPad(b, held) { if (window.startUp) return; /* held: a repeat from holding the direction, which stops at the first and last row instead of wrapping round */
   if (!held) startHold(b);
   if ((b === BTN.LB || b === BTN.RB) && stepEnd(b === BTN.RB ? 1 : -1)) return;
+  if (!$('screen').hidden && $('panel').querySelector('.endpage')) { /* the results: left and right turn the pages, unless you have gone down to the buttons, where they move along them. Up leaves the buttons again */
+    const at = document.activeElement, onButtons = !!at && !!at.closest('.endfoot');
+    if (onButtons && b === BTN.UP) { at.blur(); return; }
+    if (!onButtons && (b === BTN.LEFT || b === BTN.RIGHT)) { stepEnd(b === BTN.RIGHT ? 1 : -1); return; }
+  }
   if (b === BTN.B && goBack()) { if (game.state !== 'play') focusButton(0); return; }
   if (b === BTN.B && game.state === 'pause') { play(); return; }
   const buttons = menuItems();
@@ -13205,10 +13326,11 @@ function pollPad(dt) {
   const way = ly < -0.6 ? BTN.UP : ly > 0.6 ? BTN.DOWN : lx < -0.6 ? BTN.LEFT : lx > 0.6 ? BTN.RIGHT : 0;
   if (game.state !== 'play') { /* the left stick steps through menu buttons */
     if (way && way !== pad.stick && !listening) menuPad(way);
+    const flick = rx < -0.6 ? -1 : rx > 0.6 ? 1 : 0; if (flick && flick !== pad.flick && !finale && !window.startUp) stepEnd(flick); pad.flick = flick; /* the right stick turns the results' pages too */
     if (rx) turnPreview(rx * dt * 3.5); /* the right stick turns the soldier in the Armory */
     pad.stick = way; holdMenu(way || [BTN.UP, BTN.DOWN, BTN.LEFT, BTN.RIGHT].find(b => pad.held[b]) || 0); return;
   }
-  pad.stick = way;
+  pad.stick = way; pad.flick = rx < -0.6 ? -1 : rx > 0.6 ? 1 : 0;
   pad.f = -ly; pad.r = lx;
   if (lx || ly || rx || ry || down.some(Boolean)) inputMode = 'pad'; /* a controller on a phone gets the normal assist */
   /* gentle near the centre for fine aim, quick at full tilt, slower through sights */
@@ -13679,6 +13801,7 @@ function hostData(conn, m) {
   if (m.t === 'hit') return hostHit(p, m);
   if (m.t === 'died') return hostDied(p, m);
   if (m.t === 'take') return hostTake(p, m.id);
+  if (m.t === 'pack') return hostPack(p, m.i);
   if (m.t === 'fx') { netReplay(m.f); netSend(m, conn); return; }
   if (m.t === 'drop') { const e = NET.ents.get(p.cid); if (!e) return; for (const f of flags) if (f.carrier === e) drop(f); if (bomb.carrier === e) bomb.plantT = 0; dropObjects(e); e.left = true; return; }
   if (m.t === 'grab') { const e = NET.ents.get(p.cid), o = e && !e.dead && !(e.downed > 0) && !holding(e) && bomb.carrier !== e ? mateLoad(e, GRAB.lag) : null; if (o) handOver(o, e); return; }
@@ -13802,7 +13925,7 @@ function hostTick() { /* everyone's position, the score and the clock, twenty ti
   const r = v => Math.round(v * 100) / 100, ents = [];
   for (const e of allies.concat(enemies)) if (!e.dead) ents.push([e.nid, e.side, r(e.pos.x), r(e.pos.y), r(e.pos.z), r(e.g.rotation.y), e.weapon, e.name, e.net ? 1 : 0, e.downed > 0 ? 1 : 0, holstered(e, e.weapon), e.robot ? 1 : 0, r(botHeat(e)), e.low ? (e.sliding ? 2 : 1) : 0, e.guardHp || 0, e.hook || 0, e.thr || 0, e.lookCode || 0, e.gunCode || '']);
   if (!(game.dead > 0)) ents.push(['H', 0, r(player.pos.x), r(player.pos.y), r(player.pos.z), r(yaw + Math.PI), game.weapon, NET.name, 1, game.downed > 0 ? 1 : 0, gunsHeld().filter(t => t !== game.weapon), look.body, r(myHeat()), myStance(), shieldLeft(), myHook(), myThrust(), myLookCode(), myGunCode()]);
-  const snap = { t: 'snap', ents, kills: game.kills, time: Math.round(game.time * 10) / 10, cd: game.countdown };
+  const snap = { t: 'snap', ents, kills: game.kills, time: Math.round(game.time * 10) / 10, cd: game.countdown, packs: packsLeft() };
   if (mode === 'koth') snap.hill = [game.hillAt, r(game.hillT), r(game.pts[0]), r(game.pts[1]), game.hillOwner, game.hillState === 'CONTESTED' ? 1 : 0];
   const who = c => !c ? null : c === player ? 'H' : c.nid;
   if (ctfLike()) { snap.caps = game.caps; snap.flags = flags.map(f => [who(f.carrier), r(f.pos.x), r(f.pos.y), r(f.pos.z), r(f.ret || 0), r(Math.max(0, f.away || 0))]); }
@@ -13907,6 +14030,7 @@ function clientData(m) {
   if (m.t === 'earn') { addCash('you', m.v); return; }
   if (m.t === 'revive') { if (game.downed > 0 && !(game.dead > 0)) revive(player, null, !!m.q); return; }
   if (m.t === 'took') return took(m);
+  if (m.t === 'pack') return gotPack(m);
   if (m.t === 'fx') return netReplay(m.f);
   if (m.t === 'ping') return showPing(m, String(m.w), m.n || 'Team mate');
   if (m.t === 'emp') { if (game.state === 'play' && !(game.dead > 0)) empYou(); return; }
@@ -13932,7 +14056,7 @@ function clientSnap(m) {
   }
   for (const [nid, e] of [...NET.ents]) if (!seen.has(nid)) netPuppetGone(e);
   game.kills = NET.mirror ? [m.kills[1], m.kills[0]] : m.kills.slice();
-  game.time = m.time;
+  game.time = m.time; if (Array.isArray(m.packs)) netPacks(m.packs);
   const mirror = a => NET.mirror ? [a[1], a[0]] : a.slice();
   if (m.hill && mode === 'koth') { /* the hill as the host sees it, turned round to this player's side */
     const [at, left, p0, p1, own, fought] = m.hill;
